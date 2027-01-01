@@ -284,4 +284,10 @@ SCENES.space.tip = { part: 0, x: 0.822, y: 0.224 };
 
 // Every inner page has the theme's picture far behind it, standing still.
 const pageScene = document.getElementById("page-scene");
-if (pageScene && Look.data.theme !== "ink") new Scene(pageScene, { still: true }).show(Look.data.theme);
+let pagePicture = null;
+function showPageScene() {
+  if (!pageScene) return;
+  pagePicture ??= new Scene(pageScene, { still: true });
+  pagePicture.show(Look.data.theme === "ink" ? null : Look.data.theme);
+}
+showPageScene();

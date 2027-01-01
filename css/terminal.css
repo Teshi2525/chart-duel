@@ -136,10 +136,92 @@ body.trading main { max-width: none; padding: 0; }
 .order small { display: block; font-size: .75rem; font-weight: 500; }
 .order.sell { background: #d9213c; }
 .order.buy { background: #2f55ff; }
+.order-hint { color: #cfd6e4; font-size: .85rem; }
 .order.flat { min-width: 0; background: #14171d; }
 .order:hover:not(:disabled) { filter: brightness(1.12); }
 .order:disabled { opacity: .55; cursor: not-allowed; }
 #quantity { width: 3.4rem; border: 1px solid #14171d; border-radius: 6px; background: #2a2f3a; color: #fff; text-align: center; font: inherit; }
+
+/* Your position, stop loss and take profit (js/brackets.js). The tags and lines
+   take their look from the theme. */
+.brackets { position: absolute; inset: 0 auto 0 0; z-index: 4; overflow: hidden; pointer-events: none; --tag: #0f1116; --tag-words: #f3eee2; --round: 2px; --thick: 2px; }
+.level { position: absolute; left: 0; right: 0; top: 0; height: 0; --c: var(--metal); will-change: transform; }
+.level.stop { --c: var(--down); }
+.level.stop.safe, .level.target { --c: var(--up); }
+.level.stop.even { --c: var(--metal); }
+.level-line { position: absolute; left: 0; right: 0; top: calc(var(--thick) / -2); height: var(--thick); background: var(--c); }
+.level.entry .level-line { opacity: .8; }
+.level-grip { position: absolute; left: 0; right: 0; top: -7px; height: 14px; pointer-events: auto; cursor: ns-resize; touch-action: none; }
+@media (pointer: coarse) { .level-grip { top: -14px; height: 28px; } }
+#chart.drawing ~ .brackets .level-grip { pointer-events: none; }
+.level:is(:hover, :focus-within) .level-line { filter: brightness(1.35); }
+.level.beyond .level-line { opacity: .25; }
+.level-tag { position: absolute; right: .7rem; top: 0; transform: translateY(-50%); display: flex; align-items: center; gap: .5rem; height: 1.95rem; padding: 0 .35rem 0 .5rem; border: 1px solid var(--c); border-radius: var(--round); background: var(--tag); color: var(--tag-words); font: 500 .98rem/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; pointer-events: auto; cursor: ns-resize; touch-action: none; -webkit-user-select: none; user-select: none; }
+.level.entry .level-tag { right: auto; left: 50%; }
+.level-tag > svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: var(--c); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.level-tag b { font-weight: 600; }
+.level-tag small { opacity: .7; font-size: .85rem; }
+.level-tag small:empty { display: none; }
+.level-tag .good { color: var(--good, var(--up)); }
+.level-tag .bad { color: var(--bad, var(--down)); }
+.level-tag button { min-width: 1.5rem; height: 1.4rem; padding: 0 .45rem; border: 1px solid rgb(from var(--tag-words) r g b / .28); border-radius: var(--round); background: none; color: inherit; font: 500 .82rem/1 var(--serif); }
+.level-tag button:hover:not(:disabled) { border-color: var(--c); background: rgb(from var(--tag-words) r g b / .14); }
+.level-tag button:disabled { opacity: .35; cursor: default; }
+.level-tag button[aria-pressed="true"] { border-color: var(--c); background: var(--c); color: #0b0d10; }
+.level-tag .pull { cursor: ns-resize; touch-action: none; font-weight: 600; }
+.level-tag .pull.stop { border-color: var(--down); }
+.level-tag .pull.target { border-color: var(--up); }
+.zone { position: absolute; left: 0; right: 0; background: var(--down); opacity: .07; }
+.zone.target, .zone.stop.safe { background: var(--up); }
+.dragging .zone { opacity: .15; }
+
+/* Lacquer and a drawn blade */
+.brackets[data-theme="samurai"] { --tag: linear-gradient(#34090b, #190405); --tag-words: #fbe8cf; --thick: 5px; }
+.brackets[data-theme="samurai"] .level-line { background: linear-gradient(#fff9 0 25%, var(--c) 25% 70%, #0006 70%); clip-path: polygon(0 62%, 7rem 12%, 100% 0, 100% 100%, 6rem 88%); }
+.brackets[data-theme="samurai"] .level-tag { clip-path: polygon(.6rem 0, 100% 0, calc(100% - .6rem) 100%, 0 100%); padding-inline: 1rem; border-width: 1px 0; }
+/* Paper slips and a dry brush */
+.brackets[data-theme="ink"] { --tag: #ece3d0; --tag-words: #17120f; --thick: 3px; --good: #1c6b4b; --bad: #ab2a18; }
+.brackets[data-theme="ink"] .level-line { -webkit-mask: linear-gradient(90deg, #0000, #000 3% 30%, #000a 34%, #000 39% 62%, #0008 66%, #000 70%); mask: linear-gradient(90deg, #0000, #000 3% 30%, #000a 34%, #000 39% 62%, #0008 66%, #000 70%); border-radius: 60% 20% 50% 10%; }
+.brackets[data-theme="ink"] .level-tag { border: 0; border-left: .4rem solid var(--c); box-shadow: 0 2px 8px #0008; }
+.brackets[data-theme="ink"] .level-tag > svg { stroke: #17120f; }
+/* Instrument light */
+.brackets[data-theme="space"] { --tag: #0d1130cc; --tag-words: #eef0ff; --round: 4px; --thick: 1px; }
+.brackets[data-theme="space"] .level-line { box-shadow: 0 0 9px 1px var(--c); }
+.brackets[data-theme="space"] .level-tag { box-shadow: 0 0 14px rgb(from var(--c) r g b / .35); backdrop-filter: blur(5px); }
+/* Engraved brass */
+.brackets[data-theme="wallstreet"] { --tag: linear-gradient(#12283a, #081521); --tag-words: #f5edd4; --round: 0; --thick: 4px; }
+.brackets[data-theme="wallstreet"] .level-line { background: none; border-block: 1px solid var(--c); }
+.brackets[data-theme="wallstreet"] .level-tag { outline: 1px solid rgb(from var(--c) r g b / .5); outline-offset: 2px; }
+/* Stickers */
+.brackets[data-theme="anime"] { --tag: #fff5f9; --tag-words: #2a1250; --round: 99px; --thick: 4px; --good: #0b7f74; --bad: #cf2d6c; }
+.brackets[data-theme="anime"] .level-line { border-radius: 9px; box-shadow: 0 0 0 1px #fff9; }
+.brackets[data-theme="anime"] .level-tag { border: 3px solid var(--c); font-family: "Alegreya Sans", sans-serif; font-weight: 700; }
+.brackets[data-theme="anime"] .level-tag button { font-family: inherit; font-weight: 700; }
+/* Rope and a scrap of chart */
+.brackets[data-theme="pirate"] { --tag: #f1dfb6; --tag-words: #33200e; --thick: 5px; --good: #1e6b4d; --bad: #a8321b; }
+.brackets[data-theme="pirate"] .level-line { border-radius: 3px; background: repeating-linear-gradient(118deg, var(--c) 0 6px, #0009 6px 8px); }
+.brackets[data-theme="pirate"] .level-tag { border: 0; clip-path: polygon(0 8%, 4% 0, 22% 6%, 47% 0, 71% 7%, 96% 0, 100% 12%, 99% 52%, 100% 93%, 90% 100%, 62% 94%, 36% 100%, 9% 95%, 1% 100%); padding-inline: .8rem; }
+.brackets[data-theme="pirate"] .level-tag > svg { stroke: #7a4a1a; }
+
+@media (max-width: 36rem) {
+  .level-tag { right: .3rem; gap: .35rem; font-size: .88rem; }
+  .level-tag small, .level-tag > svg { display: none; }
+  .level.entry .level-tag { left: .4rem; }
+}
+
+/* Calling for the next candle */
+#next-candle { position: absolute; z-index: 5; left: 50%; bottom: 1.1rem; translate: -50% 0; white-space: nowrap; display: inline-flex; align-items: center; gap: .8rem; padding: .8rem 1.7rem .85rem; border: 1px solid var(--metal); border-radius: 2px; background: #0c0e12e6; color: #f6efdf; font: 500 1.2rem/1 var(--serif); }
+#next-candle:hover { background: var(--metal); color: #0c0e12; }
+#next-candle:active { translate: -50% 2px; }
+#next-candle kbd { padding: .2rem .45rem; border: 1px solid currentColor; border-radius: 3px; opacity: .65; font: .8rem/1 system-ui, sans-serif; }
+@media (pointer: coarse) { #next-candle { padding: 1rem 2rem; } #next-candle kbd { display: none; } }
+/* On a small screen it gets its own strip, so it never covers your levels */
+@media (max-width: 48rem) {
+  .by-candle #chart { bottom: 3.7rem; }
+  #next-candle { left: .4rem; right: .4rem; bottom: .35rem; height: 3rem; translate: none; justify-content: center; padding: 0; }
+  #next-candle:active { translate: 0 2px; }
+  #clock .wide { display: none; }
+}
 
 /* Indicator list on the chart */
 #legend { display: grid; gap: .15rem; justify-items: start; }

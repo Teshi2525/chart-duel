@@ -98,7 +98,9 @@ function showControls() {
 
   byId("match-fields").replaceChildren(
     row("Usual stake", pickOne(STAKES.map((s) => [s, `$${s}`]), d.stake, (v) => { d.stake = v; Layout.save(); })),
-    row("Usual length", pickOne(LENGTHS.map((m) => [m, `${m} min`]), d.minutes, (v) => { d.minutes = v; Layout.save(); })),
+    row("Usual pace", pickOne(Object.entries(PACES), d.pace, (v) => { d.pace = v; Layout.save(); })),
+    row("Usual length, live", pickOne(LENGTHS.map((m) => [m, lengthText("live", m)]), d.minutes, (v) => { d.minutes = v; Layout.save(); })),
+    row("Usual length, candle by candle", pickOne(CANDLES.map((c) => [c, lengthText("candle", c)]), d.candles, (v) => { d.candles = v; Layout.save(); })),
     row("Contracts for each click", number(d.quantity, 1, MAX_POSITION, 1, (v) => { d.quantity = Math.round(v); Layout.save(); })),
   );
 
@@ -172,9 +174,14 @@ listen.addEventListener("click", () => {
 });
 
 function showThemes() {
-  byId("themes").replaceChildren(...Object.entries(Look.THEMES).map(([id, theme]) => el("button", {
-    type: "button", class: "theme-pick", "aria-pressed": String(Look.data.theme === id), "data-id": id, onclick: () => useTheme(id),
-  }, el("img", { src: `art/thumb-${id}.webp`, alt: "", width: 640, height: 400 }), el("strong", {}, theme.label), el("span", {}, theme.about))));
+  byId("themes").replaceChildren(...Object.entries(Look.THEMES).map(([id, theme]) => {
+    const picture = el("img", { src: `art/thumb-${id}.webp`, alt: "", width: 640, height: 400 }), name = el("strong", {}, theme.label);
+    if (Pass.hasTheme(id)) return el("button", {
+      type: "button", class: "theme-pick", "aria-pressed": String(Look.data.theme === id), "data-id": id, onclick: () => useTheme(id),
+    }, picture, name, el("span", {}, theme.about));
+    const { at } = Pass.TIERS.find((tier) => tier.theme === id);
+    return el("a", { class: "theme-pick locked", href: "duelpass.html" }, picture, name, el("span", {}, `Unlocks at ${at.toLocaleString("en-US")} DP. Preview it in the DuelPass.`));
+  }));
 }
 function useTheme(id) {
   const old = { theme: Look.data.theme, chart: Layout.data.theme, colors: Layout.data.colors };
@@ -229,7 +236,7 @@ byId("remove-picture").addEventListener("click", () => {
 const resetAll = byId("reset-all");
 resetAll.addEventListener("click", () => {
   const old = Presets.snapshot();
-  Layout.data = { ...Layout.fresh(), stake: Layout.data.stake, minutes: Layout.data.minutes };
+  Layout.data = { ...Layout.fresh(), stake: Layout.data.stake, pace: Layout.data.pace, minutes: Layout.data.minutes, candles: Layout.data.candles };
   Layout.save();
   useSetup("Back to the original setup.", old);
   byId("preset-form").scrollIntoView({ block: "center" });

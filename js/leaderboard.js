@@ -17,6 +17,7 @@ document.getElementById("awards").append(...awards.map(([name, value]) => {
 document.getElementById("standings").append(...standings().map((row) => {
   const line = document.createElement("tr");
   if (row.you) line.className = "you";
-  for (const text of [row.place, row.you ? "You" : `${row.name} (bot)`, row.rating]) line.insertCell().textContent = text;
+  for (const text of [row.place, `${row.name} (${row.you ? "you" : "bot"})`, row.rating]) line.insertCell().textContent = text;
+  if (row.you && !Profile.data.hidden) line.cells[1].append(" ", ...wornBadges());
   return line;
 }));

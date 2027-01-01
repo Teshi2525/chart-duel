@@ -100,15 +100,15 @@ const Sound = {
     }
   },
   // name is point, choose, trade, win or lose. side is 1 to buy, -1 to sell.
-  play(name, side = 1) {
+  play(name, side = 1, theme = Look.data.theme) {
     // Pointing isn't a click, so it can't be what wakes the sound up.
     if (!this.data.effects || (name === "point" && this.ctx?.state !== "running") || !this.wake()) return;
     if (!this.kit) {
       this.kit = new Band(this.ctx, this.hall, 1, 0.3);
       this.kit.dry.connect(this.master);
     }
-    this.kit.out.gain.value = EFFECT_LEVELS[Look.data.theme];
-    EFFECTS[Look.data.theme][name](this.kit, this.ctx.currentTime + 0.01, side);
+    this.kit.out.gain.value = EFFECT_LEVELS[theme];
+    EFFECTS[theme][name](this.kit, this.ctx.currentTime + 0.01, side);
   },
 };
 

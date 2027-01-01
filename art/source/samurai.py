@@ -1,5 +1,10 @@
+"""The samurai. Run with "win" to draw the one on the winning screen, who has
+just cut across the screen and glows green."""
+import sys
 from kit import *
-W,H=1300,1400
+WIN="win" in sys.argv
+LEFT=440 if WIN else 0  # extra room on the left for the sword held out
+W,H=1300+LEFT,1400
 E="#120304"
 def q(a,b,t): return (a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)
 def plates(tl,tr,br,bl,rows,n,bow=10,red=("#c42a1c","#8c110c","#3d0305"),lace="#f0c978",edge="#1a0505"):
@@ -39,24 +44,33 @@ g.append(plates((842,560),(928,590),(842,742),(780,700),4,3,6))
 g.append(shade(blob([(770,690),(820,676),(852,706),(850,752),(800,772),(760,744)],10),"#2a0a0a","#0c0202","#8a2a20",edge=E,edgew=3.4)); 
 for k in range(4): g.append(ln([(776+k*17,752-k*4),(786+k*17,728-k*4),(780+k*17,706-k*3)],"#0c0202",3.4,.9))
 # sword arm on the viewer's left
-g.append(cloth([(470,410),(360,450),(300,560),(262,690),(300,752),(372,740),(420,640),(480,540)]))
-for p in ([(440,500),(390,540),(330,540)],[(410,600),(360,640),(300,630)]): g.append(ln(p,"#8f1d18",3.4,.6))
-g.append(plates((312,566),(398,610),(338,752),(252,716),4,3,6))
+if WIN:
+    g.append(cloth([(480,396),(390,410),(300,468),(214,548),(196,612),(250,662),(336,640),(430,590),(500,520)]))
+    for p in ([(430,470),(370,500),(330,560)],[(400,560),(340,590),(300,630)]): g.append(ln(p,"#8f1d18",3.4,.6))
+    g.append(plates((316,470),(372,590),(262,664),(192,560),4,3,6))
+else:
+    g.append(cloth([(470,410),(360,450),(300,560),(262,690),(300,752),(372,740),(420,640),(480,540)]))
+    for p in ([(440,500),(390,540),(330,540)],[(410,600),(360,640),(300,630)]): g.append(ln(p,"#8f1d18",3.4,.6))
+    g.append(plates((312,566),(398,610),(338,752),(252,716),4,3,6))
 # katana, pointing down and out
 ax,ay=262,790
 hilt=[(326,706),(290,752),(248,806),(224,838)]
 blade=[(222,838),(160,944),(104,1060),(58,1206)]
-bl=ribbon(blade,[28,27,25,20,3],26,cap=False); bi=uid("k")
+if WIN:
+    hilt=[(286,566),(222,594),(156,622),(110,642)]
+    blade=[(108,643),(-50,702),(-212,752),(-380,790)]
+bl=ribbon(blade,[31,30,28,22,3] if WIN else [28,27,25,20,3],26,cap=False); bi=uid("k")
 def blade_off(o): 
     c=spline(blade,26); t=np.gradient(c,axis=0); t/=np.hypot(t[:,0],t[:,1])[:,None]; return c+np.stack([-t[:,1],t[:,0]],1)*o
 blood=ribbon([tuple(p) for p in blade_off(1)[26:]],[8,22,19,25,22,19,4],6,puff=.5,puffs=7,cap=False)
-drops="".join(f'<path d="{ribbon([(px,py),(px,py+l*.6),(px,py+l)],[3,4,w])}" fill="#b50d10"/>' for px,py,l,w in [(122,1030,66,11),(92,1100,104,13),(66,1184,60,10),(58,1206,120,14),(156,958,38,9)])
+drops="".join(f'<path d="{ribbon([(px,py),(px,py+l*.6),(px,py+l)],[3,4,w])}" fill="#b50d10"/>' for px,py,l,w in ([] if WIN else [(122,1030,66,11),(92,1100,104,13),(66,1184,60,10),(58,1206,120,14),(156,958,38,9)]))
 g.append(f'''<defs><clipPath id="{bi}"><path d="{bl}"/></clipPath><linearGradient id="st" x1="0" y1="0" x2="1" y2=".55"><stop offset="0" stop-color="#fdf3ea"/><stop offset=".4" stop-color="#a99a9c"/><stop offset=".6" stop-color="#f3e6de"/><stop offset="1" stop-color="#54454c"/></linearGradient></defs>
 <path d="{bl}" fill="url(#st)" stroke="{E}" stroke-width="3.2"/><g clip-path="url(#{bi})"><path d="{path(blade_off(4),False)}" stroke="#3a2c33" stroke-width="2" fill="none" opacity=".7"/><path d="{blood}" fill="#a80a0e"/><path d="{path(blade_off(-4)[40:],False)}" stroke="#ff6a55" stroke-width="2.6" fill="none" opacity=".75"/></g>{drops}''')
 g.append(f'<path d="{ribbon(hilt,[27,24,24,27])}" fill="#15080a" stroke="{E}" stroke-width="3"/><path d="{line(hilt)}" fill="none" stroke="#d9a95a" stroke-width="17" stroke-dasharray="7 9" opacity=".95"/><path d="{line(hilt)}" fill="none" stroke="#15080a" stroke-width="5"/>')
-g.append(f'<g transform="translate(224 838) rotate(36)"><ellipse rx="40" ry="11" fill="#c8923f" stroke="{E}" stroke-width="3.4"/><ellipse rx="27" ry="5" cy="-2" fill="#ffe0a0" opacity=".7"/></g>')
-g.append(shade(blob([(322,726),(292,706),(254,726),(238,768),(262,800),(300,792),(330,762)],10),"#2a0a0a","#0c0202","#8a2a20",edge=E,edgew=3.4))
-for k in range(4): g.append(ln([(246+k*17,784-k*15),(268+k*17,776-k*15),(276+k*15,756-k*13)],"#0c0202",3.6,.9))
+g.append(f'<g transform="{"translate(110 642) rotate(70)" if WIN else "translate(224 838) rotate(36)"}"><ellipse rx="40" ry="11" fill="#c8923f" stroke="{E}" stroke-width="3.4"/><ellipse rx="27" ry="5" cy="-2" fill="#ffe0a0" opacity=".7"/></g>')
+hx,hy=(-84,-154) if WIN else (0,0)
+g.append(shade(blob([(x+hx,y+hy) for x,y in [(322,726),(292,706),(254,726),(238,768),(262,800),(300,792),(330,762)]],10),"#2a0a0a","#0c0202","#8a2a20",edge=E,edgew=3.4))
+for k in range(4): g.append(ln([(246+k*17+hx,784-k*15+hy),(268+k*17+hx,776-k*15+hy),(276+k*15+hx,756-k*13+hy)],"#0c0202",3.6,.9))
 # skirt of hanging plates
 for i,(a,b,c,d) in enumerate([(438,520,500,366),(744,806,880,740)]): g.append(plates((a if i==0 else 720,628),(b if i==0 else 802,628),(c if i==0 else 874,846),(d if i==0 else 742,846),5,5,8))
 g.append(plates((512,636),(612,640),(606,880),(470,872),5,6,8)); g.append(plates((628,640),(728,636),(770,872),(634,880),5,6,8))
@@ -90,7 +104,7 @@ g.append(shade(mask,"#52181a","#150405","#c04a36",edge=E,edgew=3.6,off=(-6,-8),b
 g.append(f'<path d="{blob([(572,340),(620,330),(668,340),(658,368),(620,376),(582,368)],10)}" fill="#0a0203"/><path d="M586 344l7 13 8-15 8 15 9-16 9 16 8-15 8 15 7-13" fill="none" stroke="#f0dcbc" stroke-width="4.4" stroke-linejoin="round"/>')
 g.append(ln([(606,286),(598,312),(620,322),(642,312),(634,286)],"#150405",4,1)); 
 for s in (-1,1):
-    g.append(f'<path d="M{C+s*20} {270}L{C+s*74} {250}L{C+s*66} {268}Z" fill="#ffd9a0"/><path d="M{C+s*20} {270}L{C+s*74} {250}L{C+s*66} {268}Z" fill="none" stroke="#ff4a2a" stroke-width="4" opacity=".7"/>')
+    g.append(f'<path d="M{C+s*20} {270}L{C+s*74} {250}L{C+s*66} {268}Z" fill="{"#eafff0" if WIN else "#ffd9a0"}"/><path d="M{C+s*20} {270}L{C+s*74} {250}L{C+s*66} {268}Z" fill="none" stroke="{"#37ff8a" if WIN else "#ff4a2a"}" stroke-width="{7 if WIN else 4}" opacity=".7"/>')
     g.append(ln([(C+s*12,326),(C+s*50,322),(C+s*92,344)],"#e9dcc8",7,.95)); g.append(ln([(C+s*16,332),(C+s*52,334),(C+s*84,362)],"#e9dcc8",5,.85))
 # helmet bowl, ribs, brim
 bowl=blob([(C-116,222),(C-106,140),(C-60,84),(C,66),(C+60,84),(C+106,140),(C+116,222),(C,204)],14)
@@ -109,8 +123,12 @@ sp="".join(f'<circle cx="{q2.gauss(540,90):.0f}" cy="{q2.gauss(560,150):.0f}" r=
 g.append(f'<g fill="#5e0206" opacity=".9">{sp}</g>')
 # the feet sink into the dark
 fade='<linearGradient id="fd" x1="0" y1="0" x2="0" y2="1"><stop offset=".78" stop-color="#fff"/><stop offset=".97" stop-color="#fff" stop-opacity=".12"/></linearGradient><mask id="fm" maskUnits="userSpaceOnUse" x="0" y="-100" width="1300" height="1500"><rect y="-100" width="1300" height="1500" fill="url(#fd)"/></mask>'
-im=render(svg(W,H,f'<g transform="translate(0 84) scale(.96)">{"".join(g)}</g>',fade),W,H,"samurai",1.25); im=relight(im,"#ff9a55",(12,-10),.95,.12,"#14030a",3,.55); a=np.asarray(im).astype(float)/255; k=im.width/W
-m=Image.new("L",im.size,0); from PIL import ImageDraw as _D; d=_D.Draw(m); q=[((x*.96)*k,(y*.96+84)*k) for x,y in [(235,930),(190,1010),(160,1180),(110,1420),(0,1420),(0,1130),(60,1030),(130,930)]]; d.polygon(q,fill=255)  # BLOOD
+name="samurai-win" if WIN else "samurai"
+im=render(svg(W,H,f'<g transform="translate({LEFT} 84) scale(.96)">{"".join(g)}</g>',fade),W,H,name,1.25)
+if WIN: im=relight(relight(im,"#4dff94",(12,-10),1,.1,"#03140c",3,.45),"#4dff94",(-12,-6),1,0,"#03140c",3,0)
+else: im=relight(im,"#ff9a55",(12,-10),.95,.12,"#14030a",3,.55)
+a=np.asarray(im).astype(float)/255; k=im.width/W
+m=Image.new("L",im.size,0); from PIL import ImageDraw as _D; d=_D.Draw(m); q=[((x*.96+LEFT)*k,(y*.96+84)*k) for x,y in ([(-60,640),(-60,760),(-440,860),(-440,700)] if WIN else [(235,930),(190,1010),(160,1180),(110,1420),(0,1420),(0,1130),(60,1030),(130,930)])]; d.polygon(q,fill=255)  # BLOOD
 m=gaussian_filter(np.asarray(m).astype(float)/255,4); r,gg,b=a[...,0],a[...,1],a[...,2]; warm=smooth(.12,.34,r-b)*m; lum=(r*.5+gg*.4+b*.1)
 red=np.stack([np.clip(.34+lum*.75,0,1),lum*.10+.01,lum*.08+.02],-1); a[...,:3]=a[...,:3]*(1-warm[...,None])+red*warm[...,None]
-im=Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)); im.save("samurai-final.png")
+im=Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8)); im.save(f"{name}-final.png" if WIN else "samurai-final.png")

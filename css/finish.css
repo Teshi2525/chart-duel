@@ -1,0 +1,157 @@
+/* The win and lose screens (js/finish.js). Each theme has its own lettering,
+   and its figure stands in its own place. */
+.finish { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #050505; color: var(--paper); --line: rgb(from var(--metal) r g b / .32); --glow: var(--metal); --letters: var(--paper); }
+.finish > :is(canvas, .finish-back) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.finish-over { z-index: 6; pointer-events: none; }
+.finish-back { object-fit: cover; object-position: 62% 50%; }
+.finish-figure, .finish-front { position: absolute; height: auto; }
+.finish-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(from var(--ink) r g b / .86), rgb(from var(--ink) r g b / .55) 34%, rgb(from var(--ink) r g b / 0) 62%); }
+.finish.lost .finish-back { filter: brightness(.55) saturate(.75); }
+
+.finish-words { position: absolute; z-index: 5; left: clamp(1.4rem, 6vw, 7rem); top: 50%; width: min(38rem, 44vw); transform: translateY(-50%); }
+.finish h1 { margin: 0 0 1.1rem; font: 400 clamp(4.6rem, 10.5vw, 10.5rem)/.98 var(--win-font, var(--serif)); color: var(--letters); white-space: nowrap; letter-spacing: 0; width: max-content; }
+.finish h1 span { display: inline-block; }
+.finish .line { margin: 0 0 .3rem; font-size: 1.35rem; line-height: 1.4; }
+.finish .line strong { font-weight: 700; }
+.finish .line.small { color: var(--paper-dim); font-size: 1.12rem; }
+
+/* The way into the next match is the big thing on the screen */
+.finish-go { display: grid; justify-items: start; gap: .9rem; margin-top: 1.7rem; }
+.finish-go .again { padding: 1.1rem 2.8rem 1.2rem; font-size: 1.65rem; }
+.finish-go .again small { display: block; margin-top: .25rem; font: 1rem/1.3 "Alegreya Sans", sans-serif; opacity: .85; }
+.finish-go .ways { display: flex; gap: 1.6rem; font-size: 1rem; }
+.finish-go .ways :is(a, button) { padding: 0; border: 0; background: none; color: var(--paper-dim); font-size: 1rem; text-decoration: underline; text-decoration-color: rgb(from currentColor r g b / .4); text-underline-offset: .25em; }
+.finish-go .ways :is(a, button):hover { color: var(--paper); }
+.settled .again { animation: ready 2.1s ease-in-out infinite; }
+@keyframes ready { 50% { box-shadow: 0 0 0 .55rem rgb(from var(--seal) r g b / .18), 0 0 2.6rem rgb(from var(--seal) r g b / .6); } }
+
+.earned { max-width: 27rem; margin-top: 1.4rem; }
+.earned p { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem .9rem; margin: 0 0 .5rem; }
+.earned p strong { color: var(--metal); font: 600 1.25rem/1.3 var(--serif); font-variant-numeric: lining-nums; }
+.earned .unlocked { margin-top: .8rem; }
+.earned.new .pass-bar { animation: full .7s; }
+@keyframes full { 30% { box-shadow: 0 0 2rem var(--metal); } }
+.pass-bar { position: relative; height: .55rem; border: 1px solid var(--line); background: rgb(from var(--ink) r g b / .7); overflow: hidden; }
+.pass-bar i { display: block; height: 100%; background: linear-gradient(90deg, rgb(from var(--metal) r g b / .55), var(--metal)); transition: width .85s cubic-bezier(.3, .7, .2, 1); }
+
+/* Nothing is said until the chart has given way */
+.finish-words > :not(h1) { opacity: 0; translate: 0 1rem; transition: opacity .6s .35s, translate .7s .35s cubic-bezier(.2, .8, .3, 1); }
+.said .finish-words > :not(h1) { opacity: 1; translate: 0 0; }
+.finish h1 span { opacity: 0; }
+.said h1 span { opacity: 1; }
+.finish:not(.said) .finish-words { pointer-events: none; }
+/* Once it has settled, nothing falls in front of the words */
+.settled .finish-words { z-index: 7; }
+
+/* ---------- Red samurai ---------- */
+.finish[data-theme="samurai"] { --win-font: "Yuji Boku", serif; }
+.finish[data-theme="samurai"] .finish-figure { right: -3vw; bottom: -5vh; height: 101vh; width: auto; }
+.finish[data-theme="samurai"].won .finish-back { filter: hue-rotate(112deg) brightness(.34) saturate(.7); }
+.finish[data-theme="samurai"].won .finish-shade { background: linear-gradient(90deg, #020d07d9, #020d0780 36%, #020d0700 60%); }
+.finish[data-theme="samurai"].won { --glow: #17f57a; --letters: #effff5; }
+.won[data-theme="samurai"] h1 { text-shadow: 0 0 .05em #eafff2, 0 0 .14em #2bff88, 0 0 .4em #12d868, 0 0 .95em #0b8f45; }
+.won[data-theme="samurai"].said h1 span { animation: struck .34s calc(var(--i) * .045s) both cubic-bezier(.2, .9, .3, 1); }
+.won[data-theme="samurai"].settled h1 { animation: aura 2.6s ease-in-out infinite; }
+@keyframes struck { from { opacity: 0; transform: translate(.9em, -.34em) skewX(-28deg) scale(1.5); filter: blur(7px); } }
+@keyframes aura { 50% { text-shadow: 0 0 .07em #fff, 0 0 .2em #5dffa4, 0 0 .6em #17f57a, 0 0 1.35em #0fae55; } }
+.finish[data-theme="samurai"].lost .finish-figure { right: 1vw; bottom: -6vh; height: 104vh; filter: brightness(.34) contrast(1.15); }
+.lost[data-theme="samurai"] { --letters: #ffd9c9; }
+.lost[data-theme="samurai"] h1 { text-shadow: 0 0 .1em #ff5a3c, 0 0 .5em #a5140f; }
+.lost[data-theme="samurai"].said h1 span { animation: ember 1s calc(var(--i) * .06s) both; }
+@keyframes ember { from { opacity: 0; filter: blur(12px); color: #ff3a1c; } 60% { color: #ff9a6a; } }
+
+/* ---------- Yin Yang ---------- */
+.finish[data-theme="ink"] { --win-font: "Ma Shan Zheng", cursive; background: #0b0908; }
+.finish-koi { transition: opacity 1s; }
+.finish-koi.faint { opacity: .5; }
+.finish[data-theme="ink"] .finish-shade { background: linear-gradient(90deg, #0b0908b3, #0b090800 50%); }
+.finish[data-theme="ink"].finish h1 { font-size: clamp(5.4rem, 13.5vw, 13rem); line-height: .9; margin-bottom: 2rem; }
+.won[data-theme="ink"] { --letters: #f0d79c; }
+.finish[data-theme="ink"].said h1 span { animation: brushed .5s calc(var(--i) * .1s) both ease-out; }
+@keyframes brushed { from { opacity: 1; clip-path: inset(-20% 100% -20% -10%); } to { opacity: 1; clip-path: inset(-20% -25% -20% -10%); } }
+
+/* ---------- Deep space ---------- */
+.finish[data-theme="space"] { --win-font: "Michroma", sans-serif; }
+.finish[data-theme="space"].finish h1 { font-size: clamp(3rem, 6.7vw, 6.9rem); line-height: 1.15; }
+.finish[data-theme="space"] .finish-figure { right: 5vw; top: 15vh; width: min(48vw, 92vh); }
+.won[data-theme="space"] h1 { text-shadow: 0 0 .5em #7c8dffcc, 0 .03em 0 #7c8dff; }
+.won[data-theme="space"] .finish-figure { opacity: 0; }
+.won[data-theme="space"].hit .finish-figure { opacity: 1; animation: fly-in 1.5s cubic-bezier(.1, .8, .2, 1) both, hang 11s 1.5s ease-in-out infinite alternate; }
+@keyframes fly-in { from { opacity: 0; transform: translate(-22vw, 12vh) scale(.04) rotate(-200deg); } }
+@keyframes hang { to { transform: translate(-1vw, 3vh) rotate(7deg); } }
+.finish[data-theme="space"].said h1 span { animation: arrive .7s calc(var(--i) * .05s) both; }
+@keyframes arrive { from { opacity: 0; transform: scale(3.2); filter: blur(10px); } }
+.lost[data-theme="space"].hit .finish-figure { animation: lost-in-space 60s linear both; }
+@keyframes lost-in-space { from { transform: scale(.55) rotate(-16deg); } to { transform: translate(14vw, -24vh) scale(.06) rotate(330deg); } }
+.lost[data-theme="space"].said h1 span { animation: signal .8s both steps(6); }
+@keyframes signal { 0%, 30%, 55% { opacity: 0; } 15%, 45% { opacity: .7; translate: .05em 0; } }
+
+/* ---------- Wall Street ---------- */
+.finish[data-theme="wallstreet"] { --win-font: "Limelight", serif; }
+.finish[data-theme="wallstreet"] .finish-figure { right: -5vw; bottom: 9vh; width: min(66vw, 128vh); }
+.won[data-theme="wallstreet"] .finish-figure { transform: translateX(40%); }
+.won[data-theme="wallstreet"].hit .finish-figure { transform: none; transition: transform 2.4s cubic-bezier(.1, .8, .2, 1); }
+.won[data-theme="wallstreet"] h1 { background: linear-gradient(100deg, #a9771f, #ffe9a8 22%, #d5a140 40%, #fff6d2 52%, #c48f31 68%, #ffe6a0 84%, #a06f1b) 0 0 / 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 .03em 0 #4d340c) drop-shadow(0 .06em .12em #000a); }
+.won[data-theme="wallstreet"].said h1 { animation: foil 4.5s linear infinite; }
+.won[data-theme="wallstreet"] h1 span { display: inline; }
+@keyframes foil { to { background-position: -220% 0; } }
+.lost[data-theme="wallstreet"].hit .finish-figure { transform: translateX(75vw); transition: transform 34s 1.2s linear; }
+.finish[data-theme="wallstreet"].lost.said h1 span { animation: settle .5s calc(var(--i) * .05s) both; }
+@keyframes settle { from { opacity: 0; transform: translateY(-.5em); } }
+
+/* ---------- Anime nights ---------- */
+.finish[data-theme="anime"] { --win-font: "Mochiy Pop One", sans-serif; }
+.finish[data-theme="anime"] .finish-figure { right: 1vw; bottom: -3vh; width: min(52vw, 94vh); }
+.finish[data-theme="anime"].finish h1 { font-size: clamp(3.5rem, 7.9vw, 8.2rem); line-height: 1.1; paint-order: stroke; -webkit-text-stroke: .16em #2b0a3c; }
+.won[data-theme="anime"] { --letters: #fff; }
+.won[data-theme="anime"] h1 span:nth-child(odd) { color: #ffd0e2; }
+.won[data-theme="anime"] h1 { transform: rotate(-4deg); transform-origin: 0 50%; filter: drop-shadow(.05em .06em 0 #ff78a9); }
+.won[data-theme="anime"] .finish-figure { transform: translateY(110%); }
+.won[data-theme="anime"].hit .finish-figure { transform: none; animation: pop-up .6s cubic-bezier(.2, 1.5, .4, 1) both, cheer 1.3s .6s ease-in-out infinite alternate; }
+@keyframes pop-up { from { transform: translateY(110%) rotate(6deg); } }
+@keyframes cheer { to { transform: translateY(-1.6%) rotate(-.7deg); } }
+.won[data-theme="anime"].said h1 span { animation: bounce .55s calc(var(--i) * .06s) both cubic-bezier(.3, 1.9, .5, 1), bob 1.3s calc(.7s + var(--i) * .08s) ease-in-out infinite alternate; }
+@keyframes bounce { from { opacity: 0; transform: translateY(.6em) scale(.2) rotate(-25deg); } }
+@keyframes bob { to { transform: translateY(-.07em); } }
+.lost[data-theme="anime"] { --letters: #dfe4ff; }
+.lost[data-theme="anime"] .finish-figure { filter: saturate(.35) brightness(.62) hue-rotate(-14deg); }
+.lost[data-theme="anime"].said h1 span { animation: droop .8s calc(var(--i) * .07s) both; }
+@keyframes droop { from { opacity: 0; transform: translateY(-.7em); } 60% { transform: translateY(.1em) rotate(3deg); } to { transform: rotate(calc((var(--i) - 4) * .5deg)); } }
+
+/* ---------- High seas ---------- */
+.finish[data-theme="pirate"] { --win-font: "Pirata One", serif; }
+.finish[data-theme="pirate"].finish h1 { font-size: clamp(5.4rem, 12.5vw, 12.5rem); line-height: .9; }
+.finish[data-theme="pirate"] .finish-figure { right: 2vw; bottom: 6vh; width: min(54vw, 90vh); transform-origin: 50% 85%; }
+.finish[data-theme="pirate"] .finish-front { left: -3%; width: 106%; min-width: 60rem; bottom: -3vh; }
+.won[data-theme="pirate"] { --letters: #ffe9b4; }
+.won[data-theme="pirate"] h1 { text-shadow: 0 .025em 0 #a8701d, 0 .05em 0 #6d4410, 0 .09em .16em #0009; }
+.won[data-theme="pirate"] .finish-figure { transform: translateX(45vw) rotate(4deg); }
+.won[data-theme="pirate"].hit .finish-figure { transform: none; animation: sail-in 2.2s cubic-bezier(.1, .75, .2, 1) both, sail 5s 2.2s ease-in-out infinite alternate; }
+@keyframes sail-in { from { transform: translateX(45vw) rotate(4deg); } }
+.finish[data-theme="pirate"].said h1 span { animation: stamped .4s calc(var(--i) * .055s) both cubic-bezier(.2, .9, .3, 1); }
+@keyframes stamped { from { opacity: 0; transform: scale(2.1) rotate(8deg); } }
+.lost[data-theme="pirate"] .finish-figure { filter: brightness(.5) saturate(.7); }
+.lost[data-theme="pirate"] .finish-front { filter: brightness(.55) saturate(.8); }
+.lost[data-theme="pirate"].hit .finish-figure { transform: translateY(24vh) rotate(-17deg); transition: transform 11s 1.2s cubic-bezier(.3, 0, .6, 1); }
+
+/* A calm version: nothing moves and everything is already in place */
+.finish.tied .finish-figure { transform: none !important; animation: none !important; }
+
+@media (max-width: 50rem) {
+  .finish-shade { background: linear-gradient(0deg, rgb(from var(--ink) r g b / .96) 40%, rgb(from var(--ink) r g b / .5) 62%, rgb(from var(--ink) r g b / 0) 80%) !important; }
+  .finish-words { left: 1.3rem; right: 1.3rem; top: auto; bottom: max(1.4rem, env(safe-area-inset-bottom)); width: auto; transform: none; }
+  .finish h1 { font-size: 20vw !important; margin-bottom: .6rem; }
+  .finish[data-theme="space"].finish h1 { font-size: 11.5vw !important; }
+  .finish[data-theme="anime"].finish h1 { font-size: 14vw !important; }
+  .finish .line { font-size: 1.15rem; }
+  .finish-go { margin-top: 1.1rem; justify-items: stretch; }
+  .finish-go .again { padding-inline: 1rem; font-size: 1.4rem; text-align: center; }
+  .finish-go .ways { justify-content: center; }
+  .finish-figure { width: 92vw !important; height: auto !important; right: 4vw !important; top: 7vh !important; bottom: auto !important; }
+  .finish[data-theme="samurai"] .finish-figure { width: 150vw !important; right: -32vw !important; }
+  .finish[data-theme="samurai"].lost .finish-figure { width: 104vw !important; right: -6vw !important; }
+  .finish[data-theme="pirate"] .finish-front { bottom: 34vh; }
+  .finish[data-theme="wallstreet"] .finish-figure { width: 130vw !important; right: -38vw !important; top: 22vh !important; }
+}
+@media (max-width: 50rem) and (max-height: 42rem) { .finish-figure { top: -4vh !important; } }
+@media (prefers-reduced-motion: reduce) { .finish .finish-figure { transform: none !important; opacity: 1 !important; } .finish h1 span { clip-path: none !important; } }

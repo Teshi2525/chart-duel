@@ -6,6 +6,7 @@
   <title>DualTrading: 1v1 trading matches</title>
   <meta name="description" content="Two traders, one mystery chart, one timer. Practice with demo credits.">
   <script src="js/version.js"></script>
+  <script src="js/pass.js"></script>
   <script src="js/look.js" data-open></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,7 +20,10 @@
   <script src="js/music.js" defer></script>
   <script src="js/koi.js" defer></script>
   <script src="js/piggy.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/badges.js" defer></script>
   <script src="js/home.js" defer></script>
+  <script src="js/profile.js" defer></script>
 </head>
 <body data-page="home" class="home">
   <canvas id="painting" aria-hidden="true"></canvas>
@@ -42,6 +46,7 @@
 
     <nav class="options" aria-label="Main menu">
       <a class="option play" href="play.html"><span>Play now</span></a>
+      <a class="option" href="duelpass.html"><span>DuelPass</span><small id="pass-points"></small></a>
       <a class="option" href="settings.html"><span>Change settings</span><small id="now-theme"></small></a>
       <a class="option" href="payment.html"><span>Payment method</span><small>Demo credits</small></a>
       <a class="option" href="wallet.html"><span>Add to wallet</span><small data-balance></small></a>
@@ -54,6 +59,7 @@
       <p>Shake it or tip it over</p>
     </div>
 
+    <div class="corner">
     <section class="honors panel" aria-labelledby="board-title">
       <a class="trophy" href="leaderboard.html" id="trophy">
         <svg viewBox="0 0 200 214" aria-hidden="true">
@@ -74,6 +80,8 @@
         <p>Rivals are practice bots</p>
       </div>
     </section>
+    <button type="button" class="profile-banner" id="profile" aria-haspopup="dialog" aria-label="Your profile"></button>
+    </div>
 
     <p class="small-print">Practice version. Demo credits only, no real money. <a href="terms.html">Terms</a></p>
   </main>

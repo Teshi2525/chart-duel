@@ -4,14 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Play: DualTrading</title>
+  <script src="js/pass.js"></script>
   <script src="js/look.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Michroma&family=Mochiy+Pop+One&family=Pirata+One&display=swap&text=YouWinTryAgain%20It%27sTie">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/terminal.css">
   <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/finish.css">
   <script src="js/site.js" defer></script>
   <script src="js/scenes.js" defer></script>
   <script src="js/sound.js" defer></script>
@@ -29,6 +32,8 @@
   <script src="js/ui.js" defer></script>
   <script src="js/desk.js" defer></script>
   <script src="js/terminal.js" defer></script>
+  <script src="js/brackets.js" defer></script>
+  <script src="js/finish.js" defer></script>
   <script src="js/play.js" defer></script>
   <script src="js/highstakes.js" defer></script>
 </head>
@@ -45,6 +50,11 @@
         <fieldset>
           <legend>Stake <small class="muted">each one is its own server</small></legend>
           <div class="choices" id="stakes"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Pace</legend>
+          <div class="choices" id="paces"></div>
+          <p class="pace-note muted" id="pace-note"></p>
         </fieldset>
         <fieldset>
           <legend>Match length</legend>
@@ -86,7 +96,8 @@
               <p class="amount-row" id="high-least-row"><label for="high-least">Down to</label> <span class="amount small">$<input type="number" id="high-least" min="101" step="1" inputmode="numeric"></span></p>
             </fieldset>
             <fieldset>
-              <legend>Match length</legend>
+              <legend>Pace and length</legend>
+              <div class="choices" id="high-paces"></div>
               <div class="choices" id="high-lengths"></div>
             </fieldset>
             <p id="high-summary" aria-live="polite"></p>
@@ -128,7 +139,7 @@
       <h1 class="visually-hidden">Trading screen</h1>
       <div class="score-bar">
         <div><span class="label">You</span> <strong id="my-pnl" class="number">$0</strong></div>
-        <strong id="clock" class="number" title="Time left">0:00</strong>
+        <strong id="clock" class="number">0:00</strong>
         <div id="bot-score"><span class="label" id="rival-name">Practice bot</span> <strong id="their-pnl" class="number">$0</strong></div>
         <button type="button" class="text-button" id="match-sound"></button>
         <button type="button" class="text-button" id="leave">Leave</button>
@@ -147,20 +158,15 @@
               <button type="button" class="order flat" id="close" title="Close position (C)" disabled>Close</button>
             </div>
             <p id="position" aria-live="polite">No open trade</p>
+            <p id="order-hint" class="order-hint" hidden>Drag SL or TP off your line</p>
             <div id="legend"></div>
           </div>
+          <button type="button" id="next-candle" hidden>Next candle <kbd>→</kbd></button>
         </div>
       </div>
     </section>
 
-    <section id="result" hidden>
-      <h1 id="result-title" tabindex="-1"></h1>
-      <p id="result-text" class="lead"></p>
-      <p id="result-record" class="muted"></p>
-      <p class="button-row">
-        <button type="button" class="button red big" id="again">Play again</button>
-        <a class="button secondary" href="index.html#menu">Back to menu</a>
-      </p>
+    <section id="result" aria-live="polite" hidden>
     </section>
   </main>
 

@@ -87,6 +87,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .button.red { border-color: var(--seal); background: var(--seal); color: var(--seal-text); }
 .button.red:hover { background: color-mix(in srgb, var(--seal), #fff 14%); }
 
+.link-button { padding: .2rem; border: 0; background: none; color: var(--paper); text-decoration: underline; text-decoration-color: var(--seal-light); text-underline-offset: .2em; }
 .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem 1rem; }
 .message { min-height: 1.5em; color: var(--metal); }
 
@@ -147,3 +148,7 @@ input[type="checkbox"] { width: 1.2rem; height: 1.2rem; }
   .site-header nav { order: 3; width: 100%; justify-content: space-between; gap: 0 .6rem; font-size: 1.03rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Badges are little enamel pins */
+.badge { display: inline-block; width: 1.5rem; aspect-ratio: 1; flex: none; vertical-align: middle; overflow: visible; filter: drop-shadow(0 1px 1px #0009); }
+.badge .rim { stroke: #e9c877; stroke-width: 4; stroke-linejoin: round; }
