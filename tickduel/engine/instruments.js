@@ -16,6 +16,7 @@ export const RULES = {
   maxStake: 50_000_00,
   startingEquity: 50_000_00,
   maxContracts: 5,
+  maxSeats: 6, // matches and waiting seats one person can have at once, practice included
   feeRate: 0.05,
   countdownMs: 6000,
   watchDelayMs: 30_000, // spectators see trades this late, so nobody can pass a rival's trades to a player

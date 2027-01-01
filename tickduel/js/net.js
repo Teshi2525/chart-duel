@@ -19,7 +19,7 @@ arena.on('lobby', () => { lobbyDirty = true; });
 arena.on('end', (id, msg) => { if (id === watching) { send(msg); watching = null; } });
 arena.on('user', (id, msg) => {
   if (id !== me()) return friends.relay(id, msg);
-  send(msg.t === 'result' && friends.isHost() && !msg.practice ? { ...msg, friends: true } : msg);
+  send({ ...msg, friends: friends.codeOf(msg) });
   if (['waiting', 'left', 'match', 'result'].includes(msg.t)) sendUser();
 });
 
@@ -32,8 +32,7 @@ function hello() {
   const id = me();
   send({ t: 'hello', rules: RULES, instruments: INSTRUMENTS, candles: market.snapshot(), user: id ? store.user(id) : null, now: Date.now() });
   sendLobby();
-  const current = id && arena.current(id);
-  if (current) send(current);
+  send(arena.current(id));
 }
 
 // ---------- bots ----------
@@ -56,7 +55,7 @@ function sit(room, now = Date.now()) {
   arena.emit('lobby');
   return true;
 }
-export const friends = makeFriends({ store, market, arena, send, sendUser, hello, addBot: sit });
+export const friends = makeFriends({ store, market, arena, send, sendUser, addBot: sit });
 const setup = () => ({ size: any([2, 2, 2, 4, 6]), minutes: any([5, 5, 10, 15, 30]), stake: any([10, 25, 50, 100, 100, 250, 500, 1000, 2500, 5000]) * 100, start: 'now', startsAt: null });
 function openRoom(now) { const room = { id: crypto.randomUUID(), ...setup(), players: [] }; arena.rooms.set(room.id, room); sit(room, now); }
 
@@ -78,7 +77,6 @@ for (let i = 0; i < 2; i++) { const cfg = setup(); arena.begin(cfg, Array.from({
 // ---------- clock ----------
 let at = Date.now(), n = 0;
 function tick() {
-  if (friends.remote) return; // another page runs the match, so its prices count
   const now = Date.now();
   let steps = Math.floor((now - at) / STEP_MS);
   // Browsers slow down pages in the background. Catch the market up first, then start the page again from where it is now.
@@ -102,13 +100,13 @@ export function connect(onMessage) {
 export function reconnect() { connect(); }
 
 const actions = {
-  join: (id, m) => arena.join(store.user(id), m.cfg), leave: (id) => { arena.leave(id); friends.end(); }, practice: (id, m) => arena.practice(store.user(id), m.minutes),
-  order: (id, m) => arena.order(id, m), close: (id, m) => arena.flatten(id, String(m.symbol)), emote: (id, m) => arena.emote(id, m.emoji),
+  join: (id, m) => arena.join(store.user(id), m.cfg), leave: (id, m) => { const code = friends.codeOfRoom(m.id); arena.leave(id, m.id); if (code) friends.end(code); }, practice: (id, m) => arena.practice(store.user(id), m.minutes),
+  order: (id, m) => arena.order(id, m), close: (id, m) => arena.flatten(id, m.id, String(m.symbol)), emote: (id, m) => arena.emote(id, m.id, m.emoji),
 };
 export function say(m) {
   setTimeout(() => {
     try {
-      if (friends.remote) return friends.say(m);
+      if (friends.say(m)) return; // it belongs to a match that runs on a friend's page
       if (m.t === 'unwatch') watching = null;
       else if (m.t === 'watch') { const start = arena.watchStart(String(m.id)); watching = start ? String(m.id) : null; send(start ?? { t: 'watchGone', id: m.id }); } else if (!me()) throw new UserError('Pick a name first');
       else actions[m.t]?.(me(), m);
@@ -123,6 +121,6 @@ const routes = {
   chart: () => ({ data: null }), // the chart's own settings are already kept in this browser
   topup: (id) => { store.topUp(id); return { user: store.user(id) }; },
   limits: (id, b) => { store.setLimits(id, { maxStake: b.maxStake ?? null, lossLimit: b.lossLimit ?? null }); return { user: store.user(id) }; },
-  exclude: (id, b) => { store.exclude(id, b.days); if (arena.seat.get(id)?.room) arena.leave(id); return { user: store.user(id) }; },
+  exclude: (id, b) => { store.exclude(id, b.days); arena.leaveAll(id); return { user: store.user(id) }; },
 };
 export async function api(path, body = {}) { return structuredClone(routes[path](me(), body)); }

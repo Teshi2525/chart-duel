@@ -8,14 +8,15 @@ export class UserError extends Error {}
 
 export class Store {
   constructor() {
-    this.data = { me: null, held: 0, mine: [], wins: [], table: {} };
-    this.release(ME); // a match can't survive closing the page, so the stake comes back
+    this.data = { me: null, holds: {}, mine: [], wins: [], table: {} };
+    this.tab = crypto.randomUUID();
+    this.releaseAll(); // a match can't survive closing the page, so the stakes come back
   }
   /** Read again before every change, because the site can be open in two tabs. */
   load() {
     try {
       const d = JSON.parse(localStorage.getItem(KEY));
-      if (d && Array.isArray(d.mine) && Array.isArray(d.wins) && d.table) this.data = d;
+      if (d && Array.isArray(d.mine) && Array.isArray(d.wins) && d.table) this.data = { holds: {}, ...d };
     } catch { /* blocked or damaged: keep what this page has */ }
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* storage is blocked or full: play on without saving */ } }
@@ -28,11 +29,12 @@ export class Store {
     this.save();
     return ME;
   }
+  held() { return Object.values(this.data.holds).reduce((n, v) => n + v, 0); }
   sessionUser() { return this.data.me ? ME : null; }
 
   user(id, now = Date.now()) {
     this.load();
-    const u = this.data.me, { held } = this.data;
+    const u = this.data.me, held = this.held();
     if (!u || id !== ME) return null;
     if (u.pending?.at <= now) { Object.assign(u, { maxStake: u.pending.maxStake, lossLimit: u.pending.lossLimit, pending: null }); this.save(); }
     return {
@@ -47,19 +49,32 @@ export class Store {
     const u = this.user(id, now);
     if (u.excludedUntil) throw new UserError('You are taking a break from matches');
     if (u.maxStake !== null && stake > u.maxStake) throw new UserError('That is above your own stake limit');
-    if (u.held) throw new UserError('You already have a seat in a match');
-    if (u.lossLimit !== null && this.data.mine.reduce((n, m) => n + (m.ended > now - DAY ? m.stake - m.payout : 0), 0) + stake > u.lossLimit) throw new UserError('That could take you past your 24-hour loss limit');
+    if (u.lossLimit !== null && this.data.mine.reduce((n, m) => n + (m.ended > now - DAY ? m.stake - m.payout : 0), 0) + u.held + stake > u.lossLimit) throw new UserError('That could take you past your 24-hour loss limit');
     if (u.balance < stake) throw new UserError('Not enough play money for that stake');
     this.data.me.balance -= stake;
-    this.data.held = stake;
+    this.data.holds[this.tab] = (this.data.holds[this.tab] ?? 0) + stake;
     this.save();
   }
-  release(id) {
+  /** Takes one stake out of what this page holds. False if it is no longer there: opening the site in another tab gives every stake back. */
+  unhold(stake) {
+    const now = this.data.holds[this.tab] ?? 0;
+    if (now < stake) return false;
+    this.data.holds[this.tab] = now - stake;
+    return true;
+  }
+  release(id, stake) {
     this.load();
-    if (id !== ME || !this.data.held || !this.data.me) return;
-    this.data.me.balance += this.data.held;
-    this.data.held = 0;
+    if (id !== ME || !this.unhold(stake)) return;
+    this.data.me.balance += stake;
     this.save();
+  }
+  releaseAll() {
+    this.load();
+    const back = this.held() + (this.data.held ?? 0); // `held` is how earlier versions saved it
+    if (this.data.me) this.data.me.balance += back;
+    this.data.holds = {};
+    delete this.data.held;
+    if (back) this.save();
   }
 
   settleMatch(match, rows) {
@@ -70,8 +85,7 @@ export class Store {
       t.played++; t.won += Number(r.won); t.net += r.payout - match.stake;
       if (r.won) d.wins.unshift({ name: r.name, pnl: r.pnl, payout: r.payout, stake: match.stake, minutes: match.minutes, ended: match.ended });
       if (r.id !== ME) continue;
-      if (!d.held) continue; // another tab already gave this stake back
-      d.held = 0;
+      if (!this.unhold(match.stake)) continue; // another tab already gave this stake back
       d.me.balance += r.payout;
       d.mine.unshift({ id: match.id, ended: match.ended, stake: match.stake, minutes: match.minutes, size: rows.length, refunded: match.refunded, pnl: r.pnl, payout: r.payout, won: r.won, place: r.place, versus: rows.filter((x) => x !== r).map((x) => x.name).join(', ') });
     }

@@ -46,9 +46,9 @@ export function renderGames() {
   if ($('#games').hidden) return;
   if (!ui) build();
 
-  const mine = S.waiting?.id;
-  const rooms = l.rooms.filter((r) => r.id === mine || fits(r, r.size)).sort(order((r) => r.startsAt ?? r.size - r.players.length));
-  rooms.sort((a, b) => (b.id === mine) - (a.id === mine) || (a.players.length === a.size) - (b.players.length === b.size));
+  const mine = (r) => S.rooms.has(r.id);
+  const rooms = l.rooms.filter((r) => mine(r) || fits(r, r.size)).sort(order((r) => r.startsAt ?? r.size - r.players.length));
+  rooms.sort((a, b) => mine(b) - mine(a) || (a.players.length === a.size) - (b.players.length === b.size));
   const live = l.live.filter((m) => fits(m, m.players.length)).sort(order((m) => m.left));
   const held = [...l.rooms, ...l.live].reduce((sum, g) => sum + g.stake * g.players.length, 0);
   ui.sum.textContent = `${l.live.length} live, ${l.rooms.length} waiting, ${money(held)} play money staked, ${l.online} ${l.online === 1 ? 'player' : 'players'} online`;
@@ -57,11 +57,11 @@ export function renderGames() {
   ui.openBox.hidden = F.show === 'live';
   ui.liveBox.hidden = F.show === 'open';
 
-  const sig = JSON.stringify([rooms, mine, filtered()]);
+  const sig = JSON.stringify([rooms, [...S.rooms.keys()], filtered()]);
   if (sig !== shownOpen) {
     shownOpen = sig;
     ui.open.replaceChildren(...(rooms.length
-      ? [h('div', { class: 'grow ghead', 'aria-hidden': 'true' }, ['Stake', 'Players', 'Seats', 'Length', 'Starts', 'Winner gets', ''].map((t) => h('span', {}, t))), ...rooms.map((r) => roomRow(r, mine))]
+      ? [h('div', { class: 'grow ghead', 'aria-hidden': 'true' }, ['Stake', 'Players', 'Seats', 'Length', 'Starts', 'Winner gets', ''].map((t) => h('span', {}, t))), ...rooms.map((r) => roomRow(r, mine(r)))]
       : [h('p', { class: 'empty' }, filtered() ? 'No open match fits these filters.' : 'Nobody is waiting right now. Create a match and it will be listed here for everyone.')]));
     tickOpens();
   }
@@ -81,8 +81,8 @@ export function renderGames() {
 
 const cell = (label, ...kids) => h('div', { 'data-l': label }, kids);
 
-function roomRow(r, mine) {
-  const yours = r.id === mine, free = r.size - r.players.length;
+function roomRow(r, yours) {
+  const free = r.size - r.players.length;
   return h('div', { class: `grow ${yours ? 'yours' : ''}` },
     h('div', { class: 'gstake' }, h('b', {}, money(r.stake))),
     cell('Players', h('b', {}, r.players.join(', ')), yours && h('small', {}, 'Your seat')),
@@ -90,21 +90,25 @@ function roomRow(r, mine) {
     cell('Length', `${r.minutes} min`),
     cell('Starts', r.startsAt ? [`${OPEN[r.start]} open`, h('small', { class: 'num', 'data-open': r.start })] : 'When full'),
     cell('Winner gets', h('b', { class: 'prize' }, money(prizeOf(r.stake, r.size)))),
-    yours ? h('button', { class: 'btn', onclick: giveUpSeat }, 'Leave')
-      : h('button', { class: 'btn volt', disabled: !free || !!mine, onclick: () => joinMatch({ roomId: r.id }) }, free ? `Join for ${money(r.stake)}` : 'Full'));
+    yours ? h('button', { class: 'btn', onclick: () => giveUpSeat(r.id) }, 'Leave')
+      : h('button', { class: 'btn volt', disabled: !free, onclick: () => joinMatch({ roomId: r.id }) }, free ? `Join for ${money(r.stake)}` : 'Full'));
 }
 
 function liveCard(m) {
   const duel = m.players.length === 2;
   const time = h('b', { class: 'gtime' }), list = h('div', { class: 'gplayers' }), bar = h('i'), eyes = h('span', { class: 'mute' });
+  const names = m.players.map((p) => p.name).join(' against ');
+  const open = h('a', { class: 'btn', href: `#/watch/${m.id}` });
   const el = h('article', { class: 'gcard' },
     h('header', {}, h('div', {}, h('b', {}, `${money(m.stake)} ${duel ? '1v1' : `with ${m.players.length} players`}`), h('small', {}, `${m.minutes} min, winner gets ${money(prizeOf(m.stake, m.players.length))}`)), time),
     list, duel && h('div', { class: 'tug', 'aria-hidden': 'true' }, bar),
-    h('footer', {}, eyes, h('a', { class: 'btn', href: `#/watch/${m.id}`, 'aria-label': `Watch ${m.players.map((p) => p.name).join(' against ')}` }, 'Watch')));
+    h('footer', {}, eyes, open));
   return {
     el, time,
     update(now) {
       this.live = now.live;
+      const yours = S.matches.has(m.id), label = yours ? 'Back to your match' : 'Watch';
+      if (open.textContent !== label) { open.textContent = label; open.className = `btn ${yours ? 'volt' : ''}`; open.setAttribute('aria-label', `${label}: ${names}`); }
       this.endsAt = performance.now() + now.left;
       eyes.textContent = now.watchers ? `${now.watchers} watching` : '';
       const top = Math.max(...now.players.map((p) => p.pnl));
