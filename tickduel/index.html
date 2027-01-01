@@ -23,6 +23,7 @@
     <nav class="nav" aria-label="Pages">
       <a href="#/" data-page="lobby">Play</a>
       <a href="#/games" data-page="games">All games <span class="num" id="live-count" hidden></span></a>
+      <a href="#/compete" data-page="compete">Compete</a>
       <a href="#/chart" data-page="chart">Chart</a>
     </nav>
     <div class="top-right">
@@ -47,7 +48,7 @@
       <div class="panel wide"><div class="panel-head"><h2>Open seats</h2><a class="link" href="#/games">See all games</a></div><div id="rooms"></div></div>
       <div class="panel"><div class="panel-head"><h2>Live now</h2><a class="link" href="#/games">Watch</a></div><div id="live"></div></div>
       <div class="panel"><h2>Latest wins</h2><div id="wins"></div></div>
-      <div class="panel wide"><h2>Leaderboard</h2><div id="leaders"></div></div>
+      <div class="panel wide"><div class="panel-head"><h2>Leaderboard</h2><a class="link" href="#/compete">Weekly race and cups</a></div><div id="leaders"></div></div>
     </section>
     <section class="rules">
       <h2>House rules</h2>
@@ -57,6 +58,7 @@
         <div><dt>Closed at the buzzer</dt><dd>Open positions close at the final price. Lose the full $50,000 and you're closed out early.</dd></div>
         <div><dt>You have to trade to win</dt><dd>Winner takes the pot minus a 5% fee. Ties split it. If nobody trades, everyone is refunded.</dd></div>
         <div><dt>Play several at once</dt><dd>Be in up to 6 games. Step out of a match whenever you like. It keeps running, and the bar at the top takes you back.</dd></div>
+        <div><dt>Race and cups</dt><dd>Every player you beat is a point in the weekly race, and the top three win play money. Knockout cups pay the winner and the runner-up.</dd></div>
         <div><dt>Play a friend or a bot</dt><dd>Invite a friend by link to play each other live. Everyone else you meet here is a bot, with a name that starts with Bot. Play money is saved on this device.</dd></div>
       </dl>
     </section>
@@ -64,6 +66,7 @@
   </main>
 
   <main id="games" hidden></main>
+  <main id="compete" hidden></main>
   <main id="watch" hidden></main>
   <main id="chart" hidden></main>
   <main id="match" hidden></main>

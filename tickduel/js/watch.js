@@ -50,7 +50,7 @@ export function onWatchResult(r) {
   m.paid = r.players.map((p) => p.payout);
   m.players.forEach((p, i) => p.curve.push(m.pnls[i]));
   const won = m.players.filter((_, i) => r.players[i].won).map((p) => p.name);
-  ui.status.textContent = r.refunded ? 'Nobody traded, so every stake went back.' : r.split ? `${won.join(' and ')} split the pot` : `${won[0]} wins ${money(Math.max(...m.paid))}`;
+  ui.status.textContent = r.cup ? (r.cup.final ? `${won[0]} wins the cup and ${money(Math.max(...m.paid))}` : `${won[0]} goes through to the ${r.cup.next.toLowerCase()}`) : r.refunded ? 'Nobody traded, so every stake went back.' : r.split ? `${won.join(' and ')} split the pot` : `${won[0]} wins ${money(Math.max(...m.paid))}`;
   ui.status.className = 'wstatus done';
   ui.time.textContent = 'Final';
   paintScores();
@@ -63,7 +63,7 @@ function build(symbol) {
   root.replaceChildren(
     h('div', { class: 'whead' },
       h('div', {}, h('a', { class: 'link', href: '#/games' }, 'All games'), h('h1', {}, m.players.length === 2 ? m.players.map((p) => p.name).join(' vs ') : `${m.players.length} player match`),
-        h('p', { class: 'mute' }, `${money(m.stake)} stake each, ${lengthText(m.minutes)}, winner gets ${money(m.prize)}`)),
+        h('p', { class: 'mute' }, m.cup ? [h('a', { class: 'link', href: `#/cups/${m.cup.id}` }, `${money(m.cup.entry)} cup`), `, ${m.cup.label.toLowerCase()}, ${lengthText(m.minutes)}`] : `${money(m.stake)} stake each, ${lengthText(m.minutes)}, winner gets ${money(m.prize)}`)),
       h('div', { class: 'timer' }, ui.time = h('b', {}), ui.status = h('span', { class: 'wstatus', role: 'status' }))),
     h('div', { class: 'wgrid' },
       h('div', { class: 'wmain' },

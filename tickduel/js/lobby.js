@@ -94,10 +94,10 @@ export function renderFloor() {
   }
   $('#live').replaceChildren(...(l.live.length ? l.live.map((m) => h('div', { class: 'duel' },
     [...m.players].sort((a, b) => b.pnl - a.pnl).map((p) => h('p', {}, h('b', {}, p.name), h('span', { class: `num ${tone(p.pnl)}` }, pnlText(p.pnl)))),
-    h('small', {}, `${money(m.stake * m.players.length)} pot, ${clock(Math.min(m.left, m.minutes * 60000))} left`)))
+    h('small', {}, `${m.cup ? `${money(m.cup.entry)} cup, ${m.cup.label.toLowerCase()}` : `${money(m.stake * m.players.length)} pot`}, ${clock(Math.min(m.left, m.minutes * 60000))} left`)))
     : [h('p', { class: 'empty' }, 'No matches running.')]));
   $('#wins').replaceChildren(...(l.wins.length ? l.wins.slice(0, 6).map((w) => h('div', { class: 'win' },
-    h('p', {}, h('b', {}, w.name), h('b', { class: 'num up' }, money(w.payout))), h('small', {}, `${pnlText(w.pnl)} P&L in ${lengthText(w.minutes)}`)))
+    h('p', {}, h('b', {}, w.name), h('b', { class: 'num up' }, money(w.payout))), h('small', {}, w.kind === 'cup' ? 'Won a knockout cup' : `${pnlText(w.pnl)} P&L in ${lengthText(w.minutes)}`)))
     : [h('p', { class: 'empty' }, 'The first winner will show up here.')]));
 }
 

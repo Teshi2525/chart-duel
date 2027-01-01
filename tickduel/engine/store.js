@@ -1,4 +1,7 @@
 /** The browser-only version's stand-in for the server's database: one player, kept in this browser. Same methods as server/store.js. */
+import { RULES } from './instruments.js';
+import { WEEK, makeBoard, weekStart, weekWinners } from './race.js';
+
 const KEY = 'tickduel-save';
 const DAY = 86_400_000;
 const WELCOME = 100_000_00, TOPUP_TO = 10_000_00, TOPUP_BELOW = 1_000_00;
@@ -24,6 +27,7 @@ export class Store {
   register(name) {
     this.load();
     if (typeof name !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(name)) throw new UserError('Use 3 to 16 letters, numbers or underscores for your name');
+    if (/^bot_/i.test(name)) throw new UserError('Names that start with Bot_ are for bots');
     if (name in {}) throw new UserError('That name is taken');
     this.data.me = { name, balance: WELCOME, maxStake: null, lossLimit: null, pending: null, excludedUntil: 0 };
     this.save();
@@ -80,14 +84,16 @@ export class Store {
   settleMatch(match, rows) {
     this.load();
     const d = this.data;
+    d.log = (d.log ?? []).filter((g) => g.ended >= weekStart(match.ended) - WEEK).slice(-1500);
+    if (!match.refunded) d.log.push({ ended: match.ended, stake: match.stake, players: rows.map((r) => ({ name: r.name, payout: r.payout, won: r.won })) });
     for (const r of rows) {
       const t = (d.table[r.name] ??= { played: 0, won: 0, net: 0 });
       t.played++; t.won += Number(r.won); t.net += r.payout - match.stake;
-      if (r.won) d.wins.unshift({ name: r.name, pnl: r.pnl, payout: r.payout, stake: match.stake, minutes: match.minutes, ended: match.ended });
+      if (r.won) d.wins.unshift({ name: r.name, pnl: r.pnl, payout: r.payout, stake: match.stake, minutes: match.minutes, ended: match.ended, kind: match.kind });
       if (r.id !== ME) continue;
       if (!this.unhold(match.stake)) continue; // another tab already gave this stake back
       d.me.balance += r.payout;
-      d.mine.unshift({ id: match.id, ended: match.ended, stake: match.stake, minutes: match.minutes, size: rows.length, refunded: match.refunded, pnl: r.pnl, payout: r.payout, won: r.won, place: r.place, versus: rows.filter((x) => x !== r).map((x) => x.name).join(', ') });
+      d.mine.unshift({ id: match.id, ended: match.ended, stake: match.stake, minutes: match.minutes, size: rows.length, refunded: match.refunded, kind: match.kind, pnl: r.pnl, payout: r.payout, won: r.won, place: r.place, versus: rows.filter((x) => x !== r).map((x) => x.name).join(', ') });
     }
     d.wins.length = Math.min(d.wins.length, 12);
     d.mine.length = Math.min(d.mine.length, 200);
@@ -112,7 +118,25 @@ export class Store {
     this.save();
   }
 
+  /** Only counts what happened while this page was open: there is no server that sees everyone. */
+  board(me, now = Date.now()) {
+    this.load();
+    const d = this.data, start = weekStart(now);
+    return makeBoard({ me, now, week: (d.log ?? []).filter((g) => g.ended >= start), all: this.leaderboard(Infinity), last: d.paidWeek?.start === start - WEEK ? d.paidWeek.winners : [] });
+  }
+  settleWeek(now = Date.now()) {
+    this.load();
+    const d = this.data, start = weekStart(now) - WEEK;
+    if (!d.me || d.paidWeek?.start >= start) return [];
+    const winners = weekWinners((d.log ?? []).filter((g) => g.ended >= start && g.ended < start + WEEK), RULES.weekPrizes);
+    d.paidWeek = { start, winners };
+    const mine = winners.filter((w) => w.name === d.me.name).map((w) => ({ id: ME, ...w }));
+    for (const w of mine) d.me.balance += w.amount;
+    this.save();
+    return mine;
+  }
+
   history() { return this.data.mine.slice(0, 50); }
-  leaderboard() { return Object.entries(this.data.table).map(([name, t]) => ({ name, ...t })).sort((a, b) => b.net - a.net).slice(0, 20); }
+  leaderboard(count = 20) { return Object.entries(this.data.table).map(([name, t]) => ({ name, ...t })).sort((a, b) => b.net - a.net).slice(0, count); }
   recentWins() { return this.data.wins; }
 }

@@ -17,6 +17,11 @@ export const RULES = {
   startingEquity: 50_000_00,
   maxContracts: 5,
   maxSeats: 6, // matches and waiting seats one person can have at once, practice included
+  cupSizes: [4, 8, 16],
+  cupMinutes: [0.5, 1, 5, 10],
+  cupSecond: 0.3, // the runner-up's part of the prize money
+  cupBreakMs: 10_000, // between rounds
+  weekPrizes: [10_000_00, 5_000_00, 2_500_00],
   feeRate: 0.05,
   countdownMs: 6000,
   watchDelayMs: 30_000, // spectators see trades this late, so nobody can pass a rival's trades to a player

@@ -98,7 +98,7 @@ export function profile() {
   api('history').then(({ rows }) => history.replaceChildren(rows.length
     ? h('table', {}, h('tr', {}, ['Against', 'Stake', 'P&L', 'Result'].map((t) => h('th', {}, t))), rows.map((r) => {
       const net = r.payout - r.stake;
-      return h('tr', {}, h('td', {}, r.versus), h('td', { class: 'num' }, money(r.stake)), h('td', { class: `num ${tone(r.pnl)}` }, pnlText(r.pnl)), h('td', { class: `num ${tone(net)}` }, r.refunded ? 'Refunded' : pnlText(net)));
+      return h('tr', {}, h('td', {}, r.kind === 'cup' ? `Cup, ${r.size} players, place ${r.place}` : r.versus), h('td', { class: 'num' }, money(r.stake)), h('td', { class: `num ${tone(r.pnl)}` }, pnlText(r.pnl)), h('td', { class: `num ${tone(net)}` }, r.refunded ? 'Refunded' : pnlText(net)));
     }))
     : h('p', { class: 'empty' }, 'No staked matches yet. Practice runs are not recorded.')), (e) => history.replaceChildren(h('p', { class: 'err' }, e.message)));
 }

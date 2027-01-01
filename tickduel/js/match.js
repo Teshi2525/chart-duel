@@ -24,6 +24,8 @@ export function onMatch(m) {
   const game = Object.assign(old ?? { view: null, lead: 0, fills: [] }, m, { feed: m.feed ?? 'main', goAt: now + m.goIn, endsAt: now + m.endsIn, live: m.goIn <= 0 });
   S.matches.set(m.id, game);
   if (old || m.resumed) return showPage();
+  // The next round of a cup opens over the last result: there are only seconds in between.
+  if (m.cup && !S.match && showing === 'result') uncover();
   if (S.match || showing === 'result') { play('lead'); toast(`Your match against ${against(m)} is starting. Open it above.`); drawDock(); return; }
   $('#dialog').close();
   location.hash = `#/match/${m.id}`;
@@ -71,7 +73,7 @@ function build() {
   root.replaceChildren(
     h('div', { class: 'ring' },
       h('div', { class: 'corner you' }, h('div', { class: 'who' }, 'You'), ui.mine = h('div', { class: 'pnl' }, '$0')),
-      h('div', { class: 'timer' }, ui.time = h('b', {}, clock(m.minutes * 60000)), h('span', {}, m.practice ? 'Practice, no stake' : `Winner gets ${money(m.prize)}`)),
+      h('div', { class: 'timer' }, ui.time = h('b', {}, clock(m.minutes * 60000)), h('span', {}, m.cup ? `${money(m.cup.entry)} cup, ${m.cup.label.toLowerCase()}` : m.practice ? 'Practice, no stake' : `Winner gets ${money(m.prize)}`)),
       h('div', { class: 'corner them' }, rivals.length === 1
         ? [h('div', { class: 'who' }, rivals[0].name), ui.rivals[rivals[0].i] = h('div', { class: 'pnl' }, '$0')]
         : h('div', { class: 'rivals' }, rivals.map((r) => h('p', {}, h('span', { class: 'who', style: 'font-size:1.05rem' }, r.name), ui.rivals[r.i] = h('span', { class: 'num' }, '$0')))))),
@@ -194,7 +196,7 @@ function versus() {
     h('div', { class: 'l' }, h('span', {}, m.players[m.you].name)),
     h('div', { class: `r ${others.length > 1 ? 'many' : ''}` }, others.map((p) => h('span', {}, p.name))),
     h('div', { class: 'count', role: 'timer' }, ui.count),
-    h('div', { class: 'terms' }, m.practice ? `${lengthText(m.minutes)} practice, no stake` : `${lengthText(m.minutes)}, winner gets ${money(m.prize)}`)));
+    h('div', { class: 'terms' }, m.cup ? `${m.cup.label}, ${lengthText(m.minutes)}` : m.practice ? `${lengthText(m.minutes)} practice, no stake` : `${lengthText(m.minutes)}, winner gets ${money(m.prize)}`)));
   play('slam');
 }
 
@@ -223,6 +225,12 @@ export function frame() {
   chart.draw(m.view?.open[chart.symbol]);
 }
 
+/** How a cup match ended for you, in one line. */
+function cupLine(r) {
+  const me = r.players[r.you], c = r.cup;
+  return c.final ? (me.won ? `You won the cup and ${money(me.payout)}.` : `You came 2nd and won ${money(me.payout)}.`) : me.won ? `You are through to the ${c.next.toLowerCase()}.` : `You are out in the ${c.label.toLowerCase()}.`;
+}
+
 export function onResult(r) {
   const seen = S.match?.id === r.id;
   dropMatch(r.id);
@@ -230,7 +238,7 @@ export function onResult(r) {
   S.results.set(r.id, r);
   const me = r.players[r.you];
   play('bell');
-  toast(`Your match against ${against(r)} is over. ${r.refunded && !r.practice ? 'Your stake is back.' : me.won ? (r.practice ? 'You won.' : `You won ${money(me.payout)}.`) : 'You lost.'}`);
+  toast(`Your match against ${against(r)} is over. ${r.cup ? cupLine(r) : r.refunded && !r.practice ? 'Your stake is back.' : me.won ? (r.practice ? 'You won.' : `You won ${money(me.payout)}.`) : 'You lost.'}`);
   drawDock();
 }
 
@@ -240,9 +248,9 @@ export function showResult(r) {
   drawDock();
   play('bell');
   const colors = r.players.map((_, i) => (i === r.you ? '#dcff3c' : COLORS[(i < r.you ? i : i - 1) % COLORS.length]));
-  const title = r.refunded && !r.practice ? 'Refunded' : me.won ? (r.split ? 'Pot split' : 'You win') : r.refunded ? 'No trades' : 'You lost';
+  const title = r.cup ? (!me.won ? (r.cup.final ? 'Runner-up' : 'Knocked out') : r.cup.final ? 'Champion' : 'Through') : r.refunded && !r.practice ? 'Refunded' : me.won ? (r.split ? 'Pot split' : 'You win') : r.refunded ? 'No trades' : 'You lost';
   const paid = h('div', { class: 'paid' });
-  const note = r.practice ? 'Practice only. No money moved.'
+  const note = r.cup ? `${cupLine(r)}${me.won && !r.cup.final ? ' The next match opens by itself.' : ''}` : r.practice ? 'Practice only. No money moved.'
     : r.refunded ? 'Nobody traded, so every stake went back.'
       : me.won ? `${money(r.pot)} pot, ${money(r.fee)} fee`
         : !me.trades ? 'You made no trades, so you could not win.' : `Your ${money(r.stake)} stake went to the pot.`;
@@ -253,10 +261,11 @@ export function showResult(r) {
     h('h1', {}, title), paid, h('p', { class: 'mute' }, note), canvas,
     h('table', {}, h('tr', {}, ['', 'Player', 'P&L', 'Paid'].map((t) => h('th', {}, t))), r.players.map((p, i) => ({ ...p, i })).sort((a, b) => a.place - b.place).map((p) => h('tr', {},
       h('td', { class: 'num' }, p.place), h('td', {}, h('span', { class: 'swatch', style: `background:${colors[p.i]}` }), h('b', {}, p.i === r.you ? 'You' : p.name), !p.trades && h('span', { class: 'mute' }, ' (no trades)')),
-      h('td', { class: `num ${tone(p.pnl)}` }, pnlText(p.pnl)), h('td', { class: 'num' }, r.practice ? '—' : money(p.payout))))),
-    h('div', { class: 'acts' }, h('button', { class: 'btn volt', onclick: again }, r.practice ? 'Practice again' : `Play again for ${money(r.stake)}`), h('button', { class: 'btn', onclick: done }, S.match ? 'Back to your match' : location.hash.startsWith('#/games') ? 'Back to all games' : location.hash.startsWith('#/chart') ? 'Back to your chart' : 'Back to lobby'))));
+      h('td', { class: `num ${tone(p.pnl)}` }, pnlText(p.pnl)), h('td', { class: 'num' }, r.practice || (r.cup && !r.cup.final) ? '—' : money(p.payout))))),
+    h('div', { class: 'acts' }, r.cup ? h('a', { class: 'btn volt', href: `#/cups/${r.cup.id}`, onclick: close }, 'See the bracket') : h('button', { class: 'btn volt', onclick: again }, r.practice ? 'Practice again' : `Play again for ${money(r.stake)}`), h('button', { class: 'btn', onclick: done }, S.match ? 'Back to your match' : location.hash.startsWith('#/games') ? 'Back to all games' : location.hash.startsWith('#/chart') ? 'Back to your chart' : /^#\/c(ups|ompete)/.test(location.hash) ? 'Close' : 'Back to lobby'))));
   overlay.scrollTop = 0;
   drawRace(canvas, r.players, colors);
-  if (me.won) { countUp(paid, r.practice ? me.pnl : me.payout, r.practice ? pnlText : money); setTimeout(() => play('win'), 250); confetti(); }
-  else { paid.textContent = r.practice ? pnlText(me.pnl) : r.refunded ? `${money(me.payout)} back` : money(-r.stake); play('lose'); }
+  const shown = r.practice || (r.cup && !me.payout); // no money in it: show the P&L
+  if (me.won) { countUp(paid, shown ? me.pnl : me.payout, shown ? pnlText : money); setTimeout(() => play('win'), 250); confetti(); }
+  else { paid.textContent = shown ? pnlText(me.pnl) : r.cup ? money(me.payout) : r.refunded ? `${money(me.payout)} back` : money(-r.stake); play('lose'); }
 }
