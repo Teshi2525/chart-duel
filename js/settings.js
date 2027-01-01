@@ -98,9 +98,6 @@ function showControls() {
 
   byId("match-fields").replaceChildren(
     row("Usual stake", pickOne(STAKES.map((s) => [s, `$${s}`]), d.stake, (v) => { d.stake = v; Layout.save(); })),
-    row("Usual pace", pickOne(Object.entries(PACES), d.pace, (v) => { d.pace = v; Layout.save(); })),
-    row("Usual length, live", pickOne(LENGTHS.map((m) => [m, lengthText("live", m)]), d.minutes, (v) => { d.minutes = v; Layout.save(); })),
-    row("Usual length, candle by candle", pickOne(CANDLES.map((c) => [c, lengthText("candle", c)]), d.candles, (v) => { d.candles = v; Layout.save(); })),
     row("Contracts for each click", number(d.quantity, 1, MAX_POSITION, 1, (v) => { d.quantity = Math.round(v); Layout.save(); })),
   );
 
@@ -236,7 +233,7 @@ byId("remove-picture").addEventListener("click", () => {
 const resetAll = byId("reset-all");
 resetAll.addEventListener("click", () => {
   const old = Presets.snapshot();
-  Layout.data = { ...Layout.fresh(), stake: Layout.data.stake, pace: Layout.data.pace, minutes: Layout.data.minutes, candles: Layout.data.candles };
+  Layout.data = { ...Layout.fresh(), stake: Layout.data.stake, pace: Layout.data.pace };
   Layout.save();
   useSetup("Back to the original setup.", old);
   byId("preset-form").scrollIntoView({ block: "center" });

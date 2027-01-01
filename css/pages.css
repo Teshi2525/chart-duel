@@ -9,8 +9,21 @@ legend small { font: 1rem/1 "Alegreya Sans", sans-serif; }
 body.trading #painting { display: none; }
 @media (max-width: 60rem) { #painting { display: none; } }
 
-.pace-note { margin: .6rem 0 0; }
-#high-paces { margin-bottom: .6rem; }
+/* Your account, and playing a friend */
+.sign-in form { display: grid; gap: .5rem; max-width: 26rem; margin-block: 1.6rem 1.4rem; }
+.sign-in :is(label, .password-label) { font: 500 1.25rem/1.3 var(--serif); }
+.sign-in input { width: 100%; padding: .75rem .9rem; font-size: 1.2rem; }
+.sign-in input:read-only { color: var(--paper-dim); }
+.password-label { display: flex; align-items: baseline; justify-content: space-between; margin-top: .8rem; }
+.sign-in form p { margin: 0; }
+.sign-in form .button { justify-self: start; margin-top: .6rem; }
+.sign-in > p { max-width: 34rem; }
+.friend-panel { max-width: 44rem; margin-block: 1.4rem; padding: 1.8rem 2rem; background: rgb(from var(--ink-2) r g b / .94); }
+.friend-panel p { margin: 0 0 1rem; }
+.friend-panel > :last-child { margin-bottom: 0; }
+.friend-panel .button.big { margin-bottom: 1rem; }
+.invite-link { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: .6rem; }
+.invite-link input { flex: 1 1 16rem; min-width: 0; }
 
 /* High stakes */
 #stakes a { border-color: var(--metal); color: var(--metal); }

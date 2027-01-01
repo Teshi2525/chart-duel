@@ -4,6 +4,10 @@ const banner = document.getElementById("profile");
 
 function fillProfile() {
   banner.style.setProperty("--picture", `url("../art/thumb-${Look.data.theme}.webp")`);
+  if (!Account.open) {
+    banner.replaceChildren(el("span", { class: "profile-name" }, Account.exists ? "Log in" : "Create your account"), el("small", {}, "You need an account to play"));
+    return;
+  }
   banner.replaceChildren(
     el("span", { class: "profile-name" }, Profile.data.name),
     el("span", { class: "profile-badges" }, ...wornBadges()),
@@ -71,7 +75,8 @@ function openHub() {
     el("label", { class: "hub-label", htmlFor: "hub-name" }, "Name"), form, note, message,
     el("div", { class: "hub-label" }, el("h3", {}, "Badges"), count), badges,
     el("label", { class: "slider" }, el("span", {}, el("strong", {}, "Hide my name"), el("small", {}, "The leaderboard shows Anonymous, without your badges.")), hide),
-    el("a", { class: "button secondary", href: "duelpass.html" }, "Open the DuelPass"));
+    el("div", { class: "hub-foot" }, el("a", { class: "button secondary", href: "duelpass.html" }, "Open the DuelPass"),
+      el("button", { type: "button", class: "link-button", onclick: () => { Account.logOut(); hub.close(); fillProfile(); } }, "Log out")));
   hub.addEventListener("click", (event) => { if (event.target === hub) hub.close(); }); // the menu behind it
   showName();
   showBadges();
@@ -80,5 +85,8 @@ function openHub() {
   if (!matchMedia("(pointer: coarse)").matches && Profile.left) name.focus();
   else hub.querySelector(".icon-button").focus();
 }
-banner.addEventListener("click", () => { Sound.play("choose"); openHub(); });
+banner.addEventListener("click", () => {
+  Sound.play("choose");
+  if (Account.open) openHub(); else location.href = "play.html";
+});
 fillProfile();

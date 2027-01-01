@@ -41,7 +41,7 @@ const Layout = {
       color: null, width: 2, dashed: false, magnet: false, stay: false, allTimeframes: true,
       fib: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1], ratio: 2, emoji: "🚀",
     },
-    stake: 10, pace: "live", minutes: 3, candles: 40,
+    stake: 10, pace: "live",
   }),
   data: null,
   load() {
@@ -64,8 +64,6 @@ const Layout = {
     if (saved.quantity >= 1 && saved.quantity <= MAX_POSITION) d.quantity = Math.round(saved.quantity);
     if (Array.isArray(saved.indicators)) d.indicators = saved.indicators;
     if (STAKES.includes(saved.stake)) d.stake = saved.stake;
-    if (LENGTHS.includes(saved.minutes)) d.minutes = saved.minutes;
-    if (CANDLES.includes(saved.candles)) d.candles = saved.candles;
     if (Object.hasOwn(PACES, saved.pace)) d.pace = saved.pace;
     const t = saved.tools, own = d.tools;
     if (t && typeof t === "object") {

@@ -82,6 +82,7 @@ function addToStats(stats, match) {
   else stats.ties++;
   stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
   if (stats.bestScore === null || match.mine > stats.bestScore) stats.bestScore = match.mine;
+  if (match.friend) return; // friends could trade wins to climb, so these don't move your rating
   // Beating a higher-rated rival is worth more, as in chess.
   const rival = RIVALS.find((r) => r.name === match.rival)?.rating ?? 1000;
   const expected = 1 / (1 + 10 ** ((rival - stats.rating) / 400));

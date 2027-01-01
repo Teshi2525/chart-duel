@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Play: DualTrading</title>
   <script src="js/pass.js?v=bfc3acfa"></script>
-  <script src="js/look.js?v=8f69bc05"></script>
+  <script src="js/look.js?v=e957d80a"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Michroma&family=Mochiy+Pop+One&family=Pirata+One&display=swap&text=YouWinTryAgain%20It%27sTie">
-  <link rel="stylesheet" href="css/styles.css?v=9d782463">
+  <link rel="stylesheet" href="css/styles.css?v=48b9c3ad">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <link rel="stylesheet" href="css/terminal.css?v=14529556">
-  <link rel="stylesheet" href="css/pages.css?v=bb1b8875">
+  <link rel="stylesheet" href="css/terminal.css?v=087b83d4">
+  <link rel="stylesheet" href="css/pages.css?v=3eeee6a7">
   <link rel="stylesheet" href="css/finish.css?v=49aa14ed">
-  <script src="js/site.js?v=74325e40" defer></script>
+  <script src="js/site.js?v=6f234c31" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
@@ -24,9 +24,9 @@
   <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
           integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
           crossorigin="anonymous" defer></script>
-  <script src="js/market.js?v=f26e43d3" defer></script>
+  <script src="js/market.js?v=d07fce69" defer></script>
   <script src="js/ta.js?v=504d27f4" defer></script>
-  <script src="js/chart.js?v=2f26f779" defer></script>
+  <script src="js/chart.js?v=9dc0539b" defer></script>
   <script src="js/indicators.js?v=263e93ba" defer></script>
   <script src="js/drawings.js?v=467aa011" defer></script>
   <script src="js/ui.js?v=12d4b25e" defer></script>
@@ -34,8 +34,10 @@
   <script src="js/terminal.js?v=6390f3a5" defer></script>
   <script src="js/brackets.js?v=89db70b0" defer></script>
   <script src="js/finish.js?v=475d9560" defer></script>
-  <script src="js/play.js?v=f618cc7d" defer></script>
-  <script src="js/highstakes.js?v=2b8c97b0" defer></script>
+  <script src="js/play.js?v=dcd1c416" defer></script>
+  <script src="js/account.js?v=2aeeb1a4" defer></script>
+  <script src="js/highstakes.js?v=aaa5e5f4" defer></script>
+  <script src="js/friends.js?v=0e4f5c9a" defer></script>
 </head>
 <body data-page="play">
   <div id="page-scene" aria-hidden="true"></div>
@@ -43,7 +45,10 @@
   <div id="site-header" style="position: relative"></div>
 
   <main class="wrap">
-    <section id="lobby">
+    <section id="sign-in" class="sign-in" hidden></section>
+    <section id="friend-room" class="friend-room" hidden></section>
+
+    <section id="lobby" hidden>
       <h1>Choose your match</h1>
       <p class="lead" id="rival-line"></p>
       <form id="lobby-form">
@@ -51,19 +56,11 @@
           <legend>Stake <small class="muted">each one is its own server</small></legend>
           <div class="choices" id="stakes"></div>
         </fieldset>
-        <fieldset>
-          <legend>Pace</legend>
-          <div class="choices" id="paces"></div>
-          <p class="pace-note muted" id="pace-note"></p>
-        </fieldset>
-        <fieldset>
-          <legend>Match length</legend>
-          <div class="choices" id="lengths"></div>
-        </fieldset>
         <p class="setup-row"><label for="setup">Chart setup</label> <select id="setup"></select> <a href="settings.html">Change settings</a></p>
         <p id="lobby-error" class="error" role="alert"></p>
         <p class="button-row">
           <button class="button red big" type="submit">Start the match</button>
+          <button class="button" type="button" id="invite">Invite a friend</button>
           <button class="button secondary" type="button" id="free-chart">Practice chart, no timer</button>
         </p>
       </form>
@@ -95,11 +92,6 @@
               </div>
               <p class="amount-row" id="high-least-row"><label for="high-least">Down to</label> <span class="amount small">$<input type="number" id="high-least" min="101" step="1" inputmode="numeric"></span></p>
             </fieldset>
-            <fieldset>
-              <legend>Pace and length</legend>
-              <div class="choices" id="high-paces"></div>
-              <div class="choices" id="high-lengths"></div>
-            </fieldset>
             <p id="high-summary" aria-live="polite"></p>
             <p><span id="high-error" class="error" role="alert"></span> <a id="high-wallet" href="wallet.html" hidden>Add demo credits</a></p>
             <p class="button-row">
@@ -126,7 +118,7 @@
           <div><dt>You each put in</dt><dd id="deal-stake"></dd></div>
           <div><dt>Winner takes</dt><dd id="deal-pot"></dd></div>
           <div><dt>Left in your wallet if you lose</dt><dd id="deal-left"></dd></div>
-          <div><dt>Match length</dt><dd id="deal-length"></dd></div>
+          <div><dt>Match length</dt><dd>2 minutes</dd></div>
         </dl>
         <p class="button-row">
           <button type="button" class="button red" id="deal-yes">Agree and start</button>
@@ -161,7 +153,13 @@
             <p id="order-hint" class="order-hint" hidden>Drag SL or TP off your line</p>
             <div id="legend"></div>
           </div>
-          <button type="button" id="next-candle" hidden>Next candle <kbd>→</kbd></button>
+          <div class="pace-bar">
+            <div id="pace" role="group" aria-label="Pace" title="Switch pace (P)">
+              <button type="button" value="live">Live</button>
+              <button type="button" value="candle">Candle<span> by candle</span></button>
+            </div>
+            <button type="button" id="next-candle" hidden>Next candle <kbd>→</kbd></button>
+          </div>
         </div>
       </div>
     </section>

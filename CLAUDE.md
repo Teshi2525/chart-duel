@@ -6,9 +6,9 @@ The repository and web address still use the old working name, `chart-duel`. Ren
 
 A site where two traders put in equal stakes and trade the same hidden NQ chart against a timer. The better profit and loss wins both stakes. Each stake level has its own server, so players only meet others at that level. Above $100 there are no levels: two traders agree on any amount in the high stakes room.
 
-**Today:** a practice version. One player against a named bot, a computer-generated chart, and demo credits, DualPoints and a name saved in the browser.
+**Today:** a practice version. One player against a named bot, a computer-generated chart, and an account, demo credits and DualPoints saved in the browser. People can also play a friend by link, for demo credits.
 
-**Planned:** real opponents, accounts, real historical NQ charts, and a wallet with deposits and withdrawals.
+**Planned:** real opponents for everyone, accounts on a server, real historical NQ charts, and a wallet with deposits and withdrawals.
 
 ### Before real opponents or real money
 
@@ -19,7 +19,8 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 - Real NQ data needs a license that allows showing it to users.
 - Do not add a deposit or withdrawal form that looks real but isn't.
 - Rewards for depositing, and screens that push someone who just lost to play again, are areas gambling rules often cover. Include the DuelPass and the lose screen in that legal advice.
-- Candle by candle matches have no clock. Against a real person, give each candle a time limit.
+- Friend matches run in the two browsers, so either player could cheat. They must stay demo credits only. Real stakes need the server to hold the chart and work out both scores.
+- The accounts here only exist in one browser and protect nothing of value. Real ones need a server, password resets and a limit on login attempts.
 - Names need checking on the server: taken names, rude names, and the limit of 3 changes.
 
 ## Pages
@@ -27,7 +28,7 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 | Page | File | Purpose |
 |---|---|---|
 | Entrance and menu | `index.html` | The koi opening, then the menu, with your profile at the bottom right. `index.html#menu` skips the opening |
-| Play | `play.html` | Pick a stake, pace, length and preset, trade, then the win or lose screen. Also a free chart with no timer. `play.html#high-stakes` is the high stakes room |
+| Play | `play.html` | Log in, pick a stake and preset, or invite a friend, trade for 2 minutes, then the win or lose screen. Also a free chart with no timer. `play.html#high-stakes` is the high stakes room, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
 | Wallet | `wallet.html` | The piggy bank, adding demo credits, recent matches |
@@ -60,6 +61,27 @@ To add one, give it the same id in each of these: `THEMES` in `js/look.js`, its 
 **Keep every theme original.** No names, characters, logos, flags, costumes or music from a film, show, game or book, and no real person's name or face. Wall Street is an invented banker, High seas has its own flag, and the banknotes are our own design. The anime characters are adults, and stay fully clothed and non-sexual.
 
 The pictures are drawn by the Python files in `art/source`, which need numpy, scipy, Pillow and Google Chrome. Run one, then `export.py`.
+
+## Matches
+
+Every match is 120 seconds (`MATCH_SECONDS` in `js/market.js`). Each trader goes through the same chart at their own pace, and switches between live and candle by candle during the match. The clock never stops. Don't bring back a pace or length choice before the match.
+
+- A live market runs 2.5 times faster than real time (`TICK_MS`)
+- A bot trades its own copy of the chart at its own speed, so it isn't held up by yours
+- "Next candle" finishes one candle on the timeframe being shown, 5 minutes at most
+
+## Accounts
+
+`js/account.js`. Nobody plays without one. The username is the profile name. Only a salted hash of the password is kept, in this browser. Never store or send the password itself, and always say that the account only works in this browser.
+
+## Friend matches
+
+`js/friends.js`, using PeerJS (`vendor/`, MIT license), which introduces the two browsers. The inviter's page picks the seed and starts the match. The pages then swap scores.
+
+- Show the stake and the pot, and get a yes from both people, before every match, including rematches
+- Treat everything the other page sends as untrusted: check it, and show it as plain text
+- Friend matches don't change the rating, so friends can't trade wins to climb
+- Some networks block direct connections. Say so plainly when it fails
 
 ## DuelPass
 
@@ -113,7 +135,8 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/ui.js`: icons, buttons and pop-up menus
 - `js/desk.js`: a chart with its indicators and windows, shared by the trading screen and settings
 - `js/terminal.js`: the trading screen's toolbars, built on `desk.js`
-- `js/play.js`: lobby, match clock, candle by candle, orders and result
+- `js/account.js`, `js/friends.js`: accounts, and playing a friend by link
+- `js/play.js`: lobby, match clock, pace, orders and result
 - `js/brackets.js`: your position on the chart, with the stop loss and take profit you can drag
 - `js/finish.js`: the win and lose screens
 - `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu
