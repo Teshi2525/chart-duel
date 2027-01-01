@@ -2,7 +2,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { FIRM } from "./store.js";
-import { Problem, RIVALS } from "./rules.js";
+import { POINTS, Problem, RIVALS, SLOTS, TIERS } from "./rules.js";
 
 const stretch = promisify(scrypt);
 const COST = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
@@ -35,7 +35,7 @@ function cleanName(typed) {
   if (name.length < 3 || name.length > 16) throw new Problem("Use 3 to 16 characters.");
   if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(name)) throw new Problem("Use letters, numbers, spaces, - and _ only.");
   const plain = nameKey(name).replace(/[013457]/g, (n) => ({ 0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t" })[n]);
-  if (TAKEN.has(nameKey(name)) || TAKEN.has(plain) || RUDE.test(plain)) throw new Problem("That name isn't available.");
+  if (/^deleted\d+$/.test(nameKey(name)) || TAKEN.has(nameKey(name)) || TAKEN.has(plain) || RUDE.test(plain)) throw new Problem("That name isn't available.");
   return name;
 }
 function cleanPassword(typed) {
@@ -65,7 +65,7 @@ export class Accounts {
   }
 
   async logIn(body) {
-    const user = this.store.get("SELECT id, password FROM users WHERE name_key = ? AND id != 0", nameKey(text(body.name, "your username")));
+    const user = this.store.get("SELECT id, password FROM users WHERE name_key = ? AND id != 0 AND password != ''", nameKey(text(body.name, "your username")));
     const password = text(body.password, "your password").slice(0, MOST + 1);
     // Takes the same time whether or not the name exists.
     this.blank ??= hashPassword(code(20));
@@ -90,12 +90,25 @@ export class Accounts {
 
   async changePassword(user, body) {
     const { password } = this.store.get("SELECT password FROM users WHERE id = ?", user);
-    if (!await checkPassword(text(body.password, "your password").slice(0, MOST + 1), password)) throw new Problem("That password isn't right.", 401);
+    if (!await checkPassword(text(body.password, "your password").slice(0, MOST + 1), password)) throw new Problem("That password isn't right.", 403);
     return this.setPassword(user, body.next);
+  }
+  // Deletes everything that says who they were. What they traded and paid stays,
+  // under a number, because the other traders' results and the record depend on it.
+  async remove(user, body) {
+    const { password } = this.store.get("SELECT password FROM users WHERE id = ?", user);
+    if (!await checkPassword(text(body.password, "your password").slice(0, MOST + 1), password)) throw new Problem("That password isn't right.", 403);
+    this.store.together(() => {
+      const name = `Deleted ${user}`;
+      this.store.run("UPDATE users SET name = ?, name_key = ?, password = '', recovery = '', hidden = 1, badges = '[]' WHERE id = ?", name, nameKey(name), user);
+      this.store.run("UPDATE seats SET name = ? WHERE user_id = ?", name, user);
+      this.store.run("DELETE FROM sessions WHERE user_id = ?", user);
+    });
+    return { ok: true };
   }
   // There's no email to send a reset to, so each account gets a code to keep.
   async recover(body) {
-    const user = this.store.get("SELECT id, recovery FROM users WHERE name_key = ? AND id != 0", nameKey(text(body.name, "your username")));
+    const user = this.store.get("SELECT id, recovery FROM users WHERE name_key = ? AND id != 0 AND recovery != ''", nameKey(text(body.name, "your username")));
     const typed = quickHash(text(body.recovery, "your recovery code").trim().toLowerCase());
     if (!user || !same(typed, user.recovery)) throw new Problem("That username or recovery code isn't right.", 401);
     return this.setPassword(user.id, body.next, user.recovery);
@@ -127,9 +140,20 @@ export class Accounts {
     return this.show(user);
   }
 
+  // Badges to wear. They have to be unlocked first.
+  badges(user, body) {
+    const { points } = this.store.get("SELECT points FROM users WHERE id = ?", user), { badges } = body;
+    const has = (id) => TIERS.some((tier) => tier.badge === id && points >= tier.at);
+    if (!Array.isArray(badges) || badges.length > SLOTS || new Set(badges).size !== badges.length || !badges.every((id) => typeof id === "string" && has(id))) throw new Problem("You can't wear those badges.");
+    this.store.run("UPDATE users SET badges = ? WHERE id = ?", JSON.stringify(badges), user);
+    return this.show(user);
+  }
+
   show(user) {
-    const row = this.store.get("SELECT id, name, name_changes, hidden, balance, rating, played, passed, streak, best_streak FROM users WHERE id = ?", user);
-    return { id: row.id, name: row.name, changesLeft: NAME_CHANGES - row.name_changes, hidden: !!row.hidden, balance: row.balance / 100, rating: row.rating, played: row.played, passed: row.passed, streak: row.streak, bestStreak: row.best_streak };
+    const row = this.store.get("SELECT id, name, name_changes, hidden, balance, rating, played, passed, streak, best_streak, points, badges FROM users WHERE id = ?", user);
+    // The best result as a share of the account, which is 100 times the fee.
+    const { best } = this.store.get("SELECT max(CAST(s.score AS REAL) / m.fee) AS best FROM seats s JOIN matches m ON m.id = s.match_id WHERE s.user_id = ? AND m.state = 'done'", user);
+    return { id: row.id, bestPercent: best, name: row.name, changesLeft: NAME_CHANGES - row.name_changes, hidden: !!row.hidden, balance: row.balance / 100, rating: row.rating, played: row.played, passed: row.passed, streak: row.streak, bestStreak: row.best_streak, points: row.points, badges: JSON.parse(row.badges) };
   }
 
   // ---------- Wallet ----------
@@ -137,23 +161,32 @@ export class Accounts {
   // Demo credits only. Real deposits and withdrawals need the steps in README.md.
   addDemo(user, body) {
     if (!AMOUNTS.includes(body.amount)) throw new Problem("Choose $50, $100 or $500.");
+    // The first time each day earns DualPoints. Days change at midnight UTC.
+    const today = new Date().toISOString().slice(0, 10), first = this.store.get("SELECT deposited FROM users WHERE id = ?", user).deposited !== today;
     this.store.together(() => {
       const room = FULL - this.store.balance(user);
       if (room <= 0) throw new Problem("Your wallet is full.", 409);
       this.store.move(FIRM, user, Math.min(room, body.amount * 100), "demo");
+      if (first) this.store.run("UPDATE users SET deposited = ?, points = points + ? WHERE id = ?", today, POINTS.deposit, user);
     });
-    return this.wallet(user);
+    return { account: this.show(user), gained: first ? POINTS.deposit : 0 };
   }
   wallet(user) {
     const moves = this.store.all("SELECT * FROM transfers WHERE from_user = ?1 OR to_user = ?1 ORDER BY id DESC LIMIT 50", user);
     return { balance: this.store.balance(user) / 100, moves: moves.map((m) => ({ kind: m.kind, amount: (m.to_user === user ? 1 : -1) * m.amount / 100, match: m.match_id, made: m.made })) };
   }
+  // Recent evaluations, each with whoever did best out of the others.
   history(user) {
     const mine = this.store.all("SELECT m.id, m.mode, m.fee, m.size, m.started, s.score, s.met, s.result FROM seats s JOIN matches m ON m.id = s.match_id WHERE s.user_id = ? AND m.state = 'done' ORDER BY m.id DESC LIMIT 20", user);
-    return mine.map((m) => ({ id: m.id, mode: m.mode, fee: m.fee / 100, size: m.size, started: m.started, score: m.score / 100, met: !!m.met, result: m.result }));
+    return mine.map((m) => {
+      const other = this.store.get("SELECT name, user_id, score FROM seats WHERE match_id = ? AND user_id IS NOT ? ORDER BY score DESC LIMIT 1", m.id, user);
+      const paid = this.store.get("SELECT amount FROM transfers WHERE match_id = ? AND to_user = ?", m.id, user)?.amount ?? 0;
+      return { id: m.id, mode: m.mode, fee: m.fee / 100, size: m.size, started: m.started, mine: m.score / 100, met: !!m.met, result: m.result, rival: other.name, bot: other.user_id === null, theirs: other.score / 100, change: (paid - m.fee) / 100 };
+    });
   }
-  leaderboard() {
-    return this.store.all("SELECT name, hidden, rating, passed FROM users WHERE id != 0 AND played > 0 ORDER BY rating DESC, id LIMIT 50")
-      .map((row, i) => ({ place: i + 1, name: row.hidden ? "Anonymous" : row.name, rating: row.rating, passed: row.passed }));
+  // user: who is asking, if they're logged in.
+  leaderboard(user = null) {
+    return this.store.all("SELECT id, name, hidden, rating, passed FROM users WHERE id != 0 AND played > 0 AND password != '' ORDER BY rating DESC, id LIMIT 50")
+      .map((row, i) => ({ place: i + 1, name: row.hidden ? "Anonymous" : row.name, rating: row.rating, passed: row.passed, ...(row.id === user ? { you: true } : {}) }));
   }
 }

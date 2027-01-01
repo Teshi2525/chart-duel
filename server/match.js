@@ -2,7 +2,7 @@
 // happens here, on the server's own live prices. A trader's page only says what
 // it wants to do.
 import { randomBytes } from "node:crypto";
-import { Bot, END_WAIT, HIGH_FROM, LiveMarket, MAX_POSITION, Problem, RIVALS, Trader, evaluationFor, timingFor } from "./rules.js";
+import { Bot, END_WAIT, HIGH_FROM, LiveMarket, MAX_POSITION, POINTS, Problem, RIVALS, Trader, evaluationFor, timingFor } from "./rules.js";
 
 const LEAD = 3000; // time to load the chart before the clock starts
 const PATIENCE = 120000; // how long to wait for the last prices before calling it off
@@ -92,8 +92,10 @@ export class Match {
     const seed = randomBytes(4).readInt32LE();
     this.bots = bots.map((bot, i) => ({ ...bot, trader: new Bot(market, seed, i, this.terms, { starts: this.starts, seconds: timing.seconds }) }));
   }
-  // Practice bots for the empty spots, closest in rating first.
-  static botsFor(users, size) {
+  // Practice bots for the empty spots, closest in rating first. Someone playing
+  // alone may have chosen them.
+  static botsFor(users, size, names = null) {
+    if (names) return names.map((name) => RIVALS.find((r) => r.name === name));
     const level = users.reduce((sum, u) => sum + u.rating, 0) / users.length;
     return RIVALS.toSorted((a, b) => Math.abs(a.rating - level) - Math.abs(b.rating - level)).slice(0, size - users.length);
   }
@@ -188,8 +190,8 @@ export class Match {
   // In a larger evaluation nobody is sent anyone else's balance until it's over.
   scores(user) {
     const seen = (id, score) => (this.larger && id !== user ? null : score);
-    return [...[...this.players.values()].map((p) => ({ id: p.user.id, name: p.user.name, score: seen(p.user.id, p.score), left: p.left })),
-      ...this.bots.map((b) => ({ id: null, name: b.name, bot: true, score: seen(null, b.trader.score), left: false }))];
+    return [...[...this.players.values()].map((p) => ({ name: p.user.name, you: p.user.id === user, score: seen(p.user.id, p.score), left: p.left })),
+      ...this.bots.map((b) => ({ name: b.name, bot: true, score: seen(null, b.trader.score), left: false }))];
   }
   ending(user) { return this.end && { by: this.end.by, you: this.end.id === user, ends: this.ends }; }
   // What a page needs to join in, or to come back after losing its connection.
@@ -201,7 +203,7 @@ export class Match {
   // Everyone's result. Payments are in cents.
   results() {
     this.over = true;
-    const seats = [...[...this.players.values()].map((p) => ({ id: p.user.id, name: p.user.name, rating: p.user.rating, left: p.left, broke: p.trader.broke, score: p.score, met: p.met })),
+    const seats = [...[...this.players.values()].map((p) => ({ id: p.user.id, name: p.user.name, rating: p.user.rating, left: p.left, broke: p.trader.broke, score: p.score, met: p.met, rules: p.trader.rules(p.price) })),
       ...this.bots.map((b) => ({ id: null, name: b.name, rating: b.rating, left: false, broke: b.trader.broke, score: b.trader.score, met: b.trader.passed }))];
     const passers = seats.filter((s) => s.met), best = Math.max(...passers.map((s) => s.score));
     const first = passers.filter((s) => s.score === best).length;
@@ -210,7 +212,8 @@ export class Match {
       const result = placed(s);
       // Traders who tie for the highest profit share the whole payout.
       const payment = { Won: inCents(this.terms.reward), Tied: Math.floor(inCents(this.terms.payout) / first), Lost: 0 }[result];
-      return { id: s.id, name: s.name, score: inCents(s.score), met: s.met, left: s.left, result, payment, rating: this.mode === "friends" ? s.rating : Match.rate(s, seats.filter((o) => o !== s)) };
+      return { id: s.id, name: s.name, score: inCents(s.score), met: s.met, left: s.left, broke: s.broke, rules: s.rules, result, payment,
+        points: s.left ? 0 : POINTS.match + (result === "Won" ? POINTS.win : 0),  rating: this.mode === "friends" ? s.rating : Match.rate(s, seats.filter((o) => o !== s)) };
     });
   }
   // As in chess: finishing ahead of a higher-rated trader is worth more. Matches

@@ -10,8 +10,9 @@ const PAGES = [
   { id: "tickduel", label: "TickDuel", href: "tickduel/" }, // the other version of the site
 ];
 
-// The demo wallet lives in this browser only, and anyone can edit it.
-// Never use it for anything worth real money.
+// Without a server, the demo wallet lives in this browser only, and anyone can
+// edit it. With one (online.js), the server keeps the credits and records, and
+// this only shows them. Never use the browser's for anything worth real money.
 const Wallet = {
   KEY: "chart-duel-demo", // the site's old name, kept so nobody loses their credits
   START: 1000,
@@ -19,6 +20,10 @@ const Wallet = {
   memory: null,
 
   read() {
+    if (Online.on) {
+      const { balance = 0, played = 0, passed = 0, streak = 0, bestStreak = 0, bestPercent = null, rating = 1000 } = Online.account ?? {};
+      return { balance, history: [], stats: { played, wins: passed, streak, bestStreak, bestPercent, rating } };
+    }
     if (this.memory) return this.memory;
     let data = null;
     try { data = JSON.parse(localStorage.getItem(this.KEY)); } catch { /* storage is blocked or damaged */ }
@@ -31,6 +36,7 @@ const Wallet = {
   },
 
   write(data) {
+    if (Online.on) throw new Error("Only the server changes credits and records.");
     try {
       localStorage.setItem(this.KEY, JSON.stringify(data));
       this.memory = null;
@@ -47,6 +53,17 @@ const Wallet = {
     return data.balance;
   },
 
+  // Adds free demo credits. Gives back what it earned in the DuelPass, or null.
+  async deposit(amount) {
+    if (!Online.on) {
+      const before = this.read().balance;
+      return this.change(amount) > before ? Pass.deposited() : null;
+    }
+    const from = Pass.data.points, { account, gained } = await Online.ask("wallet/demo", { amount });
+    Online.take(account);
+    return gained ? Pass.earned(from, account.points) : null;
+  },
+
   record(match) {
     const data = this.read();
     addToStats(data.stats, match);
@@ -57,7 +74,7 @@ const Wallet = {
   reset() { this.write({ balance: this.START, history: [], stats: freshStats() }); },
 
   show() {
-    for (const spot of document.querySelectorAll("[data-balance]")) spot.textContent = money(this.read().balance);
+    for (const spot of document.querySelectorAll("[data-balance]")) spot.textContent = Online.on && !Online.account ? "Log in" : money(this.read().balance);
   },
 };
 
@@ -91,6 +108,11 @@ function addToStats(stats, match) {
   stats.rating = Math.max(100, Math.round(stats.rating + 32 * (score - expected)));
 }
 function standings() {
+  // With a server these are real people. Someone new has no place yet.
+  if (Online.on) {
+    const { board, account } = Online;
+    return !account || board.some((row) => row.you) ? board : [...board, { place: "", name: Profile.shown, rating: account.rating, you: true }];
+  }
   const { rating } = Wallet.read().stats;
   return [...RIVALS, { name: Profile.shown, rating, you: true }]
     .sort((a, b) => b.rating - a.rating || (a.you ? -1 : 1))
@@ -140,3 +162,4 @@ if (footerSpot) {
     </footer>`;
 }
 Wallet.show();
+document.addEventListener("DOMContentLoaded", () => Online.refresh()); // once every script is listening

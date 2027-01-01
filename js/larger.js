@@ -94,10 +94,8 @@ const Larger = {
   post() {
     const mine = this.offer();
     if (mine.error) return;
-    $("high-form").hidden = true;
-    $("high-posted").hidden = false;
-    $("high-posted-text").textContent = offerText(mine);
-    $("high-cancel").focus();
+    if (Online.on) { Remote.go("wait", { ...mine, market: Layout.data.market }, (text) => { $("high-error").textContent = text; }, Layout.data.market); return; }
+    this.posted(mine);
     // A bot who wants a size that suits you turns up after a few seconds.
     this.timer = setTimeout(() => {
       const taken = this.waiting.map((t) => t.rival);
@@ -110,6 +108,12 @@ const Larger = {
       this.ask(theirs, agreedFee(mine, theirs));
     }, 2500 + Math.random() * 3500);
   },
+  posted(mine) {
+    $("high-form").hidden = true;
+    $("high-posted").hidden = false;
+    $("high-posted-text").textContent = offerText(mine);
+    $("high-cancel").focus();
+  },
   unpost() {
     clearTimeout(this.timer);
     this.timer = 0;
@@ -117,21 +121,63 @@ const Larger = {
     $("high-posted").hidden = true;
   },
 
-  // ---------- Agreeing ----------
+  // ---------- With a server ----------
 
-  ask(theirs, fee) {
-    if (this.timer) this.unpost();
-    if (!timingFor(fee, Live.now()).open) { this.show(); return; }
-    this.deal = { rival: theirs.rival, fee };
-    $("deal-title").textContent = `${money(fee)} evaluation with ${theirs.rival.name} (bot)`;
+  // Where the server has you: looking for a real person, or asked to agree with one.
+  follow(place) {
+    this.open();
+    if (place.kind === "wait") { this.posted(place); return; }
+    const { fee, ends, agreed } = place;
+    this.deal = { fee };
+    this.fillDeal(`${money(fee)} evaluation with another trader`, fee);
+    const count = () => {
+      const left = Math.max(0, Math.ceil((ends - Remote.now()) / 1000));
+      $("deal-news").textContent = agreed ? "You've agreed. Waiting for the other trader." : `You both need to agree within ${left} second${left === 1 ? "" : "s"}. Nobody is charged until then.`;
+    };
+    count();
+    this.counting = setInterval(count, 500);
+    $("deal-yes").disabled = agreed;
+    this.showDeal();
+  },
+  // Opens at the top, so the fee is the first thing seen on a phone.
+  showDeal() {
+    $("deal").showModal();
+    $("deal").scrollTop = 0;
+  },
+  fillDeal(title, fee) {
+    clearInterval(this.counting);
+    $("deal-title").textContent = title;
     $("deal-fee").textContent = money(fee);
+    $("deal-news").textContent = "";
+    $("deal-yes").disabled = false;
+    $("deal-yes").textContent = `Buy for ${money(fee)} and start`;
     fillTerms($("deal"), fee);
     $("deal-left").textContent = money(Wallet.read().balance - fee);
     Sound.play("choose");
-    $("deal").showModal();
+  },
+  // Saying no to a real person.
+  refuse() {
+    if (!Online.on || Remote.place?.kind !== "offer") return;
+    Remote.quit().then((gone) => { if (gone) this.open(); });
+  },
+
+  // ---------- Agreeing ----------
+
+  async ask(theirs, fee) {
+    if (Online.on && Remote.place?.kind === "wait" && !(await Remote.quit())) return;
+    if (this.timer || Online.on) this.unpost();
+    if (!timingFor(fee, Live.now()).open) { this.show(); return; }
+    this.deal = { rival: theirs.rival, fee };
+    this.fillDeal(`${money(fee)} evaluation with ${theirs.rival.name} (bot)`, fee);
+    this.showDeal();
   },
   async accept() {
     const { deal } = this, id = Layout.data.market;
+    if (Online.on && deal) {
+      const failed = (text) => { $("deal").close(); $("high-error").textContent = text; };
+      if (deal.rival) Remote.go("practice", { fee: deal.fee, market: id, bots: [deal.rival.name] }, failed, id); else Remote.go("agree", { fee: deal.fee }, failed);
+      return;
+    }
     $("deal").close();
     if (!deal || match || !chartReady("high-error")) return;
     const ready = await Live.ready(id);
@@ -157,7 +203,7 @@ const Larger = {
   },
   close() {
     if ($("deal").open) $("deal").close();
-    if (this.timer) this.unpost();
+    if (this.timer || Online.on) this.unpost();
   },
 };
 
@@ -178,7 +224,8 @@ $("high-quick").addEventListener("click", (event) => {
   if ($("high-least").valueAsNumber > amount) $("high-least").value = amount;
   Larger.show();
 });
-$("high-cancel").addEventListener("click", () => { Larger.unpost(); $("high-post").focus(); });
+$("high-cancel").addEventListener("click", async () => { if (Online.on && !(await Remote.quit())) return; Larger.unpost(); $("high-post").focus(); });
 $("deal-yes").addEventListener("click", () => Larger.accept());
-$("deal-no").addEventListener("click", () => $("deal").close());
-$("deal").addEventListener("close", () => { Larger.deal = null; });
+$("deal-no").addEventListener("click", () => { Larger.refuse(); $("deal").close(); });
+$("deal").addEventListener("cancel", () => Larger.refuse()); // the Escape key
+$("deal").addEventListener("close", () => { if ($("deal").open) return; clearInterval(Larger.counting); Larger.deal = null; });

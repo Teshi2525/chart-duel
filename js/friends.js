@@ -7,6 +7,37 @@
 //
 // A browser can't be trusted with any of this, so it is for demo credits only.
 // Everything a friend's page sends is checked and shown as plain text.
+//
+// With a server (online.js) none of this is used except the three functions just
+// below: remote.js runs the invites, and the server keeps the scores.
+
+// The link and how to send it.
+function inviteLink(code, group) {
+  const link = new URL(`play.html#friend=${code}`, location.href).href;
+  const field = el("input", { type: "text", value: link, readOnly: true, "aria-label": "Invite link", onclick: () => field.select() });
+  const copied = el("p", { class: "muted", role: "status" });
+  const copy = el("button", { type: "button", class: "button red", onclick: () => navigator.clipboard.writeText(link).then(
+    () => { copied.textContent = `Copied. Now send it to your ${group ? "friends" : "friend"}.`; },
+    () => { field.select(); copied.textContent = "Copy the link from the box."; }) }, "Copy link");
+  const share = navigator.share ? el("button", { type: "button", class: "button secondary", onclick: () => navigator.share({ title: "Take a trading evaluation with me on DualTrading", url: link }).catch(() => {}) }, "Share") : null;
+  return [el("div", { class: "invite-link" }, field, copy, share), copied];
+}
+function rewardText(fee, size) {
+  const { payout, reward } = evaluationFor(fee, size);
+  return `If you pass, ${money(reward)} goes to your wallet in demo credits. That's ${SHARE * 100}% of the ${money(payout)} payout.`;
+}
+// What someone sees when they open an invite: [title, parts]. join() says yes.
+function inviteOffer({ name, fee, size, market, terms }, join) {
+  const group = size > 2, { balance } = Wallet.read(), left = balance - fee;
+  const title = `${name} invited you to ${group ? `a ${size}-trader` : "an"} evaluation`;
+  if (left < 0) return [title, [el("p", {}, `The fee for this evaluation is ${money(fee)}, and you have ${money(balance)} in demo credits. Add more, then open the link again.`), el("a", { class: "button", href: "wallet.html" }, "Add demo credits")]];
+  return [title, [
+    el("p", {}, `The fee is ${money(fee)} in demo credits, which leaves you ${money(left)}. ${rewardText(fee, size)}`),
+    el("p", {}, `You each get a simulated ${money(terms.account)} account. To pass, make ${money(terms.target)} on the live ${MARKETS[market].label} price in ${lastsFor(fee)} without ever losing more than ${money(terms.loss)}, in at least ${terms.trades} trades. ${group ? "If more than one of you does that, the highest profit passes. Practice bots fill any empty spots." : "If you both do that, the higher profit passes."} `, el("a", { href: "rules.html" }, "All the rules")),
+    el("button", { type: "button", class: "button red big", onclick: join }, `Buy for ${money(fee)}`),
+  ]];
+}
+
 const Friend = {
   // How long without any news from someone in a match before they are out of it.
   // Longer in a long one, so a phone that locks for a minute doesn't end it.
@@ -90,22 +121,12 @@ const Friend = {
   // "You have 20 minutes", and what they're trading.
   get lasts() { return lastsFor(this.fee); },
   get label() { return MARKETS[this.market].label; },
-  reward() {
-    const { payout, reward } = evaluationFor(this.fee, this.size);
-    return `If you pass, ${money(reward)} goes to your wallet in demo credits. That's ${SHARE * 100}% of the ${money(payout)} payout.`;
-  },
+  reward() { return rewardText(this.fee, this.size); },
   waiting() {
-    const link = new URL(`play.html#friend=${this.code}`, location.href).href;
-    const field = el("input", { type: "text", value: link, readOnly: true, "aria-label": "Invite link", onclick: () => field.select() });
-    const copied = el("p", { class: "muted", role: "status" });
-    const copy = el("button", { type: "button", class: "button red", onclick: () => navigator.clipboard.writeText(link).then(
-      () => { copied.textContent = `Copied. Now send it to your ${this.group ? "friends" : "friend"}.`; },
-      () => { field.select(); copied.textContent = "Copy the link from the box."; }) }, "Copy link");
-    const share = navigator.share ? el("button", { type: "button", class: "button secondary", onclick: () => navigator.share({ title: "Take a trading evaluation with me on DualTrading", url: link }).catch(() => {}) }, "Share") : null;
     this.say(this.group ? "Invite friends" : "Invite a friend", [
       el("p", {}, this.group ? `Send this link to up to ${this.size - 1} friends. You all take the same ${money(this.fee)} evaluation for ${this.lasts}, on the live ${this.label} price. ${this.reward()}`
         : `Send this link to one friend. You each take the same ${money(this.fee)} evaluation for ${this.lasts}, on the live ${this.label} price. ${this.reward()}`),
-      el("div", { class: "invite-link" }, field, copy, share), copied,
+      ...inviteLink(this.code, this.group),
       el("p", { role: "status", id: "invite-state" }, "Getting the link ready."),
       el("div", { id: "invite-go" }),
     ], "Cancel the invite");
@@ -167,18 +188,10 @@ const Friend = {
     this.fee = message.fee;
     this.size = message.size;
     this.market = message.market;
-    const left = Wallet.read().balance - this.fee, terms = evaluationFor(this.fee, this.size);
-    const title = `${this.name} invited you to ${this.group ? `a ${this.size}-trader` : "an"} evaluation`;
-    if (left < 0) {
-      this.say(title, [el("p", {}, `The fee for this evaluation is ${money(this.fee)}, and you have ${money(Wallet.read().balance)} in demo credits. Add more, then open the link again.`), el("a", { class: "button", href: "wallet.html" }, "Add demo credits")], "No thanks");
-      return;
-    }
-    const join = el("button", { type: "button", class: "button red big", onclick: () => this.sit() }, `Buy for ${money(this.fee)}`);
-    this.say(title, [
-      el("p", {}, `The fee is ${money(this.fee)} in demo credits, which leaves you ${money(left)}. ${this.reward()}`),
-      el("p", {}, `You each get a simulated ${money(terms.account)} account. To pass, make ${money(terms.target)} on the live ${this.label} price in ${this.lasts} without ever losing more than ${money(terms.loss)}, in at least ${terms.trades} trades. ${this.group ? "If more than one of you does that, the highest profit passes. Practice bots fill any empty spots." : "If you both do that, the higher profit passes."} `, el("a", { href: "rules.html" }, "All the rules")), join,
-    ], "No thanks");
-    join.focus();
+    const { name, fee, size, market } = this;
+    const [title, parts] = inviteOffer({ name, fee, size, market, terms: evaluationFor(fee, size) }, () => this.sit());
+    this.say(title, parts, "No thanks");
+    parts.at(-1).focus();
   },
 
   async sit() {
@@ -361,6 +374,6 @@ $("invite").addEventListener("click", () => {
   if (!chartReady()) return;
   const fee = Number(new FormData($("lobby-form")).get("fee"));
   if (Wallet.read().balance < fee) { $("lobby-error").textContent = "You don't have enough demo credits. Pick a smaller evaluation, or add more on the Wallet page."; return; }
-  Friend.invite(fee, groupSize());
+  if (Online.on) Remote.invite(fee, groupSize()); else Friend.invite(fee, groupSize());
 });
 addEventListener("pagehide", () => Friend.line?.sayGoodbye());

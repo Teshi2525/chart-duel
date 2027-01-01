@@ -2,8 +2,9 @@
 // name and badges. Loaded in the head of every page, before look.js, which asks
 // it which themes are unlocked.
 //
-// Like the demo wallet, this lives in the browser and anyone can edit it. With
-// accounts, a server must count the points.
+// Without a server this lives in the browser, like the demo wallet, and anyone can
+// edit it. With one (online.js), the server counts the points and decides what
+// they unlock, and this only shows it. The server reads TIERS and POINTS from here.
 
 const BADGES = {
   s1: { name: "S1", about: "Here since Season 1" },
@@ -38,6 +39,7 @@ const Pass = {
   data: null,
 
   load() {
+    if (Online.on) { this.data = { points: Online.account?.points ?? 0, deposited: "", withdrew: false }; return; }
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(this.KEY)); } catch { /* use the defaults */ }
     if (Number.isFinite(saved?.points) && saved.points >= 0) {
@@ -59,8 +61,9 @@ const Pass = {
     this.load(); // another tab may have earned some
     const from = this.data.points, to = this.data.points = from + points;
     this.save();
-    return { gained: points, from, to, unlocked: this.TIERS.filter((tier) => tier.at > from && tier.at <= to) };
+    return this.earned(from, to);
   },
+  earned(from, to) { return { gained: to - from, from, to, unlocked: this.TIERS.filter((tier) => tier.at > from && tier.at <= to) }; },
   // A finished evaluation. Passing earns the win points on top.
   finished(won) { return this.add(this.POINTS.match + (won ? this.POINTS.win : 0)); },
   // Demo credits are free, so only the first deposit each day earns points.
@@ -103,6 +106,11 @@ const Profile = {
   data: null,
 
   load() {
+    if (Online.on) {
+      const { name = "Trader", changesLeft = 0, badges = [], hidden = false } = Online.account ?? {};
+      this.data = { name, changes: this.CHANGES - changesLeft, badges, hidden };
+      return;
+    }
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(this.KEY)); } catch { /* use the defaults */ }
     const fine = typeof saved?.name === "string" && !this.problem(saved.name);
@@ -125,12 +133,13 @@ const Profile = {
     if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]*$/u.test(name)) return "Use letters, numbers, spaces, - and _ only.";
     return "";
   },
-  rename(typed) {
+  async rename(typed) {
     const name = typed.trim().replace(/\s+/g, " ");
     const problem = this.problem(name);
     if (problem) throw new Error(problem);
     if (name === this.data.name) throw new Error("That's already your name.");
     if (!this.left) throw new Error("Your name is permanent now.");
+    if (Online.on) { Online.take(await Online.ask("name", { name })); return; }
     this.data.name = name;
     this.data.changes++;
     this.save();
@@ -144,8 +153,19 @@ const Profile = {
     if (on.includes(id)) this.data.badges = on.filter((b) => b !== id);
     else if (on.length >= this.SLOTS || !Pass.hasBadge(id)) return false;
     else this.data.badges = [...on, id];
-    this.save();
+    this.keep("badges", { badges: this.data.badges });
     return true;
+  },
+  hide(hidden) {
+    this.data.hidden = hidden;
+    this.keep("hide", { hidden });
+  },
+  // Shown at once. If the server says no, its own version comes back.
+  keep(what, change) {
+    if (!Online.on) { this.save(); return; }
+    Object.assign(Online.account, change);
+    Online.save();
+    Online.ask(what, change).catch(() => Online.refresh());
   },
   // The name other people would see on the leaderboard.
   get shown() { return this.data.hidden ? "Anonymous" : this.data.name; },

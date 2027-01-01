@@ -1,5 +1,5 @@
 // The site's theme, and whether the visitor has agreed to the terms. Loaded in
-// the head of every page, after pass.js, before anything is drawn, so the colors
+// the head of every page, after online.js and pass.js, before anything is drawn, so the colors
 // never flash. Themes other than Yin Yang are unlocked in the DuelPass.
 //
 // A theme's colors are in css/themes.css, its picture in scenes.js and its
@@ -65,7 +65,8 @@ Look.load();
 // terms.html changes in a way that matters, and everyone is asked again.
 const Terms = {
   KEY: "dualtrading-terms",
-  VERSION: "2027-01-02-live",
+  // The server version has its own wording, so everyone is asked when it goes on.
+  VERSION: Online.on ? "2027-01-02-server" : "2027-01-02-live",
   agreed() {
     try { return localStorage.getItem(this.KEY) === this.VERSION; } catch { return true; } // can't be remembered, so don't trap anyone
   },

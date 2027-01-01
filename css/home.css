@@ -133,6 +133,9 @@ body.night { background: var(--ink); }
 .hub-name input { flex: 1; min-width: 0; font-size: 1.15rem; }
 .hub-name .button { white-space: nowrap; padding-inline: 1.1rem; }
 .hub .message:empty { min-height: 0; }
+.hub-delete { margin-top: 1rem; color: var(--paper-dim); }
+.hub-delete summary { cursor: pointer; }
+.hub-delete form { margin-top: .7rem; }
 .hub-badges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
 .hub-badges button { display: grid; justify-items: center; align-content: start; gap: .25rem; padding: .6rem .2rem .5rem; border: 1px solid transparent; border-radius: 2px; background: none; }
 .hub-badges .badge { width: 2.9rem; }

@@ -29,6 +29,9 @@ const SCHEMA = `
     passed INTEGER NOT NULL DEFAULT 0,
     streak INTEGER NOT NULL DEFAULT 0,
     best_streak INTEGER NOT NULL DEFAULT 0,
+    points INTEGER NOT NULL DEFAULT 0,
+    deposited TEXT NOT NULL DEFAULT '',
+    badges TEXT NOT NULL DEFAULT '[]',
     created INTEGER NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS sessions (
@@ -149,8 +152,8 @@ export class Store {
         if (seat.payment) this.move(FIRM, seat.id, seat.payment, "reward", match);
         const user = this.get("SELECT streak, best_streak FROM users WHERE id = ?", seat.id);
         const streak = { Won: user.streak + 1, Tied: user.streak, Lost: 0 }[seat.result];
-        this.run("UPDATE users SET played = played + 1, passed = passed + ?, streak = ?, best_streak = ?, rating = ? WHERE id = ?",
-          Number(seat.result === "Won"), streak, Math.max(streak, user.best_streak), seat.rating, seat.id);
+        this.run("UPDATE users SET played = played + 1, passed = passed + ?, streak = ?, best_streak = ?, rating = ?, points = points + ? WHERE id = ?",
+          Number(seat.result === "Won"), streak, Math.max(streak, user.best_streak), seat.rating, seat.points ?? 0, seat.id);
       }
     });
   }

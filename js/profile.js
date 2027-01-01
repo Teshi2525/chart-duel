@@ -29,7 +29,7 @@ function openHub() {
     name.disabled = save.hidden = !Profile.left;
   };
   name.addEventListener("input", () => { sure = ""; save.textContent = "Change"; say(""); });
-  const form = el("form", { class: "hub-name", onsubmit: (event) => {
+  const form = el("form", { class: "hub-name", onsubmit: async (event) => {
     event.preventDefault();
     const typed = name.value.trim().replace(/\s+/g, " "), problem = Profile.problem(typed);
     if (Profile.left === 1 && !problem && typed !== Profile.data.name && sure !== typed) {
@@ -39,7 +39,7 @@ function openHub() {
       return;
     }
     try {
-      Profile.rename(name.value);
+      await Profile.rename(name.value);
       name.value = Profile.data.name;
       say("Name changed.");
       showName();
@@ -65,8 +65,7 @@ function openHub() {
     }));
   };
   const hide = el("input", { type: "checkbox", role: "switch", checked: Profile.data.hidden, onchange: () => {
-    Profile.data.hidden = hide.checked;
-    Profile.save();
+    Profile.hide(hide.checked);
     changed();
   } });
 
@@ -77,6 +76,7 @@ function openHub() {
     el("label", { class: "slider" }, el("span", {}, el("strong", {}, "Hide my name"), el("small", {}, "The leaderboard shows Anonymous, without your badges.")), hide),
     el("div", { class: "hub-foot" }, el("a", { class: "button secondary", href: "duelpass.html" }, "Open the DuelPass"),
       el("button", { type: "button", class: "link-button", onclick: () => { Account.logOut(); hub.close(); fillProfile(); } }, "Log out")));
+  if (Online.on) hub.append(leaveForGood(() => { hub.close(); fillProfile(); }));
   hub.addEventListener("click", (event) => { if (event.target === hub) hub.close(); }); // the menu behind it
   showName();
   showBadges();
@@ -84,6 +84,23 @@ function openHub() {
   hub.showModal();
   if (!matchMedia("(pointer: coarse)").matches && Profile.left) name.focus();
   else hub.querySelector(".icon-button").focus();
+}
+// Deleting an account on the server. It can't be undone, so it asks for the password.
+function leaveForGood(done) {
+  const password = el("input", { type: "password", id: "delete-password", autocomplete: "current-password", required: true });
+  const error = el("p", { class: "message", role: "alert" });
+  return el("details", { class: "hub-delete" }, el("summary", {}, "Delete my account"),
+    el("p", { class: "muted" }, "This removes your name, password, credits, records, DualPoints and badges for good. Evaluations you took stay in other traders' histories without your name."),
+    el("form", { class: "hub-name", onsubmit: async (event) => {
+      event.preventDefault();
+      error.textContent = "";
+      try {
+        await Online.ask("account/delete", { password: password.value });
+        Object.assign(Online, { name: "" });
+        Online.forget();
+        done();
+      } catch (problem) { error.textContent = problem.message; }
+    } }, el("label", { class: "visually-hidden", htmlFor: "delete-password" }, "Your password"), Object.assign(password, { placeholder: "Your password" }), el("button", { type: "submit", class: "button secondary" }, "Delete for good")), error);
 }
 banner.addEventListener("click", () => {
   Sound.play("choose");

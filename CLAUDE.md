@@ -8,7 +8,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 
 **This is not gambling, and must not look or work like it.** The owner wants a skill evaluation, not a casino. See Evaluations below.
 
-**Today:** a practice version. One trader compared with a named bot on real live prices, and an account, demo credits and DualPoints saved in the browser. People can also invite a friend by link, for demo credits.
+**Today:** a practice version, kept in the browser. The website can already use our server, but the server isn't hosted yet, so it's switched off (see Server). One trader compared with a named bot on real live prices, and an account, demo credits and DualPoints saved in the browser. People can also invite a friend by link, for demo credits.
 
 **Planned:** real opponents for everyone, accounts on a server, and a wallet with deposits and withdrawals.
 
@@ -86,17 +86,25 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 
 ## Accounts
 
-`js/account.js`. Nobody plays without one. The username is the profile name. Only a salted hash of the password is kept, in this browser. Never store or send the password itself, and always say that the account only works in this browser.
+`js/account.js`. Nobody plays without one. The username is the profile name. Only a salted hash of the password is kept, in this browser. With a server the account is there instead and works anywhere: the password is sent to it over https when someone logs in, and never kept in the browser. A new account gets a recovery code, shown once, because there's no email to send a reset to.
 
 ## Server
 
-`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices and scoring, in plain Node.js with nothing to install. It isn't hosted, and the website doesn't use it yet.
+`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices and scoring, in plain Node.js with nothing to install. It isn't hosted yet.
+
+**Switching the website to it:** put its address in `SERVER` in `js/online.js` and run the stamp. Empty means no server, and everything stays in the browser. Both must keep working until the server has been live for a while.
+
+- `js/online.js` (`Online`) talks to it and keeps the last account numbers, so pages draw at once. `Wallet`, `Pass`, `Profile` and `Account` only show what it says when `Online.on`
+- `js/remote.js` (`Remote`) runs an evaluation from it, and follows wherever the server says you are. It uses the same trading screen and results as `js/play.js`, with `match.online` set
+- Wording that depends on it has the class `online-only` or `offline-only`. `terms.html` and `rules.html` have both versions, so keep both true. Switching on asks everyone to agree again
+- To try it here: run `node server/main.js`, and open the site on port 8124 with `play.html?server=http://127.0.0.1:8787`. That only works on a local copy, so a link can't send someone's password elsewhere
+- Nobody's browser credits, DualPoints or records move over, because anyone could have edited them. Everyone starts fresh
 
 - The server decides everything. A page only says what it wants to do, and trades at the server's own price
-- Its rules come from `js/market.js`, and its prices from `js/live.js`, which can't touch the page for that reason. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Change both, and the tests check they match
+- Its rules come from `js/market.js`, and its prices from `js/live.js`, which can't touch the page for that reason. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Tiers and points come from `js/pass.js`. Change both, and the tests check they match
 - Money only moves through `Store.move()`, in whole cents, and the record of it can't be edited
 - Demo credits only. Don't add real deposits or withdrawals before the steps in its README are done. Never put a private key or recovery phrase in this project
-- After changing it, `js/market.js` or `js/live.js`, run `node --test server/test.js`
+- After changing it, `js/market.js`, `js/live.js`, `js/pass.js` or `js/brackets.js`, run `node --test server/test.js`
 - Never commit `server/data/`. It holds people's accounts
 
 ## Friend matches
@@ -107,7 +115,7 @@ Up to $100 only. `js/friends.js` for the match, and `js/relay.js` for the messag
 - Treat everything the other page sends as untrusted: check it, and show it as plain text
 - Friend matches don't change the rating, so friends can't help each other climb
 - Don't go back to direct connections (WebRTC or PeerJS) without a working TURN server. They fail between many networks, and PeerJS's own backup servers are gone
-- The relays are free, with no promise to stay up. Move to our own server when there is one
+- The relays are free, with no promise to stay up. With a server, `js/remote.js` runs invites instead and none of this is used
 
 ## DuelPass
 
@@ -165,6 +173,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `css/terminal.css`: the trading screen, and the stop and target labels
 - `css/finish.css`, `css/duelpass.css`: the win and lose screens, and the DuelPass page
 - `js/site.js`: header, footer, demo wallet, records, rating and rivals, used by every page
+- `js/online.js`: the link to our server. Runs first in the head of every page
 - `js/pass.js`: DualPoints, tiers, badges and your profile. Runs in the head of every page, before `look.js`
 - `js/look.js`: the chosen theme, your own chart picture, and agreeing to the terms. Runs in the head of every page
 - `js/scenes.js`: the painted backgrounds and what drifts through them
@@ -182,6 +191,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/terminal.js`: the trading screen's toolbars, built on `desk.js`
 - `js/account.js`, `js/friends.js`, `js/relay.js`: accounts, playing a friend by link, and the messages between the two
 - `js/play.js`: lobby, match clock, orders, ending early, coming back to a match, and result
+- `js/remote.js`: evaluations run by our server
 - `js/brackets.js`: your position on the chart, with the stop loss and take profit you can drag
 - `js/finish.js`: the win and lose screens
 - `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu

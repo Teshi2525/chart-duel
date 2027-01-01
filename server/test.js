@@ -33,7 +33,7 @@ function setUp(people = 2, now = MONDAY) {
   const arena = new Arena(store, { now: () => clock.now, markets });
   const users = [], heard = {};
   for (let i = 0; i < people; i++) {
-    const id = Number(store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES (?, ?, '', '', 0)", `Trader${i}`, `trader${i}`).lastInsertRowid);
+    const id = Number(store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES (?, ?, 'none', 'none', 0)", `Trader${i}`, `trader${i}`).lastInsertRowid);
     store.together(() => store.move(FIRM, id, 1000_00, "demo"));
     users.push(id);
     heard[id] = [];
@@ -63,7 +63,7 @@ describe("same rules as the website", () => {
       const any = Math.random, terms = evaluationFor(500), live = fakeMarkets().nas; // no loss limit, which the page checks separately
       const match = new Match({ id: 1, mode: "practice", fee: 500, size: 2, users: [{ id: 1, name: "A", rating: 1000 }], bots: [], now: MONDAY, lead: 0, market: live });
       const mine = match.players.get(1), trader = new Trader(terms), market = { price: mine.price };
-      const theirs = Object.assign(Object.create(Brackets.prototype), { trader, market, side: 0, stop: null, target: null, trail: null, drag: null, flatten: (price) => trader.flatten(price), closed: () => hits++, placed() {} });
+      const theirs = Object.assign(Object.create(Brackets.prototype), { trader, market, side: 0, stop: null, target: null, trail: null, drag: null, flatten: (price) => trader.flatten(price), closed: () => hits++, placed() {}, moved() {} });
       for (let i = 0; i < 400; i++) {
         match.hear({ time: MONDAY / 1000 + i, close: match.price + Math.round((any() - 0.5) * 24) / 2 });
         market.price = mine.price;
@@ -278,7 +278,7 @@ describe("larger evaluations", () => {
     pass(3000);
     assert.ok(heard[a].some((m) => m.t === "scores"));
     assert.ok(!JSON.stringify([heard[a], arena.where(a)]).includes("77777"));
-    assert.equal(match.scores(b).find((s) => s.id === b).score, 77_777);
+    assert.equal(match.scores(b).find((s) => s.you).score, 77_777);
     arena.accept(a);
     pass(200);
     assert.equal(last(a, "result").traders.find((t) => !t.you).score, 77_777);
@@ -395,7 +395,7 @@ describe("bringing people together", () => {
   });
   test("closing the page loses a place in the queue, but not a match", () => {
     const store = new Store(":memory:"), clock = { now: MONDAY }, arena = new Arena(store, { now: () => clock.now, markets: fakeMarkets() });
-    const id = Number(store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES ('A', 'a', '', '', 0)").lastInsertRowid);
+    const id = Number(store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES ('A', 'a', 'none', 'none', 0)").lastInsertRowid);
     store.together(() => store.move(FIRM, id, 1000_00, "demo"));
     let close = arena.connect(id, () => {});
     arena.wait(id, { fee: 5 });
@@ -509,6 +509,67 @@ describe("accounts", () => {
   });
 });
 
+describe("DualPoints and records", () => {
+  test("finishing, passing and the first deposit each day earn points, and badges need them", async () => {
+    const { arena, store, users: [a], finish, last } = setUp(1), accounts = new Accounts(store);
+    assert.throws(() => accounts.badges(a, { badges: ["s1"] }), /can't wear/);
+    arena.practice(a, { fee: 20, bots: ["Kage"] });
+    const [match] = arena.matches;
+    assert.deepEqual(match.bots.map((b) => b.name), ["Kage"]);
+    finish(match, { [a]: [100, 3] });
+    assert.deepEqual([last(a, "result").gained, last(a, "result").account.points, last(a, "result").rules], [15, 15, { target: true, loss: true, trades: true }]);
+    assert.deepEqual([accounts.addDemo(a, { amount: 50 }).gained, accounts.addDemo(a, { amount: 50 }).gained], [50, 0]);
+    assert.deepEqual(accounts.badges(a, { badges: ["s1"] }).badges, ["s1"]);
+    for (const badges of [["chud"], ["s1", "s1"], "s1", [5], [null], ["__proto__"]]) assert.throws(() => accounts.badges(a, { badges }));
+    arena.practice(a, { fee: 20 });
+    arena.leave(a);
+    arena.step();
+    assert.equal(accounts.show(a).points, 65); // leaving earns nothing
+    const [left, passed] = accounts.history(a);
+    assert.deepEqual([passed.rival, passed.bot, passed.mine, passed.change, passed.result], ["Kage", true, 100, 18, "Won"]);
+    assert.deepEqual([left.change, left.result], [-20, "Lost"]);
+    assert.ok(accounts.leaderboard(a)[0].you && !accounts.leaderboard()[0].you);
+    for (const bots of [["Nobody"], ["Kage", "Mizu"], "Kage", []]) assert.throws(() => arena.practice(a, { fee: 20, bots }), /practice bots/);
+    assert.deepEqual(store.audit(), []);
+  });
+});
+
+describe("friends again, and deleting an account", () => {
+  test("the first to ask makes the invite and the others land in it", () => {
+    const { arena, users: [a, b, c], finish, store } = setUp(3);
+    assert.throws(() => arena.again(a), /new invite/);
+    const { code } = arena.openRoom(a, { fee: 20 }).room;
+    assert.ok(arena.where(a).room.mine);
+    arena.joinRoom(b, { code, fee: 20 });
+    assert.ok(!arena.where(b).room.mine);
+    arena.startRoom(a);
+    finish([...arena.matches][0], { [a]: [100, 3], [b]: [0, 0] });
+    assert.equal(arena.again(b).room.names.length, 1);
+    assert.equal(arena.again(a).room.names.length, 2);
+    assert.throws(() => arena.again(c), /new invite/);
+    arena.startRoom(b);
+    assert.equal(arena.where(a).kind, "match");
+    assert.deepEqual(store.audit(), []);
+  });
+  test("deleting needs the password, removes the name everywhere and can't be logged into", async () => {
+    const { arena, store, users: [x], finish } = setUp(1), accounts = new Accounts(store);
+    const { account: { id }, recovery } = await accounts.create({ name: "Going Away", password: "long enough" });
+    arena.practice(id, { fee: 20 });
+    finish([...arena.matches][0], { [id]: [100, 3] });
+    await assert.rejects(accounts.remove(id, { password: "wrong one" }), /isn't right/);
+    await accounts.remove(id, { password: "long enough" });
+    assert.ok(!JSON.stringify([store.all("SELECT * FROM users"), store.all("SELECT * FROM seats")]).includes("Going Away"));
+    for (const name of ["Going Away", `Deleted ${id}`]) {
+      await assert.rejects(accounts.logIn({ name, password: "long enough" }), /isn't right/);
+      await assert.rejects(accounts.logIn({ name, password: "" }), /isn't right/);
+      await assert.rejects(accounts.recover({ name, recovery, next: "another long one" }), /isn't right/);
+    }
+    await assert.rejects(accounts.create({ name: "Deleted 99", password: "long enough" }), /isn't available/);
+    assert.equal(accounts.leaderboard().length, 0);
+    assert.deepEqual(store.audit(), []);
+  });
+});
+
 describe("the web server", () => {
   test("refuses strangers, other websites and broken requests", async (t) => {
     const s = await online();
@@ -524,7 +585,7 @@ describe("the web server", () => {
     assert.equal((await s.ask("POST", "/api/practice", { token, raw: `{"a":"${"x".repeat(9000)}"}` })).status, 413);
     assert.equal((await s.ask("POST", "/api/practice", { token, headers: { "Content-Type": "text/plain" } })).status, 415);
     for (const amount of [1, -50, "50", 1e9, null]) assert.equal((await s.ask("POST", "/api/wallet/demo", { token, body: { amount } })).status, 400);
-    assert.equal((await s.ask("POST", "/api/wallet/demo", { token, body: { amount: 50 } })).body.balance, 1050);
+    assert.equal((await s.ask("POST", "/api/wallet/demo", { token, body: { amount: 50 } })).body.account.balance, 1050);
     assert.deepEqual(s.store.audit(), []);
   });
   test("two people play a whole evaluation", async (t) => {

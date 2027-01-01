@@ -11,6 +11,8 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+/* Wording and controls for when there is a server (js/online.js), and when there isn't. */
+:root:not(.online) .online-only, .online .offline-only { display: none !important; }
 
 body {
   margin: 0;
