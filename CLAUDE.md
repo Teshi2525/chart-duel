@@ -4,9 +4,11 @@ The repository and web address still use the old working name, `chart-duel`. Ren
 
 ## Goals
 
-A site where two traders put in equal stakes and trade the same hidden NQ chart against a timer. The better profit and loss wins both stakes. Each stake level has its own server, so players only meet others at that level. Above $100 there are no levels: two traders agree on any amount in the high stakes room.
+A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy the same evaluation for a fee, and trade the same hidden NQ chart against a timer. Whoever makes the highest profit out of those who meet the rules passes, and gets a fixed reward. Traders are only compared with others on the same fee. Above $100 they choose the size.
 
-**Today:** a practice version. One player against a named bot, a computer-generated chart, and an account, demo credits and DualPoints saved in the browser. People can also play a friend by link, for demo credits.
+**This is not gambling, and must not look or work like it.** The owner wants a skill evaluation, not a casino. See Evaluations below.
+
+**Today:** a practice version. One trader compared with a named bot, a computer-generated chart, and an account, demo credits and DualPoints saved in the browser. People can also invite a friend by link, for demo credits.
 
 **Planned:** real opponents for everyone, accounts on a server, real historical NQ charts, and a wallet with deposits and withdrawals.
 
@@ -14,12 +16,13 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 
 - This site is hosted on GitHub Pages, which only serves files. Matches, scores and balances need a separate server, because anything in the browser can be edited by the player.
 - The server must send prices one at a time. If the browser has the whole chart, a player can look ahead.
+- Calling it an evaluation doesn't decide whether the law sees it as gambling. Paying a fee for a chance at a reward can still count, and a lawyer will look at how much is luck, where the reward comes from, and the head-to-head part. Get that answer before charging a real fee.
 - A site wallet means the site holds users' money, even if only users move it. Get legal advice on gambling, skill-gaming and money-transmission rules, and approval from a payment provider, before taking a deposit.
 - Card and bank details belong with the payment provider. Never collect or store them here.
 - Real NQ data needs a license that allows showing it to users.
 - Do not add a deposit or withdrawal form that looks real but isn't.
-- Rewards for depositing, and screens that push someone who just lost to play again, are areas gambling rules often cover. Include the DuelPass and the lose screen in that legal advice.
-- Friend matches run in the two browsers, so either player could cheat. They must stay demo credits only. Real stakes need the server to hold the chart and work out both scores.
+- Rewards for depositing, and screens that push someone who just failed to buy again, are areas gambling rules often cover. Include the DuelPass and the lose screen in that legal advice.
+- Friend matches run in the two browsers, so either player could cheat. They must stay demo credits only. Real fees need the server to hold the chart and work out both scores.
 - The accounts here only exist in one browser and protect nothing of value. Real ones need a server, password resets and a limit on login attempts.
 - Names need checking on the server: taken names, rude names, and the limit of 3 changes.
 
@@ -28,13 +31,13 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 | Page | File | Purpose |
 |---|---|---|
 | Entrance and menu | `index.html` | The koi opening, then the menu, with your profile at the bottom right. `index.html#menu` skips the opening |
-| Play | `play.html` | Log in, pick a stake and preset, or invite a friend, trade for 2 minutes, then the win or lose screen. Also a free chart with no timer. `play.html#high-stakes` is the high stakes room, and `play.html#friend=<code>` opens an invite |
+| Play | `play.html` | The Trade page. Log in, pick an evaluation and preset, or invite a friend, trade for 2 minutes, then the result. Also a free chart with no timer. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
 | Wallet | `wallet.html` | The piggy bank, adding demo credits, recent matches |
 | Payment method | `payment.html` | Says payments aren't connected. No card or bank fields |
 | Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
-| Rules | `rules.html` | Match rules, scoring and rating |
+| Rules | `rules.html` | How to pass, fees and rewards, scoring and rating |
 | Terms and Conditions | `terms.html` | What people agree to by entering, and privacy |
 
 ## Design choices
@@ -76,19 +79,19 @@ Every match is 120 seconds (`MATCH_SECONDS` in `js/market.js`). Each trader goes
 
 ## Friend matches
 
-`js/friends.js` for the match, and `js/relay.js` for the messages. Both pages connect out to two free public MQTT relays (EMQX and HiveMQ), and every message goes through both. Messages are encrypted with a key made from the invite code. The inviter's page picks the seed and starts the match. The pages then swap scores.
+`js/friends.js` for the match, and `js/relay.js` for the messages. Every page connects out to two free public MQTT relays (EMQX and HiveMQ), and every message goes through both. Messages are encrypted with a key made from the invite code. The inviter's page seats people, picks the seed and starts the match. After that, every page sends its score to all the others, so the match carries on if the inviter leaves. Bots fill empty spots in a group, and the seed decides everything they do, so each page sees the same ones.
 
-- Show the stake and the pot, and get a yes from both people, before every match, including rematches
+- Show the fee and the reward, and get a yes from everyone, before every evaluation, including repeats
 - Treat everything the other page sends as untrusted: check it, and show it as plain text
-- Friend matches don't change the rating, so friends can't trade wins to climb
+- Friend matches don't change the rating, so friends can't help each other climb
 - Don't go back to direct connections (WebRTC or PeerJS) without a working TURN server. They fail between many networks, and PeerJS's own backup servers are gone
 - The relays are free, with no promise to stay up. Move to our own server when there is one
 
 ## DuelPass
 
-Tiers, points and badges are in `js/pass.js`. Finishing a match earns 5 DP, winning 10 more, the first deposit each day 50, and a first withdrawal 20 (`Pass.withdrew()`, unused because there are no withdrawals). The whole pass is 1,000 DP.
+Tiers, points and badges are in `js/pass.js`. Finishing an evaluation earns 5 DP, passing 10 more, the first deposit each day 50, and a first withdrawal 20 (`Pass.withdrew()`, unused because there are no withdrawals). The whole pass is 1,000 DP.
 
-- Themes and badges only. Never sell DP, and never let it change the odds of a match
+- Themes and badges only. Never sell DP, and never let it make an evaluation easier
 - Deposits count once a day because demo credits are free. Otherwise one person could finish the pass in a minute
 - The preview on `duelpass.html` must never change someone's saved chart. It uses its own `Layout.data` and only saves through `wearTheme`
 - The menu in the preview is the real `index.html?preview=<theme>` in a frame, so menu changes show up there by themselves
@@ -96,15 +99,31 @@ Tiers, points and badges are in `js/pass.js`. Finishing a match earns 5 DP, winn
 
 ## Win and lose screens
 
-`js/finish.js` breaks up a picture of the chart that was just traded, in the theme's own way, in time with its win or lose sound. "Play again" is the main button and starts the same match again at once. Its stake is always written on it. High stakes goes back to the room instead, so the amount is agreed again. Changing the match and the menu stay small, but never hide them. With reduced motion, the finished picture appears straight away.
+`js/finish.js` breaks up a picture of the chart that was just traded, in the theme's own way, in time with its win or lose sound. The words are "Passed" and "Try Again", with a report of which rules were met. "New evaluation" is the main button, and its fee and reward are always written on it. Larger evaluations go back to their own page instead, so the size is agreed again. Changing the evaluation and the menu stay small, but never hide them. Never tell someone how close they came, which is a gambling trick to keep people paying. With reduced motion, the finished picture appears straight away.
 
-## High stakes
+## Evaluations
 
-For any whole amount over $100. Each trader gives the most they'd play for and the least they'd accept, and they play for the highest amount both accept (`agreedStake` in `js/highstakes.js`). Someone who wants one exact amount gives the same number twice.
+The numbers all come from `evaluationFor(fee, size)` in `js/market.js`. Each trader has a simulated account worth 100 times their fee. To pass: 5% profit, never down more than 4%, at least 3 trades, and ahead of the other trader if they did all that too. The payout is 20% of the profit target for each trader in the evaluation, so 40% one on one. The trader gets 95% of it and the firm keeps 5% (`SHARE`). Evaluations over $100 have easier rules, see below.
 
-- Always show the exact stake, the pot and what's left after a loss, and ask for a yes, before taking the stake
-- The people waiting are practice bots with made-up offers
-- With real opponents, the server must hold the offers, work out the stake, and take both stakes at the same moment
+- A $20 evaluation is a $2,000 account: $100 target, $80 loss limit, $40 payout, $38 to the wallet. The payout still comes to exactly everyone's fees added together, so changing how it's worked out doesn't settle the gambling question
+- `GROUPS` lists the group sizes. Only one trader passes in each. In a simulation of 600 evaluations against our bots, a simple trend method passed 33% of the time one on one, 24% with 4 traders, 16% with 6 and 10% with 10. Guessing passed 15%, 11%, 7% and 4%. So skill helps, but big groups pay out rarely, which looks more like a prize draw. Letting several places pass would help
+- A contract is worth $1 a point for every $1,000 in the account, so every size is equally hard. At NQ's $20 a point, small accounts would pass or fail on one small move
+- Losing more than 4% stops someone's trading, but not the timer. They wait for it to end to see the result
+- Say fee, reward, pass, evaluation and trader. Don't say stake, pot, bet, wager, odds, win or winner to visitors
+- The reward is set by the fee and group size alone, and shown before buying. Never pay it out of the other trader's fee, and never make it depend on their loss
+- Someone who meets the rules passes if nobody else does. One leaving never hands the other a pass
+- `rules.html` and `terms.html` promise all of this. If a number or rule changes, change them in the same pull request
+- Before changing these numbers, check that skill still matters. In a simulation of 6,000 evaluations on our chart, a simple trend-following method passed the three rules 38% of the time with 2 contracts, and guessing passed 19%. At five times the length (1,500 evaluations) it was 58% against 20%. So 2 minutes still leaves a lot to luck. Longer, or several rounds, would test skill better
+
+### Larger evaluations
+
+For any whole fee over $100. Each trader gives the size they want and the smallest they'd take, and both get the largest that suits them both (`agreedFee` in `js/larger.js`). Someone who wants one exact size gives the same number twice.
+
+- To pass: 5% profit, at least 1 trade, and ahead of the other trader if they did both too. There is no loss limit (`loss` is `null`), so the simulated account can go below zero. The owner asked for this. `HIGH_FROM` in `js/market.js` is where these rules start
+- In a simulation of 800 of these against our bots, a simple trend method passed 36% of the time with 2 contracts and 70% with 10. One random trade, held to the end, passed 22% with 2 and 44% with 10. With nothing to stop it, a guess at full size does well, which makes luck count for more. Settle this before real money
+- Always show the exact fee, the reward and what's left in the wallet, and ask for a yes, before charging the fee
+- The people waiting are practice bots with made-up sizes
+- With real opponents, the server must match the sizes and charge both fees at the same moment
 
 ## Terms
 
@@ -128,7 +147,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/sound.js`, `js/music.js`: the sound switch, choir and drum; every theme's music and effects
 - `js/home.js`, `js/koi.js`, `js/piggy.js`: entrance and menu, the koi, the piggy bank
 - `art/`: the finished pictures. `art/source/` draws them
-- `js/market.js`: generated market, timeframes, stakes, scoring and bot
+- `js/market.js`: generated market, timeframes, fees, rewards, pass rules, scoring and bot
 - `js/ta.js`: indicator maths, also copied into the upload sandbox
 - `js/chart.js`: the price chart, saved setup (`Layout`) and `Presets`
 - `js/indicators.js`: built-in indicators, uploads and the sandbox
@@ -141,7 +160,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/brackets.js`: your position on the chart, with the stop loss and take profit you can drag
 - `js/finish.js`: the win and lose screens
 - `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu
-- `js/highstakes.js`: the high stakes room, offers and agreeing on a stake
+- `js/larger.js`: evaluations over $100, and matching two traders on a size
 - `js/settings.js`, `js/wallet.js`, `js/payment.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
 
 Scripts share one global scope, so two files on the same page can't use the same top-level name. Saved data keeps its old `chart-duel-` names so nobody loses their credits or setup.

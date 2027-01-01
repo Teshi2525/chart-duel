@@ -10,7 +10,7 @@ const BADGES = {
   chud: { name: "DualChud", about: "Bought the top. Sold the bottom. Did it again." },
   fvg: { name: "FumbledValueGap", about: "Marked the gap perfectly. Traded the other way." },
   onemore: { name: "One More Trade", about: "It was not, in fact, the last one" },
-  warrior: { name: "1v1 Warrior", about: "Never turns down a duel" },
+  warrior: { name: "1v1 Warrior", about: "Never turns down an evaluation" },
   exit: { name: "Exit Liquidity", about: "Somebody had to buy it" },
   grass: { name: "Touched Grass", about: "Allegedly" },
 };
@@ -61,7 +61,7 @@ const Pass = {
     this.save();
     return { gained: points, from, to, unlocked: this.TIERS.filter((tier) => tier.at > from && tier.at <= to) };
   },
-  // A finished match. A win earns the win points on top.
+  // A finished evaluation. Passing earns the win points on top.
   finished(won) { return this.add(this.POINTS.match + (won ? this.POINTS.win : 0)); },
   // Demo credits are free, so only the first deposit each day earns points.
   deposited() {

@@ -43,6 +43,22 @@ body.trading main { max-width: none; padding: 0; }
 .gain { color: #4be3b0; }
 .loss { color: #ff8088; }
 
+/* Everyone's scores in a group. Opens over the chart */
+#group { position: relative; border-bottom: 1px solid var(--panel-3); }
+#group summary { padding: .3rem .75rem; text-align: center; cursor: pointer; }
+#group .label { margin-left: .5rem; color: var(--quiet); text-decoration: underline; text-underline-offset: .2em; }
+#group ol { position: absolute; z-index: 30; top: 100%; left: 50%; width: min(20rem, calc(100vw - 1rem)); max-height: 60vh; margin: 0; padding: .4rem .9rem; overflow-y: auto; transform: translateX(-50%); border: 1px solid var(--panel-3); border-radius: 0 0 8px 8px; background: var(--panel); list-style: none; }
+#group li { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding-block: .3rem; }
+#group .you { font-weight: 700; }
+
+/* Where you stand on each rule */
+#goals { display: flex; justify-content: center; gap: .3rem 2rem; margin: 0; padding: .3rem .75rem; border-bottom: 1px solid var(--panel-3); color: var(--quiet); font-variant-numeric: tabular-nums; list-style: none; }
+#goals[hidden] { display: none; }
+#goals li { margin: 0; white-space: nowrap; }
+#goals .done { color: #4be3b0; }
+#goals .done::before { content: "✓ "; }
+#goals .close { color: #ff8088; }
+
 /* Buttons */
 .icon-button {
   display: inline-grid;
@@ -299,4 +315,15 @@ input[type="color"] { width: 2.2rem; height: 1.8rem; padding: 2px; border: 1px s
   .score-bar .text-button { padding-inline: .5rem; font-size: .8rem; }
   .score-bar .label { display: block; font-size: .75rem; }
   .score-bar strong { font-size: 1rem; }
+  #goals { flex-wrap: wrap; justify-content: space-between; gap: .1rem .8rem; padding-inline: .5rem; font-size: .74rem; }
+}
+/* The smallest phones, so Close and Leave aren't cut off */
+@media (max-width: 22rem) {
+  .score-bar { gap: .3rem; padding-inline: .4rem; }
+  .score-bar .text-button { padding-inline: .3rem; font-size: .72rem; }
+  .score-bar strong { font-size: .82rem; }
+  .score-bar #clock { font-size: 1.15rem; }
+  .order-row { gap: .3rem; }
+  .order-row .order { min-width: 0; padding-inline: .55rem; }
+  .order-row #quantity { width: 2.6rem; }
 }

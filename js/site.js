@@ -2,7 +2,7 @@
 // To add a page to the menu, add one line to PAGES.
 const PAGES = [
   { id: "home", label: "Menu", href: "index.html#menu" },
-  { id: "play", label: "Play", href: "play.html" },
+  { id: "play", label: "Trade", href: "play.html" },
   { id: "duelpass", label: "DuelPass", href: "duelpass.html" },
   { id: "settings", label: "Settings", href: "settings.html" },
   { id: "leaderboard", label: "Leaderboard", href: "leaderboard.html" },
@@ -42,7 +42,7 @@ const Wallet = {
 
   change(amount) {
     const data = this.read();
-    data.balance = Math.min(this.MOST, Math.max(0, data.balance + amount));
+    data.balance = Math.min(this.MOST, Math.max(0, Math.round((data.balance + amount) * 100) / 100));
     this.write(data);
     return data.balance;
   },
@@ -73,7 +73,7 @@ const RIVALS = [
 ];
 
 function freshStats() {
-  return { played: 0, wins: 0, losses: 0, ties: 0, streak: 0, bestStreak: 0, bestScore: null, rating: 1000 };
+  return { played: 0, wins: 0, losses: 0, ties: 0, streak: 0, bestStreak: 0, bestPercent: null, rating: 1000 };
 }
 function addToStats(stats, match) {
   stats.played++;
@@ -81,12 +81,13 @@ function addToStats(stats, match) {
   else if (match.result === "Lost") { stats.losses++; stats.streak = 0; }
   else stats.ties++;
   stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
-  if (stats.bestScore === null || match.mine > stats.bestScore) stats.bestScore = match.mine;
-  if (match.friend) return; // friends could trade wins to climb, so these don't move your rating
-  // Beating a higher-rated rival is worth more, as in chess.
-  const rival = RIVALS.find((r) => r.name === match.rival)?.rating ?? 1000;
+  // As a share of the account, because accounts come in different sizes.
+  if (match.account) stats.bestPercent = Math.max(stats.bestPercent ?? -100, (match.mine / match.account) * 100);
+  if (match.friend) return; // friends could help each other climb, so these don't move your rating
+  // Finishing ahead of a higher-rated trader is worth more, as in chess.
+  const rival = match.rating ?? RIVALS.find((r) => r.name === match.rival)?.rating ?? 1000;
   const expected = 1 / (1 + 10 ** ((rival - stats.rating) / 400));
-  const score = { Won: 1, Tied: 0.5, Lost: 0 }[match.result] ?? 0.5;
+  const score = match.ahead ?? { Won: 1, Tied: 0.5, Lost: 0 }[match.result] ?? 0.5;
   stats.rating = Math.max(100, Math.round(stats.rating + 32 * (score - expected)));
 }
 function standings() {
@@ -98,7 +99,8 @@ function standings() {
 
 function money(amount, showPlus = false) {
   const sign = amount < 0 ? "-" : showPlus && amount > 0 ? "+" : "";
-  return `${sign}$${Math.abs(amount).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  const cents = Number.isInteger(amount) ? 0 : 2; // $20, but $9.50
+  return `${sign}$${Math.abs(amount).toLocaleString("en-US", { minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
 }
 
 // ---------- Header and footer ----------

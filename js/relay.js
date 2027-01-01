@@ -1,5 +1,5 @@
-// Carries messages between two friends' pages. Home and phone networks often
-// refuse direct connections between browsers, so both pages connect out to
+// Carries messages between friends' pages. Home and phone networks often
+// refuse direct connections between browsers, so every page connects out to
 // public message relays instead, which works like opening any website. Every
 // message goes through each relay, so one of them can be down.
 //
@@ -85,19 +85,20 @@ class Relay {
   }
 }
 
-// An invite's line. hear(message, from) gets each message once. Messages are
-// repeated until the other page says it has them, except ones sent with quick.
+// An invite's line, shared by everyone with the link. hear(message, from) gets
+// each message once. Leave "to" empty to reach everyone. Messages to one page are
+// repeated until it says it has them, except ones sent with quick.
 class Line {
-  static async open(code, host, hear) {
+  static async open(code, hear) {
     const digest = async (words) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(words)));
     const key = await crypto.subtle.importKey("raw", await digest(`dualtrading key ${code}`), "AES-GCM", false, ["encrypt", "decrypt"]);
     const room = [...(await digest(`dualtrading room ${code}`)).slice(0, 16)].map((b) => b.toString(16).padStart(2, "0")).join("");
-    return new Line(key, `dualtrading/${room}/`, host, hear);
+    return new Line(key, `dualtrading/${room}/all`, hear);
   }
-  constructor(key, room, host, hear) {
+  constructor(key, room, hear) {
     Object.assign(this, { key, hear, me: crypto.randomUUID().slice(0, 13), count: 0, unheard: new Map(), seen: new Set(), last: {} });
-    this.out = room + (host ? "guest" : "host");
-    this.relays = RELAYS.map((url) => new Relay(url, room + (host ? "host" : "guest"), (bytes) => this.receive(bytes)));
+    this.out = room;
+    this.relays = RELAYS.map((url) => new Relay(url, room, (bytes) => this.receive(bytes)));
     this.stopper = new AbortController();
     this.timer = setInterval(() => this.repeat(), 1000);
     this.keep = setInterval(() => this.check(), 45000);
@@ -116,7 +117,7 @@ class Line {
   async send(message, to, { quick = false } = {}) {
     const n = ++this.count;
     const bytes = await this.seal({ ...message, n, to, from: this.me, quick });
-    if (!quick) this.unheard.set(n, { bytes, tries: 0 });
+    if (!quick && to) this.unheard.set(n, { bytes, tries: 0 });
     this.post(bytes);
   }
   repeat() {
@@ -126,15 +127,14 @@ class Line {
     }
   }
   async receive(bytes) {
-    if (bytes.length < 30 || bytes.length > 1000) return;
+    if (bytes.length < 30 || bytes.length > 3000) return;
     let message;
     try {
-      const mine = this.out.endsWith("guest") ? this.out.replace(/guest$/, "host") : this.out.replace(/host$/, "guest");
-      const open = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: new TextEncoder().encode(mine) }, this.key, bytes.slice(12));
+      const open = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12), additionalData: new TextEncoder().encode(this.out) }, this.key, bytes.slice(12));
       message = JSON.parse(new TextDecoder().decode(open));
     } catch { return; } // not from someone with the invite
     const { from, to, n } = message ?? {};
-    if (this.ended || typeof from !== "string" || !Number.isInteger(n) || (to && to !== this.me)) return;
+    if (this.ended || typeof from !== "string" || from === this.me || !Number.isInteger(n) || (to && to !== this.me)) return;
     this.last[from] = Date.now();
     if (message.t === "got") { this.unheard.delete(message.v); return; }
     if (!message.quick) this.send({ t: "got", v: n }, from, { quick: true });

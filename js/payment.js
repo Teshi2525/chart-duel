@@ -9,7 +9,7 @@ if (chosen) chosen.checked = true;
 
 function explain() {
   document.getElementById("method-message").textContent = {
-    demo: "", card: "Saved as your choice for later. Matches still use demo credits.", bank: "Saved as your choice for later. Matches still use demo credits.",
+    demo: "", card: "Saved as your choice for later. Evaluations still use demo credits.", bank: "Saved as your choice for later. Evaluations still use demo credits.",
   }[methods.elements.method.value];
 }
 methods.addEventListener("change", () => {

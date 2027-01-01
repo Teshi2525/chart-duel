@@ -1,6 +1,6 @@
 # DualTrading
 
-A 1v1 trading game on a hidden NQ-style chart. This is a practice version with demo credits and no real money.
+Trading evaluations on a hidden NQ-style chart, where two traders are judged on the same chart by the same rules. This is a practice version with demo credits and no real money.
 
 ## Set up (once)
 

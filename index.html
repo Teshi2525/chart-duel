@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DualTrading: 1v1 trading matches</title>
+  <title>DualTrading: 1v1 trading evaluations</title>
   <meta name="description" content="Two traders, one mystery chart, one timer. Practice with demo credits.">
   <script src="js/version.js?v=49c68bf0"></script>
-  <script src="js/pass.js?v=bfc3acfa"></script>
-  <script src="js/look.js?v=d9412bee" data-open></script>
+  <script src="js/pass.js?v=a1b6f90d"></script>
+  <script src="js/look.js?v=acbc8a09" data-open></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=48b9c3ad">
+  <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
   <link rel="stylesheet" href="css/home.css?v=f7eac572">
-  <script src="js/site.js?v=6f234c31" defer></script>
+  <script src="js/site.js?v=453910f1" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
@@ -22,9 +22,9 @@
   <script src="js/piggy.js?v=1900acb5" defer></script>
   <script src="js/ui.js?v=12d4b25e" defer></script>
   <script src="js/badges.js?v=56f3676a" defer></script>
-  <script src="js/account.js?v=2aeeb1a4" defer></script>
-  <script src="js/home.js?v=263af590" defer></script>
-  <script src="js/profile.js?v=e47cc5f8" defer></script>
+  <script src="js/account.js?v=a66fcd2f" defer></script>
+  <script src="js/home.js?v=da878be8" defer></script>
+  <script src="js/profile.js?v=9816dab3" defer></script>
 </head>
 <body data-page="home" class="home">
   <canvas id="painting" aria-hidden="true"></canvas>
@@ -46,7 +46,7 @@
     <a class="menu-brand" href="index.html">DualTrading</a>
 
     <nav class="options" aria-label="Main menu">
-      <a class="option play" href="play.html"><span>Play now</span></a>
+      <a class="option play" href="play.html"><span>Trade now</span></a>
       <a class="option" href="duelpass.html"><span>DuelPass</span><small id="pass-points"></small></a>
       <a class="option" href="settings.html"><span>Change settings</span><small id="now-theme"></small></a>
       <a class="option" href="payment.html"><span>Payment method</span><small>Demo credits</small></a>
@@ -71,20 +71,20 @@
           <path d="M48 18h104c3 60-10 98-52 106C58 116 45 78 48 18z"/>
           <path d="M44 12h112v8H44zM93 122h14l4 34H89zM76 154h48v7H76zM64 161h72v33H64zM56 194h88v8H56z"/>
           <text x="100" y="84" text-anchor="middle" id="wins">0</text>
-          <text x="100" y="184" text-anchor="middle" class="plate" id="wins-word">wins</text>
+          <text x="100" y="184" text-anchor="middle" class="plate" id="wins-word">passed</text>
         </svg>
         <span class="streak" id="streak"></span>
       </a>
       <div class="board">
         <h2 id="board-title"><a href="leaderboard.html">Leaderboard</a></h2>
         <ol id="board"></ol>
-        <p>Rivals are practice bots</p>
+        <p>The other traders are practice bots</p>
       </div>
     </section>
     <button type="button" class="profile-banner" id="profile" aria-haspopup="dialog" aria-label="Your profile"></button>
     </div>
 
-    <p class="small-print">Practice version. Demo credits only, no real money. <a href="terms.html">Terms</a></p>
+    <p class="small-print">Practice version. Demo credits only, no real money, no gambling. <a href="terms.html">Terms</a></p>
   </main>
 
   <canvas id="spill" hidden aria-hidden="true"></canvas>

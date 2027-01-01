@@ -84,7 +84,7 @@ class Brackets {
   // ---------- Rules ----------
 
   // What a level is worth if the whole position closes there.
-  worth(level) { return (level - this.trader.average) * this.trader.position * POINT_VALUE; }
+  worth(level) { return (level - this.trader.average) * this.trader.position * this.trader.point; }
   // A stop has to sit behind the price, and a target ahead of it.
   allowed(kind, level) {
     const { price } = this.market, ahead = kind === "target" ? this.side : -this.side;

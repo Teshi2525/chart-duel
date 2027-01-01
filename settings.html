@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Settings: DualTrading</title>
-  <script src="js/pass.js?v=bfc3acfa"></script>
-  <script src="js/look.js?v=d9412bee"></script>
+  <script src="js/pass.js?v=a1b6f90d"></script>
+  <script src="js/look.js?v=acbc8a09"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=48b9c3ad">
+  <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <link rel="stylesheet" href="css/terminal.css?v=087b83d4">
+  <link rel="stylesheet" href="css/terminal.css?v=cc994f84">
   <link rel="stylesheet" href="css/settings.css?v=15d36143">
-  <script src="js/site.js?v=6f234c31" defer></script>
+  <script src="js/site.js?v=453910f1" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
@@ -21,14 +21,14 @@
   <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
           integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
           crossorigin="anonymous" defer></script>
-  <script src="js/market.js?v=d07fce69" defer></script>
+  <script src="js/market.js?v=9c8c73b3" defer></script>
   <script src="js/ta.js?v=504d27f4" defer></script>
-  <script src="js/chart.js?v=9dc0539b" defer></script>
+  <script src="js/chart.js?v=b6754226" defer></script>
   <script src="js/indicators.js?v=263e93ba" defer></script>
   <script src="js/drawings.js?v=467aa011" defer></script>
   <script src="js/ui.js?v=12d4b25e" defer></script>
   <script src="js/desk.js?v=0bed1799" defer></script>
-  <script src="js/settings.js?v=7dcdab2d" defer></script>
+  <script src="js/settings.js?v=737576e3" defer></script>
 </head>
 <body data-page="settings">
   <div id="page-scene" aria-hidden="true"></div>
@@ -36,11 +36,11 @@
 
   <main class="wrap" id="settings">
     <h1>Settings</h1>
-    <p class="lead">Get everything ready here, so your match time is for trading. Changes save as you make them.</p>
+    <p class="lead">Get everything ready here, so your evaluation time is for trading. Changes save as you make them.</p>
 
     <section aria-labelledby="themes-title">
       <h2 id="themes-title">Theme</h2>
-      <p class="muted">Each one changes the menu, the colors, the chart background, the music and the sound effects. Play matches to unlock more in the <a href="duelpass.html">DuelPass</a>.</p>
+      <p class="muted">Each one changes the menu, the colors, the chart background, the music and the sound effects. Finish evaluations to unlock more in the <a href="duelpass.html">DuelPass</a>.</p>
       <div class="theme-picks" id="themes"></div>
       <p class="button-row"><button type="button" class="button secondary" id="sound-test">Hear the music</button> <span id="theme-message" class="message" role="status"></span></p>
     </section>
@@ -48,7 +48,7 @@
     <div class="workbench">
       <section class="preview desk" aria-label="Live preview">
         <div id="chart"></div>
-        <p class="preview-note">Live preview of your match chart</p>
+        <p class="preview-note">Live preview of your evaluation chart</p>
       </section>
 
       <div class="controls">
@@ -65,7 +65,7 @@
 
         <section>
           <h2>Presets</h2>
-          <p class="muted">A preset remembers your chart, tools and indicators together. Pick one here, or switch during a match.</p>
+          <p class="muted">A preset remembers your chart, tools and indicators together. Pick one here, or switch during an evaluation.</p>
           <form id="preset-form">
             <input type="text" id="preset-name" maxlength="40" placeholder="Name this setup" aria-label="Preset name" autocomplete="off">
             <button class="button" type="submit">Save preset</button>
@@ -76,7 +76,7 @@
 
         <section>
           <h2>Indicators</h2>
-          <p class="muted">These load by themselves when a match starts.</p>
+          <p class="muted">These load by themselves when an evaluation starts.</p>
           <div class="desk"><div id="legend"></div></div>
           <p id="no-indicators" class="muted">None on your chart yet.</p>
           <p class="button-row">
@@ -98,7 +98,7 @@
         </section>
 
         <section>
-          <h2>Match</h2>
+          <h2>Evaluation</h2>
           <div id="match-fields" class="field-list"></div>
         </section>
 

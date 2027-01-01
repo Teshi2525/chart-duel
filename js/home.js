@@ -101,10 +101,10 @@ function fillRecords() {
   document.getElementById("now-theme").textContent = Look.THEMES[Look.data.theme].label;
   document.getElementById("pass-points").textContent = `${Pass.data.points.toLocaleString("en-US")} DP`;
   document.getElementById("wins").textContent = stats.wins;
-  document.getElementById("wins-word").textContent = stats.wins === 1 ? "win" : "wins";
+  document.getElementById("wins-word").textContent = "passed";
   document.getElementById("streak").textContent = stats.streak > 1 ? `${stats.streak} in a row` : stats.bestStreak > 1 ? `Best run: ${stats.bestStreak}` : "No streak yet";
   document.getElementById("trophy").setAttribute("aria-label",
-    `Trophy: ${stats.wins} wins, current streak ${stats.streak}, best streak ${stats.bestStreak}. Open the leaderboard.`);
+    `Trophy: ${stats.wins} evaluations passed, current streak ${stats.streak}, best streak ${stats.bestStreak}. Open the leaderboard.`);
 
   // Your place, with the rivals just around you.
   const all = standings();

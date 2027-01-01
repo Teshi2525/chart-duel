@@ -152,3 +152,10 @@ input[type="checkbox"] { width: 1.2rem; height: 1.2rem; }
 /* Badges are little enamel pins */
 .badge { display: inline-block; width: 1.5rem; aspect-ratio: 1; flex: none; vertical-align: middle; overflow: visible; filter: drop-shadow(0 1px 1px #0009); }
 .badge .rim { stroke: #e9c877; stroke-width: 4; stroke-linejoin: round; }
+
+/* The table of evaluation sizes */
+.prose .table-scroll { overflow-x: auto; }
+.prose table { border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; }
+.prose :is(th, td) { padding: .55rem 1.5rem .55rem 0; text-align: left; white-space: nowrap; }
+.prose th { color: var(--paper-dim); font-weight: 500; }
+.prose tbody tr { border-top: 1px solid var(--line); }

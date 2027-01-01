@@ -1,5 +1,5 @@
 // The end of a match. Each theme breaks the chart you just traded in its own
-// way, then shows "You Win" or "Try Again" with a way straight into the next
+// way, then shows "Passed" or "Try Again" with a way straight into the next
 // match. Every scene is timed to the theme's win and lose sounds in music.js.
 
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -502,7 +502,7 @@ class Finish {
   static LETTERING = { samurai: "Yuji Boku", ink: "Ma Shan Zheng", space: "Michroma", wallstreet: "Limelight", anime: "Mochiy Pop One", pirate: "Pirata One" };
   // Call when a match starts, so the pictures and lettering are there at once.
   static prepare(theme) {
-    document.fonts?.load(`80px "${Finish.LETTERING[theme]}"`, "You Win Try Again").catch(() => {});
+    document.fonts?.load(`80px "${Finish.LETTERING[theme]}"`, "Passed Try Again").catch(() => {});
     const { won, lost } = FINISHES[theme];
     Finish.pictures = [...new Set([won, lost].flatMap((s) => [s.back, s.figure, s.front]).filter(Boolean))].map((name) => {
       const image = new Image();
@@ -638,7 +638,7 @@ class Finish {
   // A strip of ticker tape along the top.
   tape(g, t, color, arrow) {
     if (t < 0) return;
-    const { w } = this, text = ["NQ", "DUEL", "LONG GAMMA", "POT", "EGO", "RATING", "KOI"].map((name) => `${name} ${arrow}`).join("      "), tall = 34;
+    const { w } = this, text = ["NQ", "SETUP", "LONG GAMMA", "RISK", "EGO", "RATING", "KOI"].map((name) => `${name} ${arrow}`).join("      "), tall = 34;
     g.save();
     g.translate(0, -tall * (1 - easeOut(t / 0.5)));
     g.fillStyle = "#03080de6"; g.fillRect(0, 0, w, tall);
