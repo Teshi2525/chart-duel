@@ -4,7 +4,7 @@ The repository and web address still use the old working name, `chart-duel`. Ren
 
 ## Goals
 
-A site where two traders put in equal stakes and trade the same hidden NQ chart against a timer. The better profit and loss wins both stakes. Each stake level has its own server, so players only meet others at that level.
+A site where two traders put in equal stakes and trade the same hidden NQ chart against a timer. The better profit and loss wins both stakes. Each stake level has its own server, so players only meet others at that level. Above $100 there are no levels: two traders agree on any amount in the high stakes room.
 
 **Today:** a practice version. One player against a named bot, a computer-generated chart, and demo credits saved in the browser.
 
@@ -24,7 +24,7 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 | Page | File | Purpose |
 |---|---|---|
 | Entrance and menu | `index.html` | The koi opening, then the menu. `index.html#menu` skips the opening |
-| Play | `play.html` | Pick a stake, length and preset, trade, see the result. Also a free chart with no timer |
+| Play | `play.html` | Pick a stake, length and preset, trade, see the result. Also a free chart with no timer. `play.html#high-stakes` is the high stakes room |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
 | Wallet | `wallet.html` | The piggy bank, adding demo credits, recent matches |
 | Payment method | `payment.html` | Says payments aren't connected. No card or bank fields |
@@ -57,6 +57,14 @@ To add one, give it the same id in each of these: `THEMES` in `js/look.js`, its 
 
 The pictures are drawn by the Python files in `art/source`, which need numpy, scipy, Pillow and Google Chrome. Run one, then `export.py`.
 
+## High stakes
+
+For any whole amount over $100. Each trader gives the most they'd play for and the least they'd accept, and they play for the highest amount both accept (`agreedStake` in `js/highstakes.js`). Someone who wants one exact amount gives the same number twice.
+
+- Always show the exact stake, the pot and what's left after a loss, and ask for a yes, before taking the stake
+- The people waiting are practice bots with made-up offers
+- With real opponents, the server must hold the offers, work out the stake, and take both stakes at the same moment
+
 ## Terms
 
 People agree by clicking to enter, and the agreement is remembered in their browser. `js/look.js` sends anyone who hasn't agreed back to the entrance, except on pages whose `look.js` tag has `data-open` (entrance, rules, terms).
@@ -86,6 +94,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/desk.js`: a chart with its indicators and windows, shared by the trading screen and settings
 - `js/terminal.js`: the trading screen's toolbars, built on `desk.js`
 - `js/play.js`: lobby, match clock, orders and result
+- `js/highstakes.js`: the high stakes room, offers and agreeing on a stake
 - `js/settings.js`, `js/wallet.js`, `js/payment.js`, `js/leaderboard.js`: one page each
 
 Scripts share one global scope, so two files on the same page can't use the same top-level name. Saved data keeps its old `chart-duel-` names so nobody loses their credits or setup.

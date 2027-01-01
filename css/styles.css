@@ -94,8 +94,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 fieldset { border: 0; padding: 0; margin: 1.8rem 0; }
 legend { padding: 0; margin-bottom: .7rem; font: 500 1.25rem/1.2 var(--serif); }
 .choices { display: flex; flex-wrap: wrap; gap: .6rem; }
-.choices label { min-width: 4.6rem; padding: .6rem 1.1rem .65rem; border: 1px solid var(--ink-3); border-radius: 2px; background: rgb(from var(--ink) r g b / .5); font: 500 1.15rem/1.2 var(--serif); font-variant-numeric: lining-nums; text-align: center; cursor: pointer; transition: border-color .2s; }
-.choices label:hover { border-color: var(--metal); }
+.choices :is(label, a) { min-width: 4.6rem; padding: .6rem 1.1rem .65rem; border: 1px solid var(--ink-3); border-radius: 2px; background: rgb(from var(--ink) r g b / .5); font: 500 1.15rem/1.2 var(--serif); font-variant-numeric: lining-nums; text-align: center; text-decoration: none; cursor: pointer; transition: border-color .2s; }
+.choices :is(label, a):hover { border-color: var(--metal); }
 .choices label:has(:checked) { border-color: var(--metal); background: var(--metal); color: var(--ink); }
 .choices label:has(:focus-visible) { outline: 2px solid var(--seal-light); outline-offset: 3px; }
 .choices input { position: absolute; opacity: 0; pointer-events: none; }

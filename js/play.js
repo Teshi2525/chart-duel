@@ -7,6 +7,7 @@ function addChoices(boxId, name, values, chosen, label) {
     `<label><input type="radio" name="${name}" value="${value}"${value === chosen ? " checked" : ""}>${label(value)}</label>`).join("");
 }
 addChoices("stakes", "stake", STAKES, Layout.data.stake, (v) => `$${v}`);
+$("stakes").insertAdjacentHTML("beforeend", '<a href="#high-stakes">Over $100</a>');
 addChoices("lengths", "length", LENGTHS, Layout.data.minutes, (v) => `${v} min`);
 
 // The koi swim beside the lobby in the Yin Yang theme. Every other theme shows
@@ -21,7 +22,7 @@ const restKoi = () => { if (koi) koi.paused = !!match || !roomForKoi.matches; };
 roomForKoi.addEventListener("change", restKoi);
 
 function showOnly(id) {
-  for (const section of ["lobby", "match", "result"]) $(section).hidden = section !== id;
+  for (const section of ["lobby", "high-room", "match", "result"]) $(section).hidden = section !== id;
   document.body.classList.toggle("trading", id === "match");
   restKoi();
   scrollTo(0, 0);
@@ -48,9 +49,9 @@ $("setup").addEventListener("change", (event) => {
   if (preset) Presets.use(preset);
 });
 
-function chartReady() {
+function chartReady(errorId = "lobby-error") {
   const ready = !!window.LightweightCharts;
-  $("lobby-error").textContent = ready ? "" : "The chart didn't load. Check your internet connection and refresh the page.";
+  $(errorId).textContent = ready ? "" : "The chart didn't load. Check your internet connection and refresh the page.";
   return ready;
 }
 
@@ -69,11 +70,11 @@ $("lobby-form").addEventListener("submit", (event) => {
 $("free-chart").addEventListener("click", () => { if (chartReady()) start(0, 0); });
 
 // A length of 0 means a free chart: no timer, no bot and nothing at stake.
-function start(stake, minutes) {
+function start(stake, minutes, high = false) {
   const now = Date.now();
   const market = new Market(crypto.getRandomValues(new Uint32Array(1))[0]);
   match = {
-    market, stake, free: !minutes, me: new Trader(), bot: new Bot(),
+    market, stake, high, free: !minutes, me: new Trader(), bot: new Bot(),
     started: now, ends: now + minutes * 60000, played: 0,
     totalTicks: minutes ? (minutes * 60000) / TICK_MS : Infinity,
   };
@@ -85,7 +86,7 @@ function start(stake, minutes) {
   matchMusic();
   $("bot-score").hidden = match.free;
   $("leave").textContent = match.free ? "Exit" : "Leave";
-  $("chart-badge").textContent = match.free ? "No timer" : "Practice";
+  $("chart-badge").textContent = match.free ? "No timer" : high ? `Practice, ${money(stake * 2)} pot` : "Practice";
   $("quantity").value = clampQuantity(Layout.data.quantity);
   updatePosition();
   updateScores();
@@ -191,7 +192,7 @@ function cleanUp() {
 }
 
 function endMatch(left = false) {
-  const { me, bot, market, stake } = match;
+  const { me, bot, market, stake, high } = match;
   const mine = Math.round(me.total(market.price));
   const theirs = Math.round(bot.total(market.price));
   const result = left || mine < theirs ? "Lost" : mine > theirs ? "Won" : "Tied";
@@ -212,6 +213,7 @@ function endMatch(left = false) {
   const moved = rating - before;
   $("result-record").textContent = `Rating ${rating} (${moved > 0 ? "+" : ""}${moved}).${streak > 1 ? ` That's ${streak} wins in a row.` : ""}`;
   meetRival();
+  $("again").dataset.room = high ? "high-stakes" : "";
   showOnly("result");
   $("result-title").focus();
 }
@@ -225,7 +227,11 @@ $("leave").addEventListener("click", () => {
   button.textContent = `Lose ${money(match.stake)} and leave?`;
   setTimeout(() => { delete button.dataset.sure; if (match && !match.free) button.textContent = "Leave"; }, 3000);
 });
-$("again").addEventListener("click", () => showOnly("lobby"));
+$("again").addEventListener("click", () => {
+  // Back to the room you came from.
+  history.replaceState(null, "", $("again").dataset.room ? "#high-stakes" : location.pathname);
+  showRoom();
+});
 
 window.addEventListener("beforeunload", (event) => {
   if (match && !match.free) event.preventDefault(); // "Leave site?" while a stake is in play
