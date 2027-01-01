@@ -48,7 +48,7 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 - The chart never shows a date or a price. Price labels are blank, indicators on the price show no values, and drawings, stops and targets show points or dollars, not prices
 - The trading screen is laid out like TradingView and stays dark around the chart. The default background is the astronaut in space. Icons are our own (`ICONS` in `js/terminal.js`): don't copy TradingView's icons or logo
 - Plain HTML, CSS and JavaScript. No build step
-- Charts use TradingView Lightweight Charts 5.0.9 (Apache 2.0). Keep the TradingView credit in the footer. Changing version means updating the `integrity` value in `play.html` and `settings.html`
+- Charts use TradingView Lightweight Charts 5.0.9 (Apache 2.0). Keep the TradingView credit in the footer. Changing version means updating the `integrity` value in `play.html`, `settings.html` and `duelpass.html`
 - Do not add TradingView's Advanced Charts files to this repository. Its license does not allow publishing them, and this repository is public
 
 ## Themes
