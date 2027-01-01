@@ -37,6 +37,13 @@ class Terminal extends Desk {
     this.drawings.dirty = true;
   }
 
+  // Draws the chart again after missed prices were filled in.
+  redraw() {
+    this.view.setTimeframe(Layout.data.timeframe);
+    this.indicators.tick(true);
+    this.drawings.dirty = true;
+  }
+
   destroy() {
     this.drawings.destroy();
     super.destroy();
@@ -54,7 +61,7 @@ class Terminal extends Desk {
     this.undoButton = iconButton("undo", "Undo", () => this.drawings.undo());
     this.redoButton = iconButton("redo", "Redo", () => this.drawings.redo());
     this.root.querySelector(".top-bar").append(
-      el("span", { class: "symbol" }, "NQ"),
+      el("span", { class: "symbol" }, this.view.market.label ?? "NQ"),
       iconButton("candles", "Chart type", (e) => this.typeMenu(e.currentTarget)),
       el("span", { class: "divider" }),
       el("div", { class: "frames", role: "group", "aria-label": "Timeframe" }, ...frames),

@@ -27,7 +27,7 @@ body.trading main { max-width: none; padding: 0; }
 /* Scores and clock */
 .score-bar {
   display: grid;
-  grid-template-columns: 1fr auto 1fr auto auto;
+  grid-template-columns: 1fr auto 1fr auto auto auto;
   align-items: center;
   gap: 1rem;
   padding: .4rem .75rem;
@@ -39,7 +39,11 @@ body.trading main { max-width: none; padding: 0; }
 .score-bar #clock.ending { color: #ff8088; }
 #bot-score { text-align: right; }
 .score-bar #match-sound { grid-column: 4; }
-.score-bar #leave { grid-column: 5; }
+.score-bar #end-early { grid-column: 5; }
+.score-bar #leave { grid-column: 6; }
+/* Someone has asked to end, or the live prices have stopped */
+#end-bar, #feed-news { display: flex; justify-content: center; align-items: center; gap: .3rem 1rem; flex-wrap: wrap; margin: 0; padding: .4rem .75rem; border-bottom: 1px solid var(--panel-3); background: #2b2410; color: #f6e7bd; text-align: center; }
+#end-bar[hidden], #feed-news[hidden], .pace-bar[hidden] { display: none; }
 .gain { color: #4be3b0; }
 .loss { color: #ff8088; }
 
@@ -146,6 +150,7 @@ body.trading main { max-width: none; padding: 0; }
 .chart-overlay { position: absolute; z-index: 4; top: .6rem; left: .6rem; display: grid; gap: .4rem; justify-items: start; pointer-events: none; }
 .chart-overlay :is(button, input) { pointer-events: auto; }
 .chart-overlay p { margin: 0; padding: .1rem .5rem; border-radius: 4px; background: #14171dcc; }
+.chart-title b { font-weight: inherit; }
 .chart-title span { color: #7fd8e8; margin-left: .3rem; }
 .order-row { display: flex; align-items: stretch; gap: .35rem; }
 .order { min-width: 4.6rem; padding: .35rem .75rem; border: 0; border-radius: 6px; color: #fff; font-weight: 700; line-height: 1.2; }
@@ -239,7 +244,7 @@ body.trading main { max-width: none; padding: 0; }
 @media (pointer: coarse) { #next-candle kbd { display: none; } }
 /* On a small screen it gets its own strip, so it never covers your levels */
 @media (max-width: 48rem) {
-  #match #chart { bottom: 3.7rem; }
+  #match .chart-area:has(.pace-bar:not([hidden])) #chart { bottom: 3.7rem; }
   .pace-bar { left: .4rem; right: .4rem; bottom: .35rem; height: 3rem; translate: none; }
   #pace { flex: 1; }
   #pace button { flex: 1; padding: 0 .4rem; }
@@ -271,7 +276,7 @@ body.trading main { max-width: none; padding: 0; }
   background: var(--panel);
   box-shadow: 0 3px 12px #0006;
 }
-.favorites { top: .6rem; right: 3.6rem; }
+.favorites { top: .6rem; right: 5.2rem; }
 .grip { display: grid; place-items: center; width: 1.5rem; height: 2.2rem; color: var(--quiet); cursor: grab; touch-action: none; }
 .selection-bar { bottom: 1rem; left: 50%; transform: translateX(-50%); gap: .4rem; padding: .25rem .5rem; }
 input[type="color"] { width: 2.2rem; height: 1.8rem; padding: 2px; border: 1px solid var(--panel-3); border-radius: 4px; background: none; cursor: pointer; }
@@ -317,6 +322,8 @@ input[type="color"] { width: 2.2rem; height: 1.8rem; padding: 2px; border: 1px s
   .score-bar strong { font-size: 1rem; }
   #goals { flex-wrap: wrap; justify-content: space-between; gap: .1rem .8rem; padding-inline: .5rem; font-size: .74rem; }
 }
+/* Room for End early. Music can still be changed in Settings */
+@media (max-width: 30rem) { .score-bar:has(#end-early:not([hidden])) #match-sound { display: none; } }
 /* The smallest phones, so Close and Leave aren't cut off */
 @media (max-width: 22rem) {
   .score-bar { gap: .3rem; padding-inline: .4rem; }

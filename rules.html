@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rules: DualTrading</title>
   <script src="js/pass.js?v=a1b6f90d"></script>
-  <script src="js/look.js?v=acbc8a09" data-open></script>
+  <script src="js/look.js?v=0cdee63d" data-open></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
@@ -32,7 +32,7 @@
     <h2>How to pass</h2>
     <p>To pass, you are placed against another trader who is also under evaluation with our firm. You both trade in the same environment, with the tools found on most trading platforms. You can also upload your own trading indicators if you choose to.</p>
     <p>You each get a simulated account worth 100 times the fee, so a $20 evaluation is a $2,000 account. You aren't allowed to lose more than 4% of it, which is $80 on a $2,000 account. If you do, your open trades close and you can't trade any further in that evaluation. You then wait until the timer is up for the results.</p>
-    <p>The evaluation lasts 2 minutes. If you pass, you are rewarded for it, and the reward is paid out to your wallet.</p>
+    <p>You both trade the live NAS100 or Bitcoin price until the <a href="#times">time runs out</a>. If you pass, you are rewarded for it, and the reward is paid out to your wallet.</p>
     <p>You pass if you do all of this. <a href="#larger">Larger evaluations</a>, with a fee over $100, have no loss limit and only need 1 trade.</p>
     <ul>
       <li>Finish with a profit of at least 5% of the account. That's $100 on a $2,000 account.</li>
@@ -45,7 +45,7 @@
     <h2>Groups</h2>
     <ul>
       <li>You can take an evaluation one on one, or in a group of 4, 6 or 10 traders, counting you.</li>
-      <li>Everyone in the group pays the same fee and trades the same chart, with the same account and the same rules.</li>
+      <li>Everyone in the group pays the same fee and trades the same live price, with the same account and the same rules.</li>
       <li>One trader passes: the one with the highest profit out of everyone who met the rules. If you meet the rules but someone who also met them made more, you don't pass.</li>
       <li>Bigger groups have bigger payouts, and are harder to pass.</li>
     </ul>
@@ -94,25 +94,45 @@
 
     <h2>Fair for every trader</h2>
     <ul>
-      <li>You all trade the same chart, with the same rules, the same fee and the same 2 minutes.</li>
-      <li>The date and price are hidden so nobody can recognize the chart.</li>
+      <li>You all trade the same live market, with the same rules, the same fee and the same time.</li>
+      <li>Prices arrive as they happen, so nobody can look ahead, and nobody moves faster than anyone else.</li>
       <li>You can hold up to 10 contracts, long or short. Set how many each click trades in the box between Sell and Buy.</li>
       <li>Buying while short, or selling while long, reduces your position first.</li>
       <li>Every timeframe shows the same market.</li>
     </ul>
 
-    <h2>The clock and your pace</h2>
+    <h2 id="times">How long it lasts</h2>
+    <p>Times go by the clock in New York when you start.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Fee</th><th>Monday to Friday</th><th>Saturday and Sunday</th></tr></thead>
+        <tbody>
+          <tr><td>$5 to $25</td><td>2 minutes</td><td>5 minutes</td></tr>
+          <tr><td>$50 and $100</td><td>20 minutes</td><td>60 minutes</td></tr>
+          <tr><td>Over $100</td><td>9:30 AM to 3:50 PM</td><td>9:30 AM to 4:00 PM</td></tr>
+        </tbody>
+      </table>
+    </div>
     <ul>
-      <li>Every evaluation lasts 2 minutes.</li>
-      <li>You each move through the chart at your own pace. Switch at any time with the buttons under the chart, or the P key. The clock never stops.</li>
-      <li>Live: the market runs by itself, two and a half times faster than real time.</li>
-      <li>Candle by candle: nothing moves until you press Next candle, or the right arrow key. Each press finishes one candle on the timeframe you're looking at, up to 5 minutes of market time.</li>
+      <li>Weekends get longer because prices usually move less.</li>
+      <li>You can start an evaluation of $100 or less at any time, day or night.</li>
+      <li>One over $100 can start any time in the session, except the last hour, and runs until the session ends.</li>
+      <li>US market holidays count as normal days.</li>
+      <li>Against practice bots, you can close the page and come back. The clock keeps running, and your stop loss, take profit and loss limit still work on what you missed. With friends, keep the page open.</li>
+    </ul>
+
+    <h2 id="markets">The markets</h2>
+    <ul>
+      <li>You choose NAS100 or Bitcoin, and everyone in the evaluation trades the same one.</li>
+      <li>Prices come live from Hyperliquid, a cryptocurrency exchange, at the speed they really move.</li>
+      <li>NAS100 here is a contract on that exchange that follows the Nasdaq 100 around the clock. It isn't the official index, and can differ from it a little.</li>
+      <li>NAS100 is slowest when the US stock market is closed. Bitcoin trades all day, every day.</li>
     </ul>
 
     <h2>Inviting friends</h2>
     <ul>
-      <li>Pick an evaluation on the Trade page and press Invite. Send the link to one friend, or to as many as your group has spots for, and keep the page open.</li>
-      <li>You all start on the same hidden chart at the same moment, and see each other's score as it changes.</li>
+      <li>Pick an evaluation of $100 or less on the Trade page and press Invite. Send the link to one friend, or to as many as your group has spots for, and keep the page open.</li>
+      <li>You all start and finish at the same moment on the same live market, and see each other's score as it changes.</li>
       <li>You each pay the fee for your own evaluation, and the same rules decide who passes.</li>
       <li>In a group, you can start before every spot is taken. Practice bots fill the rest, and can pass like anyone else.</li>
       <li>If a friend leaves early, everyone else keeps trading, and the one who left can't pass. If you lose the connection to everyone, the evaluation is off and your fee comes back.</li>
@@ -122,7 +142,7 @@
     <h2>Stop loss and take profit</h2>
     <ul>
       <li>When you're in a trade, drag SL or TP off your position's line to place them. You can also drag the line itself. Drag a level to move it, or press ✕ to remove it.</li>
-      <li>The labels show what you'd make or lose there, in dollars and points. They never show the price.</li>
+      <li>The labels show what you'd make or lose there, in dollars and points.</li>
       <li>Drag the stop to your entry and it clicks into place at break even. The BE button does the same once you're in profit.</li>
       <li>Trail makes the stop follow the price at the same distance. It only ever moves in your favor.</li>
       <li>A stop closes the trade at the price at that moment, which can be slightly worse than your level. A take profit closes at your level.</li>
@@ -136,14 +156,26 @@
       <li>For example, if you'd take $200 to $500 and someone only wants $230, you each buy the $230 evaluation.</li>
       <li>To pass, finish with a profit of at least 5% of the account, make at least 1 trade, and finish with a higher profit than the other trader if they did both too.</li>
       <li>There's no loss limit, so you can keep trading however far down you are. The most you can lose from your wallet is still the fee.</li>
+      <li>You can't see the other trader's balance, and they can't see yours, until it's over. The result shows both.</li>
       <li>Everything else is the same, including how the account and payout are worked out. Larger evaluations are one on one. No fee is charged until you've seen it and agreed.</li>
+    </ul>
+
+    <h2 id="ending">Ending a larger evaluation early</h2>
+    <ul>
+      <li>Either trader can ask to end at any time with End early. You confirm twice, because it can't be undone.</li>
+      <li>Once you've asked, your open trade closes, your balance is final, and you can't trade again in that evaluation.</li>
+      <li>The other trader can accept, which ends it straight away. If they don't, they have 60 minutes to keep trading, or until the session ends if that's sooner.</li>
+      <li>When it ends, the balances at that moment are judged by the same rules as always. Asking to end doesn't count against you.</li>
+      <li>Evaluations of $100 and under can't be ended early this way.</li>
     </ul>
 
     <h2>Scoring</h2>
     <ul>
-      <li>Each point is worth $1 per contract for every $1,000 in the account. On a $2,000 account that's $2, the same as a Micro NQ contract. Every size is equally hard to pass. This is your score. It is never added to or taken from your wallet.</li>
+      <li>What a point is worth depends on the account, the market and how long the evaluation lasts. It's set so that the usual move over that time, with 2 contracts, makes about the profit target. You see the amount before you buy. This is your score. It is never added to or taken from your wallet.</li>
       <li>There are no trading commissions or spread in practice mode.</li>
       <li>When the clock runs out, open trades close at the last price.</li>
+      <li>The price is halfway between the best buyer and the best seller.</li>
+      <li>If live prices stop, nobody can trade until they're back. If the last prices can't be recovered, the evaluation is called off and the fee comes back.</li>
     </ul>
 
     <h2>Rating and streaks</h2>
@@ -171,7 +203,7 @@
     </ul>
 
     <h2>Practice mode</h2>
-    <p>Unless you invite a friend, the other trader is a bot with a made-up name and rating. The chart is computer-generated and the credits are pretend. Results here don't predict results in a real market.</p>
+    <p>Unless you invite a friend, the other trader is a bot with a made-up name and rating. The prices are real and the credits are pretend. The practice chart with no timer uses made-up prices. Results here don't predict results in a real market.</p>
   </main>
 
   <div id="site-footer"></div>

@@ -4,28 +4,28 @@ The repository and web address still use the old working name, `chart-duel`. Ren
 
 ## Goals
 
-A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy the same evaluation for a fee, and trade the same hidden NQ chart against a timer. Whoever makes the highest profit out of those who meet the rules passes, and gets a fixed reward. Traders are only compared with others on the same fee. Above $100 they choose the size.
+A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy the same evaluation for a fee, and trade the same live NAS100 or Bitcoin price against a timer. Whoever makes the highest profit out of those who meet the rules passes, and gets a fixed reward. Traders are only compared with others on the same fee. Above $100 they choose the size.
 
 **This is not gambling, and must not look or work like it.** The owner wants a skill evaluation, not a casino. See Evaluations below.
 
-**Today:** a practice version. One trader compared with a named bot, a computer-generated chart, and an account, demo credits and DualPoints saved in the browser. People can also invite a friend by link, for demo credits.
+**Today:** a practice version. One trader compared with a named bot on real live prices, and an account, demo credits and DualPoints saved in the browser. People can also invite a friend by link, for demo credits.
 
-**Planned:** real opponents for everyone, accounts on a server, real historical NQ charts, and a wallet with deposits and withdrawals.
+**Planned:** real opponents for everyone, accounts on a server, and a wallet with deposits and withdrawals.
 
 ### Before real opponents or real money
 
 - This site is hosted on GitHub Pages, which only serves files. Matches, scores and balances need a separate server, because anything in the browser can be edited by the player.
-- The server must send prices one at a time. If the browser has the whole chart, a player can look ahead.
+- Live prices stop anyone looking ahead, but someone with a faster feed can still see a move first. The server has to fill orders at its own price, slightly after they arrive.
 - Calling it an evaluation doesn't decide whether the law sees it as gambling. Paying a fee for a chance at a reward can still count, and a lawyer will look at how much is luck, where the reward comes from, and the head-to-head part. Get that answer before charging a real fee.
 - A site wallet means the site holds users' money, even if only users move it. Get legal advice on gambling, skill-gaming and money-transmission rules, and approval from a payment provider, before taking a deposit.
 - Card and bank details belong with the payment provider. Never collect or store them here.
 - Crypto needs its own legal advice and a provider too. Payments can't be reversed, so never show a wallet address or QR code until it's really connected.
-- Real NQ data needs a license that allows showing it to users.
+- Check that Hyperliquid allows its prices in a paid product, and its rules on who may use it. Ask the lawyer too: paying people on short moves in real prices can be treated as a regulated financial product.
 - Do not add a deposit or withdrawal form that looks real but isn't.
 - Rewards for depositing, and screens that push someone who just failed to buy again, are areas gambling rules often cover. Include the DuelPass and the lose screen in that legal advice.
 - Friend matches run in the two browsers, so either player could cheat. They must stay demo credits only. Real fees need the server to hold the chart and work out both scores.
 - The accounts here only exist in one browser and protect nothing of value. Real ones need a server, password resets and a limit on login attempts.
-- Everyone in a match gets the same chart at their own pace, so someone with two accounts can run ahead on one and use it on the other. Everyone must move at the same pace before real money.
+- Two accounts run by one person could take opposite sides, so one always does well. Look out for that before real money.
 - Names need checking on the server: taken names, rude names, and the limit of 3 changes.
 
 ## Pages
@@ -33,7 +33,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 | Page | File | Purpose |
 |---|---|---|
 | Entrance and menu | `index.html` | The koi opening, then the menu, with your profile at the bottom right. `index.html#menu` skips the opening |
-| Play | `play.html` | The Trade page. Log in, pick an evaluation and preset, or invite a friend, trade for 2 minutes, then the result. Also a free chart with no timer. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
+| Play | `play.html` | The Trade page. Log in, pick an evaluation and preset, or invite a friend, trade live prices until the time runs out, then the result. Also a free made-up chart with no timer. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
 | Wallet | `wallet.html` | The piggy bank, ways to add to it, recent matches. Only demo credits work. Card, bank transfer and crypto say they aren't connected, with no fields and no address |
@@ -50,7 +50,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 - Respect the device's reduced motion setting
 - Rivals are bots with made-up ratings. Always label them as bots, and never show invented people or results as real
 - Every page must work on a phone
-- The chart never shows a date or a price. Price labels are blank, indicators on the price show no values, and drawings, stops and targets show points or dollars, not prices
+- Live charts show the price, and the time in New York. The made-up practice chart shows neither, so nobody takes it for a real price
 - The trading screen is laid out like TradingView and stays dark around the chart. The default background is the astronaut in space. Icons are our own (`ICONS` in `js/terminal.js`): don't copy TradingView's icons or logo
 - Plain HTML, CSS and JavaScript. No build step
 - Charts use TradingView Lightweight Charts 5.0.9 (Apache 2.0). Keep the TradingView credit in the footer. Changing version means updating the `integrity` value in `play.html`, `settings.html` and `duelpass.html`
@@ -68,11 +68,21 @@ The pictures are drawn by the Python files in `art/source`, which need numpy, sc
 
 ## Matches
 
-Every match is 120 seconds (`MATCH_SECONDS` in `js/market.js`). Each trader goes through the same chart at their own pace, and switches between live and candle by candle during the match. The clock never stops. Don't bring back a pace or length choice before the match.
+Evaluations use real prices, as they happen, from Hyperliquid's public feed (`js/live.js`). It needs no key. NAS100 there is a contract that follows the Nasdaq 100, not the index: always say so where it's explained. TickDuel uses the same feed with its own code.
 
-- A live market runs 2.5 times faster than real time (`TICK_MS`)
-- A bot trades its own copy of the chart at its own speed, so it isn't held up by yours
-- "Next candle" finishes one candle on the timeframe being shown, 5 minutes at most
+How long one lasts goes by the day in New York when it starts (`timingFor` in `js/market.js`):
+
+| Fee | Monday to Friday | Saturday and Sunday |
+|---|---|---|
+| $5 to $25 | 2 minutes | 5 minutes |
+| $50 and $100 | 20 minutes | 60 minutes |
+| Over $100 | 9:30 AM to 3:50 PM | 9:30 AM to 4:00 PM |
+
+- None over $100 start in the last hour. US market holidays count as normal days
+- Everyone has the same price at the same moment. Candle by candle and the 2.5x speed are only on the made-up practice chart
+- Nobody can trade on a price older than 10 seconds. Missed minutes are filled in and played back, so stops and limits still happen. If the last prices can't be recovered, the fee comes back
+- Seconds before you opened the page aren't published, so a match opens on 1m when the short timeframes are empty
+- An evaluation against bots is saved in the browser (`Running` in `js/play.js`), so closing the page doesn't lose it. Only one tab can have it open. Friend matches need the page open
 
 ## Accounts
 
@@ -80,18 +90,18 @@ Every match is 120 seconds (`MATCH_SECONDS` in `js/market.js`). Each trader goes
 
 ## Server
 
-`server/`, with its own [README](server/README.md). It has accounts, balances, matching, charts and scoring, in plain Node.js with nothing to install. It isn't hosted, and the website doesn't use it yet.
+`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices and scoring, in plain Node.js with nothing to install. It isn't hosted, and the website doesn't use it yet.
 
-- The server decides everything. A page only says what it wants to do, and is only sent prices its trader has reached
-- Its rules come from `js/market.js`. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Change both, and the tests check they match
+- The server decides everything. A page only says what it wants to do, and trades at the server's own price
+- Its rules come from `js/market.js`, and its prices from `js/live.js`, which can't touch the page for that reason. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Change both, and the tests check they match
 - Money only moves through `Store.move()`, in whole cents, and the record of it can't be edited
 - Demo credits only. Don't add real deposits or withdrawals before the steps in its README are done. Never put a private key or recovery phrase in this project
-- After changing it or `js/market.js`, run `node --test server/test.js`
+- After changing it, `js/market.js` or `js/live.js`, run `node --test server/test.js`
 - Never commit `server/data/`. It holds people's accounts
 
 ## Friend matches
 
-`js/friends.js` for the match, and `js/relay.js` for the messages. Every page connects out to two free public MQTT relays (EMQX and HiveMQ), and every message goes through both. Messages are encrypted with a key made from the invite code. The inviter's page seats people, picks the seed and starts the match. After that, every page sends its score to all the others, so the match carries on if the inviter leaves. Bots fill empty spots in a group, and the seed decides everything they do, so each page sees the same ones.
+Up to $100 only. `js/friends.js` for the match, and `js/relay.js` for the messages. Every page connects out to two free public MQTT relays (EMQX and HiveMQ), and every message goes through both. Messages are encrypted with a key made from the invite code. The inviter's page seats people, picks the market and starts the match. Each page gets live prices for itself. After that, every page sends its score to all the others, so the match carries on if the inviter leaves. Bots fill empty spots in a group, and the seed decides everything they do, so each page sees the same ones. The inviter's page sends the bots' final results, so every page agrees on who passed.
 
 - Show the fee and the reward, and get a yes from everyone, before every evaluation, including repeats
 - Treat everything the other page sends as untrusted: check it, and show it as plain text
@@ -118,23 +128,25 @@ Tiers, points and badges are in `js/pass.js`. Finishing an evaluation earns 5 DP
 The numbers all come from `evaluationFor(fee, size)` in `js/market.js`. Each trader has a simulated account worth 100 times their fee. To pass: 5% profit, never down more than 4%, at least 3 trades, and ahead of the other trader if they did all that too. The payout is 20% of the profit target for each trader in the evaluation, so 40% one on one. The trader gets 95% of it and the firm keeps 5% (`SHARE`). Evaluations over $100 have easier rules, see below.
 
 - A $20 evaluation is a $2,000 account: $100 target, $80 loss limit, $40 payout, $38 to the wallet. The payout still comes to exactly everyone's fees added together, so changing how it's worked out doesn't settle the gambling question
-- `GROUPS` lists the group sizes. Only one trader passes in each. In a simulation of 600 evaluations against our bots, a simple trend method passed 33% of the time one on one, 24% with 4 traders, 16% with 6 and 10% with 10. Guessing passed 15%, 11%, 7% and 4%. So skill helps, but big groups pay out rarely, which looks more like a prize draw. Letting several places pass would help
-- A contract is worth $1 a point for every $1,000 in the account, so every size is equally hard. At NQ's $20 a point, small accounts would pass or fail on one small move
+- `GROUPS` lists the group sizes. Only one trader passes in each. On the old made-up chart, in a simulation of 600 evaluations against our bots, a simple trend method passed 33% of the time one on one, 24% with 4 traders, 16% with 6 and 10% with 10. Guessing passed 15%, 11%, 7% and 4%. So skill helps, but big groups pay out rarely, which looks more like a prize draw. Letting several places pass would help
+- What a point is worth comes from `swing` in `MARKETS`: the usual move over that length, with 2 contracts, makes the profit target. Measured in December 2026, from under a month of weekends, so measure again now and then
 - Losing more than 4% stops someone's trading, but not the timer. They wait for it to end to see the result
 - Say fee, reward, pass, evaluation and trader. Don't say stake, pot, bet, wager, odds, win or winner to visitors
 - The reward is set by the fee and group size alone, and shown before buying. Never pay it out of the other trader's fee, and never make it depend on their loss
 - Someone who meets the rules passes if nobody else does. One leaving never hands the other a pass
 - `rules.html` and `terms.html` promise all of this. If a number or rule changes, change them in the same pull request
-- Before changing these numbers, check that skill still matters. In a simulation of 6,000 evaluations on our chart, a simple trend-following method passed the three rules 38% of the time with 2 contracts, and guessing passed 19%. At five times the length (1,500 evaluations) it was 58% against 20%. So 2 minutes still leaves a lot to luck. Longer, or several rounds, would test skill better
+- **Luck decides most of it on real prices.** In a simulation on real NAS100 and Bitcoin prices from late 2026, a simple trend method passed no more often than guessing: about 6% to 18% of the time for both over 20 minutes, and 15% to 44% in a whole session with no loss limit, more with more contracts. On the old made-up chart the same kind of method passed twice as often as guessing, because that chart was built with trends. A good trader may do better than this method, but nothing here shows it. Settle this before real money, because how much is luck is what a lawyer will ask
 
 ### Larger evaluations
 
 For any whole fee over $100. Each trader gives the size they want and the smallest they'd take, and both get the largest that suits them both (`agreedFee` in `js/market.js`). Someone who wants one exact size gives the same number twice.
 
 - To pass: 5% profit, at least 1 trade, and ahead of the other trader if they did both too. There is no loss limit (`loss` is `null`), so the simulated account can go below zero. The owner asked for this. `HIGH_FROM` in `js/market.js` is where these rules start
-- In a simulation of 800 of these against our bots, a simple trend method passed 36% of the time with 2 contracts and 70% with 10. One random trade, held to the end, passed 22% with 2 and 44% with 10. With nothing to stop it, a guess at full size does well, which makes luck count for more. Settle this before real money
+- On the old made-up chart, in a simulation of 800 of these against our bots, a simple trend method passed 36% of the time with 2 contracts and 70% with 10. One random trade, held to the end, passed 22% with 2 and 44% with 10. With nothing to stop it, a guess at full size does well, which makes luck count for more. Settle this before real money
 - Always show the exact fee, the reward and what's left in the wallet, and ask for a yes, before charging the fee
 - The people waiting are practice bots with made-up sizes
+- They run until the session ends. Nobody sees another trader's balance until it's over, and the server never sends it
+- Either trader can ask to end early (`Ending` in `js/play.js`, `askToEnd` in `server/match.js`). They confirm twice, their trade closes and they can't trade again. It ends when the other accepts, or after 60 minutes (`END_WAIT`), or with the session
 - With real opponents, the server must match the sizes and charge both fees at the same moment
 
 ## Terms
@@ -159,7 +171,8 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/sound.js`, `js/music.js`: the sound switch, choir and drum; every theme's music and effects
 - `js/home.js`, `js/koi.js`, `js/piggy.js`: entrance and menu, the koi, the piggy bank
 - `art/`: the finished pictures. `art/source/` draws them
-- `js/market.js`: generated market, timeframes, fees, rewards, pass rules, scoring and bot
+- `js/live.js`: live prices from Hyperliquid, for the website and the server
+- `js/market.js`: markets, times, the made-up practice market, timeframes, fees, rewards, pass rules, scoring and bot
 - `js/ta.js`: indicator maths, also copied into the upload sandbox
 - `js/chart.js`: the price chart, saved setup (`Layout`) and `Presets`
 - `js/indicators.js`: built-in indicators, uploads and the sandbox
@@ -168,7 +181,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/desk.js`: a chart with its indicators and windows, shared by the trading screen and settings
 - `js/terminal.js`: the trading screen's toolbars, built on `desk.js`
 - `js/account.js`, `js/friends.js`, `js/relay.js`: accounts, playing a friend by link, and the messages between the two
-- `js/play.js`: lobby, match clock, pace, orders and result
+- `js/play.js`: lobby, match clock, orders, ending early, coming back to a match, and result
 - `js/brackets.js`: your position on the chart, with the stop loss and take profit you can drag
 - `js/finish.js`: the win and lose screens
 - `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu

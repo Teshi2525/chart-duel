@@ -1,14 +1,16 @@
 // Taking an evaluation with friends, by link. relay.js carries the messages.
-// Whoever made the invite seats people, picks the chart's seed and starts. After
-// that every page runs its own copy of the chart and tells all the others its
-// score, so nobody depends on the page that made the invite.
+// Whoever made the invite seats people, picks the market and starts. After that
+// every page gets the live prices for itself and tells all the others its score,
+// so nobody depends on the page that made the invite.
 //
 // The fee and the reward are the same as in any other evaluation of that size.
 //
 // A browser can't be trusted with any of this, so it is for demo credits only.
 // Everything a friend's page sends is checked and shown as plain text.
 const Friend = {
-  QUIET: 20000, // how long without any news from someone in a match before they are out of it
+  // How long without any news from someone in a match before they are out of it.
+  // Longer in a long one, so a phone that locks for a minute doesn't end it.
+  get QUIET() { return match && match.ends - match.starts > 600000 ? 180000 : 20000; },
   PATIENCE: 75000, // the same, outside a match. A phone pauses a page while you are in another app
   code: "", // the invite we made or opened
   host: "", // the page that made the invite, once we know it. Our own id if it was us
@@ -16,9 +18,10 @@ const Friend = {
   name: "", // whoever made the invite
   fee: 0,
   size: 2,
+  market: "nas",
   // Everyone else, by page: { name, ready }, and in a match { score, met, final, gone }
   people: new Map(),
-  round: 0, // the seed of the match being played, so late news from the last one is ignored
+  round: 0, // the seed of the match being played, which decides what the bots do, so late news from the last one is ignored
   last: null, // our final score, repeated until the next match
   agreed: false, // whether you said yes to the next match, so a fee is never charged without it
   sent: 0,
@@ -47,7 +50,7 @@ const Friend = {
     this.tellAll({ t: "here" });
     if (this.last) this.tellAll(this.last);
     if (this.mine && !match) this.tellAll(this.room());
-    if (match?.friend) { this.missing(); return; }
+    if (match?.friend) { this.missing(); if (match?.over) this.settle(); return; }
     if (!this.mine && this.host && this.quiet(this.host, this.PATIENCE)) { this.lost(); return; }
     for (const id of this.people.keys()) if (this.quiet(id, this.PATIENCE)) this.drop(id);
   },
@@ -65,26 +68,28 @@ const Friend = {
   ifClosed() { this.line?.prepare(this.goodbye(), ""); },
   goodbye() { return { t: "left", g: this.round, ...(this.last ? { v: this.last.v, met: this.last.met } : {}) }; },
   cleanName: (name) => (typeof name === "string" && !Profile.problem(name) ? name : "Your friend"),
-  cleanFee: (fee) => Number.isInteger(fee) && fee >= 1 && fee <= Wallet.MOST,
 
   // ---------- Making an invite ----------
 
   async invite(fee, size) {
     this.end();
     this.code = [...crypto.getRandomValues(new Uint8Array(24))].map((n) => "abcdefghjkmnpqrstuvwxyz234567890"[n % 32]).join("");
-    Object.assign(this, { fee, size, name: Profile.data.name });
+    Object.assign(this, { fee, size, market: Layout.data.market, name: Profile.data.name });
     this.waiting();
     showOnly("friend-room");
     if (await this.open()) { this.host = this.line.me; this.ifClosed(); }
   },
   // The invite, as sent to people who open the link.
-  info() { return { t: "info", name: Profile.data.name, fee: this.fee, size: this.size, full: !!match || this.ready.length >= this.size - 1 }; },
+  info() { return { t: "info", name: Profile.data.name, fee: this.fee, size: this.size, market: this.market, full: !!match || this.ready.length >= this.size - 1 }; },
   room() { return { t: "room", names: this.ready.map((p) => p.name) }; },
   waitingFor() {
     if (!this.group) return "Waiting for your friend. Keep this page open, because the link stops working when you close it.";
     const names = this.ready.map((p) => p.name);
     return `${names.length + 1} of ${this.size} are in${names.length ? `: you, ${names.join(", ")}` : ""}. Keep this page open, because the link stops working when you close it.`;
   },
+  // "You have 20 minutes", and what they're trading.
+  get lasts() { return lastsFor(this.fee); },
+  get label() { return MARKETS[this.market].label; },
   reward() {
     const { payout, reward } = evaluationFor(this.fee, this.size);
     return `If you pass, ${money(reward)} goes to your wallet in demo credits. That's ${SHARE * 100}% of the ${money(payout)} payout.`;
@@ -98,8 +103,8 @@ const Friend = {
       () => { field.select(); copied.textContent = "Copy the link from the box."; }) }, "Copy link");
     const share = navigator.share ? el("button", { type: "button", class: "button secondary", onclick: () => navigator.share({ title: "Take a trading evaluation with me on DualTrading", url: link }).catch(() => {}) }, "Share") : null;
     this.say(this.group ? "Invite friends" : "Invite a friend", [
-      el("p", {}, this.group ? `Send this link to up to ${this.size - 1} friends. You all take the same ${money(this.fee)} evaluation, on the same hidden chart. ${this.reward()}`
-        : `Send this link to one friend. You each take the same ${money(this.fee)} evaluation, on the same hidden chart. ${this.reward()}`),
+      el("p", {}, this.group ? `Send this link to up to ${this.size - 1} friends. You all take the same ${money(this.fee)} evaluation for ${this.lasts}, on the live ${this.label} price. ${this.reward()}`
+        : `Send this link to one friend. You each take the same ${money(this.fee)} evaluation for ${this.lasts}, on the live ${this.label} price. ${this.reward()}`),
       el("div", { class: "invite-link" }, field, copy, share), copied,
       el("p", { role: "status", id: "invite-state" }, "Getting the link ready."),
       el("div", { id: "invite-go" }),
@@ -113,12 +118,12 @@ const Friend = {
     if (this.going && full) { this.begin(); return; } // everyone has said yes again
     if (!this.group) {
       if (!full) { this.waiting(); return; }
-      this.say(`${ready[0].name} is ready`, [el("p", {}, `Your fee is ${money(this.fee)}. ${this.reward()} The 2-minute clock starts for both of you when you press Start.`), this.startButton()], "Cancel");
+      this.say(`${ready[0].name} is ready`, [el("p", {}, `Your fee is ${money(this.fee)}. ${this.reward()} The ${this.lasts} start for both of you when you press Start.`), this.startButton()], "Cancel");
     } else {
       if (!$("invite-go")) this.waiting();
       $("invite-state").textContent = this.waitingFor();
       const bots = this.size - 1 - ready.length;
-      $("invite-go").replaceChildren(...(ready.length ? [el("p", {}, `Your fee is ${money(this.fee)}. ${bots ? `If you start now, practice bots fill the other ${bots === 1 ? "spot" : `${bots} spots`}. ` : ""}The 2-minute clock starts for everyone when you press Start.`), this.startButton()] : []));
+      $("invite-go").replaceChildren(...(ready.length ? [el("p", {}, `Your fee is ${money(this.fee)}. ${bots ? `If you start now, practice bots fill the other ${bots === 1 ? "spot" : `${bots} spots`}. ` : ""}The ${this.lasts} start for everyone when you press Start.`), this.startButton()] : []));
     }
     document.title = ready.length ? `${ready.length + 1} of ${this.size} ready: DualTrading` : "Trade: DualTrading";
   },
@@ -157,10 +162,11 @@ const Friend = {
   },
   invited(message) {
     if (message.full) { this.full(); return; }
-    if (!this.cleanFee(message.fee) || !GROUPS.includes(message.size)) { this.stop("That invite isn't valid", "Ask your friend for a new link."); return; }
+    if (!FEES.includes(message.fee) || !GROUPS.includes(message.size) || !Object.hasOwn(MARKETS, message.market)) { this.stop("That invite isn't valid", "Ask your friend for a new link."); return; }
     this.name = this.cleanName(message.name);
     this.fee = message.fee;
     this.size = message.size;
+    this.market = message.market;
     const left = Wallet.read().balance - this.fee, terms = evaluationFor(this.fee, this.size);
     const title = `${this.name} invited you to ${this.group ? `a ${this.size}-trader` : "an"} evaluation`;
     if (left < 0) {
@@ -170,15 +176,21 @@ const Friend = {
     const join = el("button", { type: "button", class: "button red big", onclick: () => this.sit() }, `Buy for ${money(this.fee)}`);
     this.say(title, [
       el("p", {}, `The fee is ${money(this.fee)} in demo credits, which leaves you ${money(left)}. ${this.reward()}`),
-      el("p", {}, `You each get a simulated ${money(terms.account)} account. To pass, make ${money(terms.target)} in 2 minutes without ever losing more than ${money(terms.loss)}, in at least ${terms.trades} trades. ${this.group ? "If more than one of you does that, the highest profit passes. Practice bots fill any empty spots." : "If you both do that, the higher profit passes."} `, el("a", { href: "rules.html" }, "All the rules")), join,
+      el("p", {}, `You each get a simulated ${money(terms.account)} account. To pass, make ${money(terms.target)} on the live ${this.label} price in ${this.lasts} without ever losing more than ${money(terms.loss)}, in at least ${terms.trades} trades. ${this.group ? "If more than one of you does that, the highest profit passes. Practice bots fill any empty spots." : "If you both do that, the higher profit passes."} `, el("a", { href: "rules.html" }, "All the rules")), join,
     ], "No thanks");
     join.focus();
   },
 
-  sit() {
+  async sit() {
+    const { code, market } = this;
+    this.say("Getting live prices", [el("p", { role: "status" }, "This can take a few seconds.")], "Leave");
+    showOnly("friend-room");
+    const ready = await Live.ready(market);
+    if (this.code !== code) return;
+    if (!ready) { this.stop("Live prices aren't coming through", "Check your internet connection, then open the link again. You haven't been charged."); return; }
     this.agreed = true;
     this.line.send({ t: "sit", name: Profile.data.name }, this.host);
-    this.say("You're in", [el("p", { role: "status", id: "room-state" }, `Waiting for ${this.name} to start. The 2-minute clock starts for everyone at once.`)], "Leave");
+    this.say("You're in", [el("p", { role: "status", id: "room-state" }, `Waiting for ${this.name} to start. The ${this.lasts} start for everyone at once.`)], "Leave");
     showOnly("friend-room");
   },
   full() { this.stop("That invite is taken", "It's full, or has already started. Ask your friend for a new link."); },
@@ -212,6 +224,11 @@ const Friend = {
       else if (person) this.drop(from);
       return;
     }
+    // The bots' results as the inviter's page has them, so every page agrees.
+    if (match?.friend && fromHost && message.t === "final" && message.g === this.round && Array.isArray(message.bots)) {
+      const bots = match.rivals.filter((r) => r.bot);
+      if (message.bots.length === bots.length && message.bots.every((b) => Array.isArray(b) && Number.isFinite(b[0]) && Math.abs(b[0]) < 1e9)) bots.forEach((r, i) => { r.fixed = { score: cents(message.bots[i][0]), met: message.bots[i][1] === true }; });
+    }
     // News from someone in the same match.
     if (!match?.friend || !person?.playing || person.final || message.g !== this.round) return;
     const score = Number.isFinite(message.v) && Math.abs(message.v) < 1e9 ? cents(message.v) : null;
@@ -231,20 +248,25 @@ const Friend = {
   begin() {
     if (match || !this.ready.length) return;
     if (Wallet.read().balance < this.fee) { this.poor(); return; }
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    if (!Live.markets[this.market].ok(Live.now())) {
+      const state = $("invite-state") ?? $("friend-room").querySelector("p");
+      state.textContent = "Waiting for live prices. Try again in a few seconds.";
+      return;
+    }
+    const at = Live.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0];
     const seats = [[this.line.me, Profile.data.name], ...[...this.people].filter(([, p]) => p.ready).map(([id, p]) => [id, p.name])];
-    for (const [id] of seats.slice(1)) this.line.send({ t: "go", seed, seats }, id);
-    this.play(seed, seats);
+    for (const [id] of seats.slice(1)) this.line.send({ t: "go", seed, seats, at }, id);
+    this.play(seed, seats, at);
   },
   // We've been given a seat. Check it before the fee is charged.
-  seated({ seed, seats }) {
-    const fine = Number.isInteger(seed) && Array.isArray(seats) && seats.length >= 2 && seats.length <= this.size
+  seated({ seed, seats, at }) {
+    const fine = Number.isInteger(seed) && Math.abs(at - Live.now()) < 30000 && Array.isArray(seats) && seats.length >= 2 && seats.length <= this.size
       && seats.every((s) => Array.isArray(s) && typeof s[0] === "string") && new Set(seats.map((s) => s[0])).size === seats.length
       && seats.some((s) => s[0] === this.line.me) && seats.some((s) => s[0] === this.host);
-    if (fine) this.play(seed, seats);
+    if (fine) this.play(seed, seats, at);
   },
   poor() { this.stop("Not enough credits", "You don't have enough demo credits for this evaluation. Add more on the Wallet page."); },
-  play(seed, seats) {
+  play(seed, seats, at) {
     this.round = seed >>> 0;
     if (Wallet.read().balance < this.fee) { this.poor(); return; }
     document.title = "Trade: DualTrading";
@@ -256,7 +278,7 @@ const Friend = {
     }
     Object.assign(this, { last: null, sent: 0, agreed: false, going: false });
     Wallet.change(-this.fee);
-    start({ fee: this.fee, size: this.size, seed: this.round, friends: [...this.people.values()].filter((p) => p.playing) });
+    start({ fee: this.fee, size: this.size, marketId: this.market, starts: at, seed: this.round, friends: [...this.people.values()].filter((p) => p.playing) });
     this.ifClosed();
   },
   score(mine) {
@@ -265,18 +287,20 @@ const Friend = {
     this.tellAll({ t: "score", g: this.round, v: mine });
   },
   // Your last score, and whether you met every rule. look() keeps repeating it.
-  tell(mine, met) {
-    this.last = { t: "final", g: this.round, v: mine, met };
+  tell(mine, met, bots) {
+    this.last = { t: "final", g: this.round, v: mine, met, ...(bots ? { bots } : {}) };
     this.tellAll(this.last);
     this.ifClosed();
   },
   finished(mine, met) {
-    this.tell(mine, met);
+    this.tell(mine, met, this.mine ? match.rivals.filter((r) => r.bot).map((r) => [r.score, r.met]) : null);
     this.settle();
   },
   // Compares everyone once all the final scores are in.
   settle() {
     if (!match?.over || [...this.people.values()].some((p) => p.playing && !p.final)) return;
+    // Give the bots' results a moment to arrive.
+    if (!this.mine && !this.people.get(this.host)?.gone && match.rivals.some((r) => r.bot && !r.fixed) && Live.now() < match.ends + 8000) return;
     endMatch();
     for (const [id, p] of this.people) if (p.gone) this.people.delete(id);
     if (!this.mine && !this.people.has(this.host)) this.lost(); // nobody there to start another
@@ -315,7 +339,7 @@ const Friend = {
     clearInterval(this.watch);
     this.tellAll(this.goodbye());
     this.line?.close();
-    Object.assign(this, { code: "", host: "", line: null, name: "", fee: 0, size: 2, people: new Map(), round: 0, last: null, agreed: false, going: false });
+    Object.assign(this, { code: "", host: "", line: null, name: "", fee: 0, size: 2, market: "nas", people: new Map(), round: 0, last: null, agreed: false, going: false });
   },
 
   // ---------- The page ----------

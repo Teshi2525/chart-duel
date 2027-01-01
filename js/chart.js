@@ -41,7 +41,7 @@ const Layout = {
       color: null, width: 2, dashed: false, magnet: false, stay: false, allTimeframes: true,
       fib: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1], ratio: 2, emoji: "🚀",
     },
-    fee: 10, pace: "live",
+    fee: 10, pace: "live", market: "nas",
   }),
   data: null,
   load() {
@@ -66,6 +66,7 @@ const Layout = {
     const fee = saved.fee ?? saved.stake; // its old name
     if (FEES.includes(fee)) d.fee = fee;
     if (Object.hasOwn(PACES, saved.pace)) d.pace = saved.pace;
+    if (Object.hasOwn(MARKETS, saved.market)) d.market = saved.market;
     const t = saved.tools, own = d.tools;
     if (t && typeof t === "object") {
       if (Array.isArray(t.favorites)) own.favorites = [...new Set(t.favorites)].filter((id) => Object.hasOwn(TOOLS, id));
@@ -123,20 +124,26 @@ const Presets = {
   },
 };
 
+// The day or the time of a bar, in New York.
+const newYorkDay = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+const newYorkMinute = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", hour: "2-digit", minute: "2-digit" });
+const newYorkLabel = (time, day = false) => (day ? newYorkDay : newYorkMinute).format(time * 1000);
+
 class ChartView {
   constructor(box, market) {
     this.box = box;
     this.market = market;
     this.chart = LightweightCharts.createChart(box, {
       autoSize: true,
-      // The price scale stays for dragging to stretch the chart, but its
-      // labels are blank so the price is never shown.
+      // On the made-up chart the price scale stays for dragging to stretch the
+      // chart, but its labels are blank so nobody takes them for a real price.
       rightPriceScale: { minimumWidth: 44, borderVisible: false },
-      timeScale: { visible: false, rightOffset: 12, barSpacing: 5, minBarSpacing: 0.5 },
+      timeScale: { visible: !!market.live, timeVisible: true, borderVisible: false, rightOffset: 12, barSpacing: 5, minBarSpacing: 0.5, tickMarkFormatter: (time, kind) => newYorkLabel(time, kind < 3) },
+      localization: { timeFormatter: (time) => `${newYorkLabel(time, true)}, ${newYorkLabel(time)}` },
       crosshair: {
         mode: LightweightCharts.CrosshairMode.Normal,
-        vertLine: { labelVisible: false },
-        horzLine: { labelVisible: false },
+        vertLine: { labelVisible: !!market.live },
+        horzLine: { labelVisible: !!market.live },
       },
     });
     this.setTimeframe(Layout.data.timeframe);
@@ -172,8 +179,8 @@ class ChartView {
       crosshair: { vertLine: { color: t.ink }, horzLine: { color: t.ink } },
     });
     const common = {
-      priceFormat: { type: "custom", minMove: 0.25, formatter: () => "" },
-      lastValueVisible: false, priceLineColor: t.text, priceLineStyle: LC.LineStyle.Dotted,
+      priceFormat: { type: "custom", minMove: 0.25, formatter: this.market.live ? (price) => price.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : () => "" },
+      lastValueVisible: !!this.market.live, priceLineColor: t.text, priceLineStyle: LC.LineStyle.Dotted,
     };
     const edge = Layout.data.colors.up || Layout.data.colors.down ? null : t.edge;
     const [kind, style] = {

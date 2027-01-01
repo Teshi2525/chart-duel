@@ -1,77 +1,36 @@
-// One evaluation, from the chart to the result. Everything that decides it
-// happens here: a trader's page only says what it wants to do, and is only sent
-// the prices that trader has reached.
-import { gzipSync } from "node:zlib";
-import { Bot, MATCH_SECONDS, MAX_POSITION, Market, Problem, RIVALS, TICK_MS, TIMEFRAMES, Trader, evaluationFor, secureRandom } from "./rules.js";
+// One evaluation, from the first price to the result. Everything that decides it
+// happens here, on the server's own live prices. A trader's page only says what
+// it wants to do.
+import { randomBytes } from "node:crypto";
+import { Bot, END_WAIT, HIGH_FROM, LiveMarket, MAX_POSITION, Problem, RIVALS, Trader, evaluationFor, timingFor } from "./rules.js";
 
 const LEAD = 3000; // time to load the chart before the clock starts
-const LONGEST_STEP = 300; // "Next candle" moves five minutes at most
-const LONGEST_CHART = 40000; // ticks. Nobody gets near it by trading normally
+const PATIENCE = 120000; // how long to wait for the last prices before calling it off
 const TICK = 0.25; // the smallest step in price
 const toTick = (price) => Math.round(price / TICK) * TICK;
 const inCents = (dollars) => Math.round(dollars * 100);
 
-// The hidden chart, made as far as the furthest trader has got.
-class Chart {
-  constructor(random) {
-    this.market = new Market(random);
-    const { hours, minutes, seconds } = this.market;
-    this.before = seconds.slice(-60).map((bar) => bar.close); // for the bots, which look back a little
-    this.time = this.market.time;
-    this.bars = []; // one for each tick since the start
-    // Packed now, before any later price can find its way in. Each bar opens at
-    // the last one's close, so it's [high - open, low - open, close - open,
-    // volume], with prices in quarter points.
-    const pack = (size, list) => ({ size, time: list[0].time, open: list[0].open, bars: list.map((b) => [b.high - b.open, b.low - b.open, b.close - b.open].map((n) => n / TICK).concat(b.volume)) });
-    this.history = gzipSync(JSON.stringify([pack(3600, hours), pack(60, minutes), pack(1, seconds)]));
-    // Only the last bar of each is needed to carry on. The rest is 8 MB a match.
-    for (const list of ["hours", "minutes", "seconds"]) this.market[list] = this.market[list].slice(-1);
-  }
-  bar(tick) {
-    while (this.bars.length < tick) { const { open, high, low, close, volume } = this.market.tick(); this.bars.push([open, high, low, close, volume]); }
-    return this.bars[tick - 1];
-  }
-  // The price after this many ticks. Below zero is before the start.
-  at(tick) { return tick > 0 ? this.bar(tick)[3] : this.before[this.before.length - 1 + tick]; }
-}
-
 class Player {
-  constructor(user, chart, terms, start) {
-    Object.assign(this, { user, chart, terms, pace: "live", from: start, done: 0, ticks: 0, left: false, news: [] });
-    this.trader = new Trader(terms);
+  constructor(user, match) {
+    Object.assign(this, { user, match, left: false, locked: false, news: [] });
+    this.trader = new Trader(match.terms);
     this.clearLevels();
   }
-  get price() { return this.chart.at(this.ticks); }
+  get price() { return this.match.price; }
   get score() { return this.trader.total(this.price); }
   get met() { return !this.left && this.trader.met(this.price); }
   clearLevels() { this.stop = this.target = this.trail = null; }
 
-  // Moves along the chart, checking the stop, the target and the loss limit at
-  // every tick, so they are reached in the right order.
-  advance(ticks) {
-    for (const end = Math.min(LONGEST_CHART, this.ticks + ticks); this.ticks < end;) {
-      this.ticks++;
-      this.checkLevels();
-      if (this.trader.checkLimit(this.price)) { this.clearLevels(); this.news.push("limit"); }
-    }
+  // Call on every new price.
+  tick() {
+    this.checkLevels();
+    if (this.trader.checkLimit(this.price)) { this.clearLevels(); this.news.push("limit"); }
   }
-  // Brings a live market up to this moment.
-  catchUp(now) {
-    if (this.pace !== "live") return;
-    const due = Math.max(0, Math.floor((now - this.from) / TICK_MS)) - this.done;
-    this.done += Math.max(0, due);
-    this.advance(due);
-  }
-  setPace(pace, now) {
-    if (!["live", "candle"].includes(pace)) throw new Problem("Choose live or candle.");
-    this.catchUp(now);
-    if (pace !== this.pace) Object.assign(this, { pace, from: now, done: 0 });
-  }
-  nextCandle(timeframe) {
-    if (this.pace !== "candle") throw new Problem("Switch to candle by candle first.", 409);
-    const size = Math.min(LONGEST_STEP, new Map(TIMEFRAMES).get(timeframe) ?? 0);
-    if (!size) throw new Problem("That isn't a timeframe.");
-    this.advance(size - ((this.chart.time + this.ticks) % size));
+  // Closes any trade for good, once they've asked or agreed to end.
+  lock() {
+    this.trader.flatten(this.price);
+    this.clearLevels();
+    this.locked = true;
   }
 
   // side: 1 buys, -1 sells, 0 closes.
@@ -115,52 +74,128 @@ class Player {
 
   state() {
     const { position, average, banked, trades, broke } = this.trader;
-    return { tick: this.ticks, pace: this.pace, position, average, banked, trades, broke, score: this.score, stop: this.stop, target: this.target, trail: this.trail };
+    return { price: this.price, position, average, banked, trades, broke, locked: this.locked, score: this.score, stop: this.stop, target: this.target, trail: this.trail };
   }
 }
 
 export class Match {
-  // users: [{ id, name, rating }]. Bots fill the spots that are left.
-  constructor({ id, mode, fee, size, users, bots, now, seconds = MATCH_SECONDS, lead = LEAD }) {
-    Object.assign(this, { id, mode, fee, size, over: false });
+  // users: [{ id, name, rating }]. Bots fill the spots that are left. market is
+  // the live one. seconds and lead are only changed by tests.
+  constructor({ id, mode, fee, size, users, bots, now, market, seconds, lead = LEAD }) {
+    Object.assign(this, { id, mode, fee, size, market, over: false, price: market.price, end: null, how: "", larger: fee >= HIGH_FROM });
     this.starts = now + lead;
-    this.ends = this.starts + seconds * 1000;
-    this.terms = evaluationFor(fee, size);
-    const random = secureRandom();
-    this.chart = new Chart(random);
-    this.players = new Map(users.map((user) => [user.id, new Player(user, this.chart, this.terms, this.starts)]));
-    this.bots = bots.map((bot, i) => ({ ...bot, trader: new Bot(this.chart, Math.floor(random() * 2 ** 32), i, this.terms) }));
+    const timing = timingFor(fee, this.starts);
+    if (seconds) Object.assign(timing, { seconds, ends: this.starts + seconds * 1000 });
+    this.ends = timing.ends;
+    this.terms = evaluationFor(fee, size, { market: market.id, weekend: timing.weekend });
+    this.players = new Map(users.map((user) => [user.id, new Player(user, this)]));
+    const seed = randomBytes(4).readInt32LE();
+    this.bots = bots.map((bot, i) => ({ ...bot, trader: new Bot(market, seed, i, this.terms, { starts: this.starts, seconds: timing.seconds }) }));
   }
   // Practice bots for the empty spots, closest in rating first.
   static botsFor(users, size) {
     const level = users.reduce((sum, u) => sum + u.rating, 0) / users.length;
     return RIVALS.toSorted((a, b) => Math.abs(a.rating - level) - Math.abs(b.rating - level)).slice(0, size - users.length);
   }
+  get playing() { return [...this.players.values()].filter((p) => !p.left); }
 
-  // Runs something a trader asked for, on the chart as it is for them now.
+  // ---------- Prices ----------
+
+  // A price from after the end never counts.
+  hear(bar) {
+    if (this.over || bar.time * 1000 >= this.ends) return;
+    this.price = bar.close;
+    for (const player of this.playing) player.tick();
+  }
+  // Minutes the server missed. A stop inside one fills at its own level.
+  missed(minutes) {
+    for (const price of minutes.flatMap((bar, i) => LiveMarket.path(bar, !i, this.ends))) {
+      for (const player of this.playing) {
+        if (player.stop === null || (this.price - player.stop) * (price - player.stop) >= 0) continue;
+        const before = this.price;
+        this.price = player.stop;
+        player.tick();
+        this.price = before;
+      }
+      this.price = price;
+      for (const player of this.playing) player.tick();
+    }
+  }
+
+  // Runs something a trader asked for, at the price right now.
   act(user, now, work) {
     const player = this.players.get(user);
     if (this.over || now >= this.ends || player.left) throw new Problem("That evaluation has ended.", 409);
     if (now < this.starts) throw new Problem("It hasn't started yet.", 409);
-    player.catchUp(now);
+    if (!this.market.ok(now)) throw new Problem("Waiting for live prices. Try again in a few seconds.", 503);
+    if (player.locked) throw new Problem("You've asked to end, so you can't trade any more in this evaluation.", 409);
     work(player);
     return player.state();
   }
-  // Brings everyone up to date. Returns true when time is up, or nobody is left.
+  // Brings the bots up to date. Returns true when time is up, or nobody is left.
+  // Without the last prices nobody can be judged, so it waits, then gives up.
   step(now) {
-    const until = Math.min(now, this.ends);
-    for (const player of this.players.values()) if (!player.left) player.catchUp(until);
-    for (const { trader } of this.bots) trader.run(until - this.starts);
-    return now >= this.ends || [...this.players.values()].every((p) => p.left);
+    if (!this.playing.length) return true;
+    if (!this.market.ok(now)) {
+      if (now > this.ends + PATIENCE) throw new Error("live prices stopped");
+      return false;
+    }
+    // A second behind, so late prices reach them in the right place.
+    for (const { trader } of this.bots) trader.run(now >= this.ends ? this.ends : now - 1000);
+    if (this.larger && now < this.ends) this.botEnds(now);
+    return now >= this.ends;
   }
-  scores() {
-    return [...[...this.players.values()].map((p) => ({ id: p.user.id, name: p.user.name, score: p.score, left: p.left })),
-      ...this.bots.map((b) => ({ id: null, name: b.name, bot: true, score: b.trader.score, left: false }))];
+
+  // ---------- Ending a larger one early ----------
+
+  // The one who asks stops trading. The other has 60 minutes, or what's left of
+  // the session, to carry on or accept.
+  askToEnd(player, now) {
+    if (!this.larger) throw new Problem("Only evaluations over $100 can end early.", 409);
+    if (this.end) throw new Problem("The other trader has already asked to end. You can accept.", 409);
+    player.lock();
+    this.end = { by: player.user.name, id: player.user.id };
+    this.ends = Math.min(this.ends, now + END_WAIT);
+    this.agree(now);
   }
+  accept(player, now) {
+    if (!this.end) throw new Problem("Nobody has asked to end.", 409);
+    player.lock();
+    this.agree(now);
+  }
+  // It ends at once when everyone still here has asked or accepted.
+  agree(now) {
+    if (!this.end || !this.playing.every((p) => p.locked) || !this.bots.every((b) => b.trader.locked)) return;
+    this.ends = Math.min(this.ends, now);
+    this.how = "agreed";
+  }
+  // What a practice bot does about it, every 5 seconds. The same as the website.
+  botEnds(now) {
+    if (now - (this.thought ?? 0) < 5000) return;
+    this.thought = now;
+    for (const { name, trader } of this.bots) {
+      if (trader.locked) continue;
+      if (Math.random() >= (this.end ? (trader.passed ? 0.2 : 0.0007) : trader.passed ? 0.004 : 0)) continue;
+      trader.flatten(trader.price);
+      trader.locked = true;
+      if (!this.end) { this.end = { by: name, id: null }; this.ends = Math.min(this.ends, now + END_WAIT); }
+      this.agree(now);
+    }
+  }
+
+  // ---------- What a page is told ----------
+
+  // In a larger evaluation nobody is sent anyone else's balance until it's over.
+  scores(user) {
+    const seen = (id, score) => (this.larger && id !== user ? null : score);
+    return [...[...this.players.values()].map((p) => ({ id: p.user.id, name: p.user.name, score: seen(p.user.id, p.score), left: p.left })),
+      ...this.bots.map((b) => ({ id: null, name: b.name, bot: true, score: seen(null, b.trader.score), left: false }))];
+  }
+  ending(user) { return this.end && { by: this.end.by, you: this.end.id === user, ends: this.ends }; }
   // What a page needs to join in, or to come back after losing its connection.
   show(user) {
-    const player = this.players.get(user), { id, mode, fee, size, terms, starts, ends } = this;
-    return { id, mode, fee, size, terms, starts, ends, traders: this.scores(), you: player.state(), bars: this.chart.bars.slice(0, player.ticks) };
+    const { id, mode, fee, size, terms, starts, ends } = this;
+    return { id, mode, fee, size, market: this.market.id, terms, starts, ends, ending: this.ending(user), traders: this.scores(user), you: this.players.get(user).state() };
   }
 
   // Everyone's result. Payments are in cents.

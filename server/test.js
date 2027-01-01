@@ -4,20 +4,33 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { gunzipSync } from "node:zlib";
 import { Accounts } from "./accounts.js";
 import { Arena } from "./arena.js";
 import { start } from "./main.js";
 import { Match } from "./match.js";
-import { FEES, GROUPS, Market, RIVALS, Trader, evaluationFor, secureRandom } from "./rules.js";
+import { Bot, FEES, GROUPS, LiveMarket, RIVALS, Trader, evaluationFor, timingFor } from "./rules.js";
 import { FIRM, Store } from "./store.js";
 
 const site = (file) => readFileSync(new URL(`../js/${file}`, import.meta.url), "utf8");
 
+// Made-up "live" prices, so the tests don't need the internet. They move a
+// little each time step() is called, unless held.
+const MONDAY = Date.parse("2027-01-04T15:00:00Z"); // 10 in the morning in New York
+function fakeMarkets(now = MONDAY) {
+  const markets = {};
+  for (const id of ["nas", "btc"]) {
+    const market = new LiveMarket(id), bar = { open: 20000, high: 20000, low: 20000, close: 20000, volume: 1 }, time = Math.floor(now / 1000);
+    market.load([{ ...bar, time: Math.floor(time / 60) * 60 - 3600 }], [{ ...bar, time: Math.floor(time / 3600) * 3600 - 86400 }], 20000, now);
+    market.ok = () => !market.stopped;
+    market.step = (at) => { if (!market.stopped) market.take(market.held ? market.price : market.price + Math.round((Math.random() - 0.5) * 8) / 2, at); };
+    markets[id] = market;
+  }
+  return markets;
+}
 // An arena with its own clock, and people with $1,000 each.
-function setUp(people = 2) {
-  const store = new Store(":memory:"), clock = { now: 1_000_000 };
-  const arena = new Arena(store, { now: () => clock.now });
+function setUp(people = 2, now = MONDAY) {
+  const store = new Store(":memory:"), clock = { now }, markets = fakeMarkets(now);
+  const arena = new Arena(store, { now: () => clock.now, markets });
   const users = [], heard = {};
   for (let i = 0; i < people; i++) {
     const id = Number(store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES (?, ?, '', '', 0)", `Trader${i}`, `trader${i}`).lastInsertRowid);
@@ -26,15 +39,16 @@ function setUp(people = 2) {
     heard[id] = [];
     arena.connect(id, (message) => heard[id].push(structuredClone(message)));
   }
-  const pass = (ms, each = 100) => { for (const end = clock.now + ms; clock.now < end;) { clock.now = Math.min(end, clock.now + each); arena.step(); } };
+  const pass = (ms, each = 100) => { for (const end = clock.now + ms; clock.now < end;) { clock.now = Math.min(end, clock.now + each); for (const m of Object.values(markets)) m.step(clock.now); arena.step(); } };
   // Ends a match with these results: { user: [profit, trades] }. Bots get nothing unless given.
   const finish = (match, results, bots = []) => {
-    for (const [id, p] of match.players) { const [profit, trades] = results[id] ?? [0, 0]; p.setPace("candle", clock.now); p.trader.flatten(p.price); Object.assign(p.trader, { banked: profit, trades }); }
+    for (const [id, p] of match.players) { const [profit, trades] = results[id] ?? [0, 0]; p.trader.flatten(p.price); Object.assign(p.trader, { banked: profit, trades }); }
     match.bots.forEach((b, i) => { const [profit, trades] = bots[i] ?? [0, 0]; b.trader.run = () => {}; Object.assign(b.trader, { position: 0, banked: profit, trades, broke: false }); });
+    match.ends = Math.min(match.ends, Math.max(match.starts, clock.now) + 2000);
     pass(match.ends - clock.now + 100, 1000);
   };
   const money = (user) => store.balance(user) / 100;
-  return { store, arena, clock, users, heard, pass, finish, money, last: (id, t) => heard[id].findLast((m) => m.t === t) };
+  return { store, arena, clock, markets, market: markets.nas, users, heard, pass, finish, money, last: (id, t) => heard[id].findLast((m) => m.t === t) };
 }
 const refuses = (work, words) => assert.throws(work, (error) => { assert.match(error.message, words); return true; });
 
@@ -46,12 +60,12 @@ describe("same rules as the website", () => {
     const Brackets = new Function(`${site("brackets.js")}\nreturn Brackets;`)();
     let hits = 0;
     for (let seed = 1; seed <= 60; seed++) {
-      const any = secureRandom(), terms = evaluationFor(500); // no loss limit, which the page checks separately
-      const match = new Match({ id: 1, mode: "practice", fee: 500, size: 2, users: [{ id: 1, name: "A", rating: 1000 }], bots: [], now: 0, lead: 0 });
+      const any = Math.random, terms = evaluationFor(500), live = fakeMarkets().nas; // no loss limit, which the page checks separately
+      const match = new Match({ id: 1, mode: "practice", fee: 500, size: 2, users: [{ id: 1, name: "A", rating: 1000 }], bots: [], now: MONDAY, lead: 0, market: live });
       const mine = match.players.get(1), trader = new Trader(terms), market = { price: mine.price };
       const theirs = Object.assign(Object.create(Brackets.prototype), { trader, market, side: 0, stop: null, target: null, trail: null, drag: null, flatten: (price) => trader.flatten(price), closed: () => hits++, placed() {} });
       for (let i = 0; i < 400; i++) {
-        mine.advance(1);
+        match.hear({ time: MONDAY / 1000 + i, close: match.price + Math.round((any() - 0.5) * 24) / 2 });
         market.price = mine.price;
         theirs.check();
         if (any() < 0.05) { const side = [1, -1, 0][Math.floor(any() * 3)], n = 1 + Math.floor(any() * 10); mine.order(side, n); if (side) trader.trade(side * n, market.price); else trader.flatten(market.price); theirs.changed(); }
@@ -75,50 +89,89 @@ describe("same rules as the website", () => {
   });
 });
 
-describe("the hidden chart", () => {
-  test("a page is never sent a price before its trader reaches it", () => {
-    const { arena, users: [a, b], heard, pass } = setUp(2);
-    arena.wait(a, { fee: 20 });
-    arena.wait(b, { fee: 20 });
-    const [match] = arena.matches;
-    pass(3000);
-    arena.act(b, (p) => p.setPace("candle", arena.now()));
-    for (let i = 0; i < 20; i++) arena.act(b, (p) => p.nextCandle("5m"));
-    pass(10_000);
-    const slow = match.players.get(a), fast = match.players.get(b);
-    assert.equal(slow.ticks, 25); // 10 seconds at 400 ms
-    assert.ok(fast.ticks > 5000);
-    const sent = (id) => heard[id].filter((m) => m.t === "bars").flatMap((m) => m.bars);
-    assert.deepEqual(sent(a), match.chart.bars.slice(0, 25));
-    assert.deepEqual(sent(b), match.chart.bars.slice(0, fast.ticks));
-    assert.equal(match.show(a).bars.length, 25); // and after reconnecting
+describe("live prices", () => {
+  test("times follow the day in New York, in winter and summer", () => {
+    const at = (when, fee) => { const t = timingFor(fee, Date.parse(when)); return [t.open, new Date(t.ends).toISOString().slice(0, 16)]; };
+    assert.deepEqual(at("2027-01-04T15:00Z", 5), [true, "2027-01-04T15:02"]);
+    assert.deepEqual(at("2027-01-04T15:00Z", 100), [true, "2027-01-04T15:20"]);
+    assert.deepEqual(at("2027-01-03T15:00Z", 25), [true, "2027-01-03T15:05"]);
+    assert.deepEqual(at("2027-01-03T15:00Z", 50), [true, "2027-01-03T16:00"]);
+    assert.deepEqual(at("2027-01-05T03:00Z", 25), [true, "2027-01-05T03:02"]); // Monday night there
+    assert.deepEqual(at("2027-01-04T04:30Z", 25), [true, "2027-01-04T04:35"]); // still Sunday there
+    assert.deepEqual(at("2027-01-04T14:29Z", 101), [false, "2027-01-04T20:50"]);
+    assert.deepEqual(at("2027-01-04T14:30Z", 101), [true, "2027-01-04T20:50"]);
+    assert.deepEqual(at("2027-01-04T19:51Z", 101), [false, "2027-01-04T20:50"]);
+    assert.deepEqual(at("2027-01-03T15:00Z", 101), [true, "2027-01-03T21:00"]);
+    assert.deepEqual(at("2027-07-06T13:30Z", 101), [true, "2027-07-06T19:50"]);
   });
-  test("the history unpacks to the same chart, with nothing after the start", () => {
-    let n = 1;
-    const random = () => { n = (n * 48271) % 2147483647; return n / 2147483647; };
-    const match = new Match({ id: 1, mode: "practice", fee: 20, size: 2, users: [{ id: 1, name: "A", rating: 1000 }], bots: [], now: 0 });
-    const Chart = match.chart.constructor, chart = new Chart(random);
-    for (let i = 1; i < 500; i++) chart.at(i);
-    n = 1;
-    const market = new Market(random), unpacked = JSON.parse(gunzipSync(chart.history));
-    for (const [i, list] of [market.hours, market.minutes, market.seconds].entries()) {
-      let { time, open, size, bars } = unpacked[i];
-      assert.equal(bars.length, list.length);
-      for (const [j, [high, low, close, volume]] of bars.entries()) {
-        const bar = { time, open, high: open + high / 4, low: open + low / 4, close: open + close / 4, volume };
-        if (j % 50 === 0 || j > bars.length - 50) assert.deepEqual({ ...bar }, { ...list[j] });
-        open = bar.close;
-        time += size;
-      }
-    }
+  test("everyone gets the same prices at the same moment", () => {
+    const { arena, users: [a, b], heard, pass } = setUp(2);
+    for (const id of [a, b]) arena.wait(id, { fee: 20, market: "btc" });
+    const [match] = arena.matches;
+    pass(20_000);
+    const prices = (id) => heard[id].filter((m) => m.t === "price");
+    assert.ok(prices(a).length > 20);
+    assert.deepEqual(prices(a), prices(b));
+    assert.equal(match.players.get(a).price, match.market.price);
+    assert.equal(match.market.id, "btc");
+  });
+  test("a price from after the end never counts", () => {
+    const { arena, users: [a], pass, market, last } = setUp(1);
+    arena.practice(a, { fee: 20 });
+    pass(4000);
+    const [match] = arena.matches;
+    market.held = true;
+    arena.act(a, (p) => p.order(1, 1));
+    const { price } = match;
+    match.hear({ time: match.ends / 1000, close: price + 500 });
+    assert.equal(match.price, price);
+    match.hear({ time: match.ends / 1000 - 1, close: price + 3 });
+    assert.equal(match.price, price + 3);
+    pass(match.ends - arena.now() + 100, 1000);
+    assert.ok(last(a, "result"));
+  });
+  test("nobody can trade on an old price, and if prices never return the fees come back", (t) => {
+    t.mock.method(console, "error", () => {});
+    const { arena, store, users: [a], money, pass, market } = setUp(1);
+    arena.practice(a, { fee: 20 });
+    pass(4000);
+    market.stopped = true;
+    refuses(() => arena.act(a, (p) => p.order(1, 1)), /live prices/);
+    pass(200_000, 1000);
+    assert.equal(arena.matches.size, 1); // still waiting for the last prices
+    pass(60_000, 1000);
+    assert.deepEqual([money(a), arena.where(a).kind, arena.matches.size], [1000, "none", 0]);
+    refuses(() => arena.practice(a, { fee: 20 }), /live prices/);
+    assert.deepEqual(store.audit(), []);
+  });
+  test("missed minutes are played back, and a stop inside one fills at its level", () => {
+    const { arena, users: [a], pass, market } = setUp(1);
+    arena.practice(a, { fee: 20 });
+    pass(4000);
+    market.held = true;
+    const [match] = arena.matches, player = match.players.get(a), { price } = match, minute = Math.floor(arena.now() / 60000) * 60;
+    arena.act(a, (p) => p.order(1, 1));
+    arena.act(a, (p) => p.setLevels({ stop: price - 4 }));
+    match.missed([{ time: minute, open: price, high: price, low: price, close: price }, { time: minute + 60, open: price, high: price, low: price - 50, close: price }]);
+    assert.equal(player.trader.position, 0);
+    assert.equal(player.trader.banked, -4 * match.terms.point);
+  });
+  test("bots make the same trades on every copy of the same prices", () => {
+    const market = fakeMarkets().nas, terms = evaluationFor(20), clock = { starts: MONDAY, seconds: 120 };
+    const one = new Bot(market, 7, 0, terms, clock), two = new Bot(market, 7, 0, terms, clock);
+    for (let i = 1; i <= 120; i++) { market.step(MONDAY + i * 1000); one.run(MONDAY + i * 1000); }
+    two.run(MONDAY + 120_000);
+    assert.ok(one.trades > 0);
+    assert.deepEqual([one.banked, one.trades, one.position], [two.banked, two.trades, two.position]);
   });
   test("orders use the server's price, whatever the page says", () => {
-    const { arena, users: [a], pass } = setUp(1);
+    const { arena, users: [a], pass, market } = setUp(1);
+    market.held = true;
     arena.practice(a, { fee: 20 });
     refuses(() => arena.act(a, (p) => p.order(1, 1)), /hasn't started/);
     pass(5000);
     const [match] = arena.matches, state = arena.act(a, (p) => p.order(1, 3));
-    assert.equal(state.average, match.chart.at(state.tick));
+    assert.equal(state.average, match.market.price);
     for (const [side, n] of [[2, 1], [1, 0], [1, 11], [1, 1.5], [1, "1"], ["1", 1], [1, -5], [1, NaN], [null, 1]]) refuses(() => arena.act(a, (p) => p.order(side, n)), /isn't an order/);
     for (const level of ["5", NaN, Infinity, -1, {}]) refuses(() => arena.act(a, (p) => p.setLevels({ stop: level })), /isn't a price/);
     for (let i = 0; i < 5; i++) arena.act(a, (p) => p.order(1, 10));
@@ -208,6 +261,80 @@ describe("results", () => {
   });
 });
 
+describe("larger evaluations", () => {
+  // Two people in a $200 evaluation that has started.
+  const larger = (now) => {
+    const all = setUp(2, now);
+    for (const id of all.users) all.arena.wait(id, { most: 200 });
+    for (const id of all.users) all.arena.agree(id, { fee: 200 });
+    all.pass(5000);
+    return { ...all, match: [...all.arena.matches][0] };
+  };
+  test("nobody is ever sent the other trader's balance before the end", () => {
+    const { arena, users: [a, b], heard, pass, match, last } = larger();
+    match.players.get(b).trader.banked = 77_777;
+    pass(3000);
+    arena.askToEnd(b);
+    pass(3000);
+    assert.ok(heard[a].some((m) => m.t === "scores"));
+    assert.ok(!JSON.stringify([heard[a], arena.where(a)]).includes("77777"));
+    assert.equal(match.scores(b).find((s) => s.id === b).score, 77_777);
+    arena.accept(a);
+    pass(200);
+    assert.equal(last(a, "result").traders.find((t) => !t.you).score, 77_777);
+  });
+  test("asking to end stops that trader and gives the other 60 minutes", () => {
+    const { arena, store, users: [a, b], pass, match, clock, money, last } = larger();
+    arena.act(a, (p) => p.order(1, 2));
+    arena.askToEnd(a);
+    const me = match.players.get(a), asked = clock.now;
+    assert.deepEqual([me.trader.position, me.locked, match.ends], [0, true, asked + 3_600_000]);
+    refuses(() => arena.act(a, (p) => p.order(1, 1)), /asked to end/);
+    refuses(() => arena.askToEnd(a), /asked to end/);
+    refuses(() => arena.accept(a), /asked to end/);
+    refuses(() => arena.askToEnd(b), /accept/);
+    assert.deepEqual([last(b, "ending").by, last(b, "ending").you, last(a, "ending").you], ["Trader0", false, true]);
+    arena.act(b, (p) => p.order(1, 1));
+    Object.assign(me.trader, { banked: 1000, trades: 1 });
+    pass(3_598_000, 1000);
+    assert.equal(arena.matches.size, 1);
+    pass(3000, 1000);
+    assert.equal(arena.matches.size, 0);
+    assert.deepEqual([last(a, "result").result, last(a, "result").how, money(a), money(b)], ["Won", "", 1180, 800]);
+    assert.deepEqual(store.audit(), []);
+  });
+  test("accepting ends it straight away", () => {
+    const { arena, users: [a, b], pass, match, last, money } = larger();
+    refuses(() => arena.accept(b), /Nobody has asked/);
+    arena.askToEnd(a);
+    Object.assign(match.players.get(b).trader, { banked: 1000, trades: 1 });
+    arena.accept(b);
+    pass(100);
+    assert.deepEqual([last(b, "result").result, last(b, "result").how, money(a), money(b)], ["Won", "agreed", 800, 1180]);
+  });
+  test("the 60 minutes never run past the end of the session", () => {
+    const { arena, users: [a], match, pass } = larger(Date.parse("2027-01-04T19:45:00Z"));
+    pass(20 * 60_000, 5000);
+    arena.askToEnd(a);
+    assert.equal(new Date(match.ends).toISOString(), "2027-01-04T20:50:00.000Z");
+  });
+  test("if the other trader leaves after you ask, it ends", () => {
+    const { arena, users: [a, b], pass, last } = larger();
+    arena.askToEnd(a);
+    arena.leave(b);
+    pass(200);
+    assert.equal(last(a, "result").result, "Lost"); // leaving never hands over a pass
+  });
+  test("they only start while the session is open, and smaller ones can't end early", () => {
+    const { arena, users: [a, b], pass } = setUp(2, Date.parse("2027-01-04T23:00:00Z"));
+    refuses(() => arena.practice(a, { fee: 200 }), /closed/);
+    refuses(() => arena.wait(a, { most: 200 }), /closed/);
+    for (const id of [a, b]) arena.wait(id, { fee: 20 });
+    pass(5000);
+    refuses(() => arena.askToEnd(a), /over \$100/);
+  });
+});
+
 describe("bringing people together", () => {
   test("only the same fee and group size meet", () => {
     const { arena, users: [a, b, c, d], money } = setUp(4);
@@ -217,6 +344,7 @@ describe("bringing people together", () => {
     assert.equal(arena.matches.size, 0);
     assert.deepEqual([a, b, c].map(money), [1000, 1000, 1000]); // nothing is charged for waiting
     arena.wait(d, { fee: 20 });
+    assert.equal([...arena.matches][0].market.id, "nas");
     assert.deepEqual([...[...arena.matches][0].players.keys()].sort(), [a, d].sort());
   });
   test("larger sizes are agreed by both before anyone pays", () => {
@@ -244,7 +372,7 @@ describe("bringing people together", () => {
     refuses(() => arena.practice(a, { fee: 5000 }), /enough demo credits/);
     arena.wait(a, { fee: 100 });
     for (const work of [() => arena.wait(a, { fee: 5 }), () => arena.practice(a, { fee: 5 }), () => arena.openRoom(a, { fee: 5 })]) refuses(work, /already/);
-    for (const wrong of [{ fee: 7 }, { fee: -5 }, { fee: "20" }, { fee: 20, size: 3 }, { fee: 0 }, {}, { fee: 20.5 }, { most: 200, least: 300 }, { most: 200, least: 50 }, { most: 200, size: 4 }, { fee: 20, least: 5 }]) assert.throws(() => arena.wait(b, wrong), undefined, JSON.stringify(wrong));
+    for (const wrong of [{ fee: 7 }, { fee: -5 }, { fee: "20" }, { fee: 20, size: 3 }, { fee: 0 }, {}, { fee: 20.5 }, { most: 200, least: 300 }, { most: 200, least: 50 }, { most: 200, size: 4 }, { fee: 20, market: "gold" }, { fee: 20, market: "constructor" }, { fee: 20, least: 5 }]) assert.throws(() => arena.wait(b, wrong), undefined, JSON.stringify(wrong));
     assert.equal(arena.where(b).kind, "none");
     assert.deepEqual(store.audit(), []);
   });
@@ -266,7 +394,7 @@ describe("bringing people together", () => {
     assert.equal(arena.where(d).kind, "none");
   });
   test("closing the page loses a place in the queue, but not a match", () => {
-    const store = new Store(":memory:"), clock = { now: 0 }, arena = new Arena(store, { now: () => clock.now });
+    const store = new Store(":memory:"), clock = { now: MONDAY }, arena = new Arena(store, { now: () => clock.now, markets: fakeMarkets() });
     const id = Number(store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES ('A', 'a', '', '', 0)").lastInsertRowid);
     store.together(() => store.move(FIRM, id, 1000_00, "demo"));
     let close = arena.connect(id, () => {});
@@ -316,7 +444,7 @@ describe("money", () => {
 const folder = mkdtempSync(join(tmpdir(), "dualtrading-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 async function online(options = {}) {
-  const running = await start({ port: 0, file: ":memory:", origins: ["https://good.example"], ...options });
+  const running = await start({ port: 0, file: ":memory:", origins: ["https://good.example"], markets: options.markets ?? fakeMarkets(Date.now()), ...options });
   const ask = async (method, path, { token, body, headers = {}, raw } = {}) => {
     const response = await fetch(`http://127.0.0.1:${running.port}${path}`, { method, headers: { ...(method === "POST" ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: method === "POST" ? raw ?? JSON.stringify(body ?? {}) : undefined });
     return { status: response.status, headers: response.headers, body: await response.json().catch(() => null) };
@@ -386,7 +514,7 @@ describe("the web server", () => {
     const s = await online();
     t.after(s.stop);
     const { body: { token } } = await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } });
-    for (const path of ["/api/account", "/api/wallet", "/api/history", "/api/stream", "/api/match/chart", "/api/rooms"]) assert.equal((await s.ask("GET", path)).status, 401, path);
+    for (const path of ["/api/account", "/api/wallet", "/api/history", "/api/stream", "/api/rooms"]) assert.equal((await s.ask("GET", path)).status, 401, path);
     for (const path of ["/api/practice", "/api/wallet/demo", "/api/match/order", "/api/rooms/start"]) assert.equal((await s.ask("POST", path, { token: "x".repeat(43) })).status, 401, path);
     for (const path of ["/", "/data/dualtrading.db", "/../main.js", "/api/constructor", "/api/wallet/withdraw"]) assert.equal((await s.ask("GET", path, { token })).status, 404, path);
     assert.equal((await s.ask("GET", "/api/health", { headers: { Origin: "https://evil.example" } })).headers.get("access-control-allow-origin"), null);
@@ -400,21 +528,20 @@ describe("the web server", () => {
     assert.deepEqual(s.store.audit(), []);
   });
   test("two people play a whole evaluation", async (t) => {
-    const s = await online({ timing: { seconds: 3, lead: 300 } });
-    t.after(s.stop);
+    const markets = fakeMarkets(Date.now()), s = await online({ markets, timing: { seconds: 3, lead: 300 } });
+    const moving = setInterval(() => markets.nas.step(Date.now()), 200);
+    t.after(() => { clearInterval(moving); return s.stop(); });
     const people = await Promise.all(["Teshi", "Kanin"].map(async (name) => (await s.ask("POST", "/api/account", { body: { name, password: "correct horse" } })).body));
     const pages = await Promise.all(people.map((p) => s.listen(p.token)));
     await Promise.all(people.map((p) => s.ask("POST", "/api/wait", { token: p.token, body: { fee: 20 } })));
-    await Promise.all(pages.map((p) => p.until("bars")));
-    const charts = await Promise.all(people.map((p) => s.ask("GET", "/api/match/chart", { token: p.token })));
-    assert.deepEqual(charts[0].body, charts[1].body);
+    await Promise.all(pages.map((p) => p.until("scores")));
     // Five orders at the same moment are all counted, once each.
     const orders = await Promise.all(Array.from({ length: 5 }, () => s.ask("POST", "/api/match/order", { token: people[0].token, body: { side: 1, quantity: 1 } })));
     assert.deepEqual(orders.map((o) => o.body.position).sort(), [1, 2, 3, 4, 5]);
     const results = await Promise.all(pages.map((p) => p.until("result")));
-    const bars = pages.map((p) => p.heard.filter((m) => m.t === "bars").flatMap((m) => m.bars));
-    assert.equal(bars[0].length, 7); // 3 seconds at 400 ms
-    assert.deepEqual(bars[0], bars[1]);
+    const prices = pages.map((p) => p.heard.filter((m) => m.t === "price"));
+    assert.ok(prices[0].length > 8);
+    assert.deepEqual(prices[0], prices[1]);
     assert.deepEqual(results.map((r) => r.traders.length), [2, 2]);
     assert.equal((await s.ask("GET", "/api/history", { token: people[0].token })).body.length, 1);
     assert.deepEqual(s.store.audit(), []);
