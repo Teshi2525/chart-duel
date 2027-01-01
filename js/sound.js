@@ -1,15 +1,15 @@
-// Every sound on the site, made from scratch in code: a low humming choir,
-// temple drums, coins and brush strokes. There are no audio files, and the
-// music is our own.
+// Turns the site's sound on and off, and holds the choir and drum heard at the
+// entrance. The other themes' music and every effect are in music.js. All of it
+// is our own, made in code: there are no audio files.
 const Sound = {
   KEY: "dualtrading-sound",
-  data: { music: true, effects: true, volume: 0.7 },
+  data: { music: true, effects: true, inMatch: true, volume: 0.7 },
   ctx: null,
 
   load() {
     try {
       const saved = JSON.parse(localStorage.getItem(this.KEY));
-      for (const key of ["music", "effects"]) if (typeof saved?.[key] === "boolean") this.data[key] = saved[key];
+      for (const key of ["music", "effects", "inMatch"]) if (typeof saved?.[key] === "boolean") this.data[key] = saved[key];
       if (Number.isFinite(saved?.volume)) this.data.volume = Math.min(1, Math.max(0, saved.volume));
     } catch { /* use the defaults */ }
   },
@@ -39,28 +39,31 @@ const Sound = {
 
   // ---------- Music ----------
 
-  // The entrance: a drum, then the choir rising out of a hum.
+  // The entrance: a drum, then the theme's music rising out of it.
   enter() {
     if (!this.data.music || this.playing || !this.wake()) return;
     const now = this.ctx.currentTime + 0.03;
     drum(this.hall, now, 1);
     drum(this.hall, now + 1.5, 0.5);
     drum(this.hall, now + 1.85, 0.75);
-    this.startChoir(now + 0.1);
+    this.startMusic(now + (Look.data.theme === "ink" ? 0.1 : 2.1));
   },
-  startChoir(at) {
-    if (this.playing) return;
-    this.playing = true;
-    this.choirVolume = this.ctx.createGain();
-    this.choirVolume.connect(this.hall.input);
-    let next = at, index = 0;
+  // Plays a theme's music until stopMusic(). During a match it is quieter.
+  startMusic(at = 0, { theme = Look.data.theme, quiet = false } = {}) {
+    if (this.playing || !this.data.music || !this.wake()) return;
+    const score = SCORES[theme];
+    this.playing = { theme, quiet };
+    const band = this.band = new Band(this.ctx, this.hall, score.level * (quiet ? score.match : 1), score.echo);
+    band.dry.gain.value = score.dry;
+    band.dry.connect(this.master);
+    let next = Math.max(at, this.ctx.currentTime + 0.05), bar = 0;
     const plan = () => {
-      // Write a few seconds ahead, so the music never stutters.
+      // Write a few seconds ahead, so the music never stutters. After a pause,
+      // carry on from now rather than rushing to catch up.
+      if (next < this.ctx.currentTime) next = this.ctx.currentTime + 0.05;
       while (next < this.ctx.currentTime + 4) {
-        singChord(this.ctx, this.choirVolume, next, CHOIR[index % CHOIR.length], index === 0);
-        if (index % 4 === 3) drum(this.hall, next + 3.5, 0.35);
-        next += BREATH;
-        index++;
+        score.play(band, next, bar++);
+        next += score.beat * score.beats;
       }
     };
     plan();
@@ -68,11 +71,16 @@ const Sound = {
   },
   stopMusic(seconds = 1.5) {
     if (!this.playing) return;
-    this.playing = false;
+    this.playing = null;
     clearInterval(this.timer);
-    const gone = this.choirVolume;
-    gone.gain.setTargetAtTime(0, this.ctx.currentTime, seconds / 4);
-    setTimeout(() => gone.disconnect(), seconds * 2000);
+    this.band.end(seconds);
+  },
+  // Changes to another theme's music, if music is playing.
+  follow(theme) {
+    if (!this.playing || this.playing.theme === theme) return;
+    const { quiet } = this.playing;
+    this.stopMusic(0.8);
+    this.startMusic(this.ctx.currentTime + 0.4, { theme, quiet });
   },
 
   // ---------- Effects ----------
@@ -91,24 +99,16 @@ const Sound = {
       tone.stop(now + 0.4);
     }
   },
-  drum(strength = 0.7) {
-    if (this.data.effects && this.wake()) drum(this.hall, this.ctx.currentTime + 0.01, strength);
-  },
-  brush() {
-    if (!this.data.effects || !this.ctx || this.ctx.state !== "running") return;
-    const now = this.ctx.currentTime;
-    const noise = this.ctx.createBufferSource(), tone = this.ctx.createBiquadFilter(), gain = this.ctx.createGain();
-    noise.buffer = this.hall.noise;
-    tone.type = "bandpass";
-    tone.Q.value = 0.8;
-    tone.frequency.setValueAtTime(900, now);
-    tone.frequency.exponentialRampToValueAtTime(3200, now + 0.22);
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.07, now + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
-    noise.connect(tone).connect(gain).connect(this.master);
-    noise.start(now, Math.random());
-    noise.stop(now + 0.32);
+  // name is point, choose, trade, win or lose. side is 1 to buy, -1 to sell.
+  play(name, side = 1) {
+    // Pointing isn't a click, so it can't be what wakes the sound up.
+    if (!this.data.effects || (name === "point" && this.ctx?.state !== "running") || !this.wake()) return;
+    if (!this.kit) {
+      this.kit = new Band(this.ctx, this.hall, 1, 0.3);
+      this.kit.dry.connect(this.master);
+    }
+    this.kit.out.gain.value = EFFECT_LEVELS[Look.data.theme];
+    EFFECTS[Look.data.theme][name](this.kit, this.ctx.currentTime + 0.01, side);
   },
 };
 

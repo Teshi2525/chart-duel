@@ -6,6 +6,7 @@ class Desk {
     this.stopper = new AbortController();
     this.chartBox = root.querySelector("#chart");
     this.view = new ChartView(this.chartBox, market);
+    this.scene = new Scene(this.chartBox, { dim: true });
     this.indicators = new Indicators(this.view, () => this.indicatorsChanged());
     this.restoring = true;
   }
@@ -45,6 +46,7 @@ class Desk {
 
   applyStyle(save = true) {
     this.view.restyle();
+    this.scene.show(this.view.theme.scene);
     this.chartBox.style.setProperty("--chart-text", this.view.theme.text);
     this.chartBox.style.setProperty("--chart-bg", this.view.theme.bg);
     if (this.drawings) this.drawings.dirty = true;
@@ -59,12 +61,16 @@ class Desk {
   }
 
   styleMenu(anchor) {
-    const themes = el("div", { class: "menu-row" }, ...Object.entries(THEMES).map(([id, theme]) => el("button", {
-      type: "button", class: "text-button",
+    const themes = el("div", { class: "menu-row wraps" }, ...backgrounds().map(([id, theme]) => el("button", {
+      type: "button", class: "text-button", "aria-pressed": String(Layout.data.theme === id && !Layout.data.colors.bg),
       onclick: () => { Layout.data.theme = id; Layout.data.colors = {}; this.applyStyle(); closeMenu(); this.styleMenu(anchor); },
     }, theme.label)));
+    const dim = el("label", { class: "field" }, "Darken the picture", el("input", {
+      type: "range", min: 0, max: 90, value: Look.data.dim,
+      oninput: (e) => { Look.data.dim = Number(e.target.value); Look.save(); this.applyStyle(); },
+    }));
     const now = this.view.theme;
-    const pickers = [["bg", "Background"], ["up", "Rising candles"], ["down", "Falling candles"]].map(([key, label]) =>
+    const pickers = [["bg", "Plain background color"], ["up", "Rising candles"], ["down", "Falling candles"]].map(([key, label]) =>
       el("label", { class: "field" }, label, el("input", {
         type: "color", value: now[key],
         oninput: (e) => { Layout.data.colors[key] = e.target.value; this.applyStyle(); },
@@ -73,7 +79,7 @@ class Desk {
       type: "checkbox", checked: Layout.data.grid,
       onchange: (e) => { Layout.data.grid = e.target.checked; this.applyStyle(); },
     }));
-    showMenu(anchor, themes, ...pickers, grid);
+    showMenu(anchor, themes, now.scene ? dim : null, ...pickers, grid);
   }
 
   // ---------- Indicators ----------
@@ -230,6 +236,7 @@ class Desk {
     closeMenu();
     for (const dialog of document.querySelectorAll("dialog.window")) dialog.remove();
     this.indicators.destroy();
+    this.scene.destroy();
     this.view.destroy();
   }
 }

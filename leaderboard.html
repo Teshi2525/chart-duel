@@ -4,15 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leaderboard: DualTrading</title>
+  <script src="js/look.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Yuji+Boku&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/pages.css">
   <script src="js/site.js" defer></script>
+  <script src="js/scenes.js" defer></script>
   <script src="js/leaderboard.js" defer></script>
 </head>
 <body data-page="leaderboard">
+  <div id="page-scene" aria-hidden="true"></div>
   <div id="site-header"></div>
 
   <main class="wrap board-page">
@@ -22,7 +26,7 @@
       <div class="awards" id="awards"></div>
       <p><a class="button red" href="play.html">Climb higher</a></p>
     </div>
-    <section class="sheet standings" aria-label="Standings">
+    <section class="panel standings" aria-label="Standings">
       <table>
         <thead><tr><th>Place</th><th>Trader</th><th>Rating</th></tr></thead>
         <tbody id="standings"></tbody>

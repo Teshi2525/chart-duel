@@ -9,15 +9,21 @@ function addChoices(boxId, name, values, chosen, label) {
 addChoices("stakes", "stake", STAKES, Layout.data.stake, (v) => `$${v}`);
 addChoices("lengths", "length", LENGTHS, Layout.data.minutes, (v) => `${v} min`);
 
-const painting = new KoiPainting($("painting"));
-Object.assign(painting, { night: true, ringDrawn: 1, speed: 0.1, place: { x: 1, y: 0.56, size: 0.36 } });
-painting.began -= 5000; // skip the arrival seen at the entrance
+// The koi swim beside the lobby in the Yin Yang theme. Every other theme shows
+// its own picture there instead (see scenes.js).
+const koi = Look.data.theme === "ink" ? new KoiPainting($("painting")) : null;
+if (koi) {
+  Object.assign(koi, { night: true, ringDrawn: 1, speed: 0.1, place: { x: 0.97, y: 0.56, size: 0.36 } });
+  koi.began -= 5000; // skip the arrival seen at the entrance
+}
 const roomForKoi = matchMedia("(min-width: 60.01rem)");
+const restKoi = () => { if (koi) koi.paused = !!match || !roomForKoi.matches; };
+roomForKoi.addEventListener("change", restKoi);
 
 function showOnly(id) {
   for (const section of ["lobby", "match", "result"]) $(section).hidden = section !== id;
   document.body.classList.toggle("trading", id === "match");
-  painting.paused = id === "match" || !roomForKoi.matches;
+  restKoi();
   scrollTo(0, 0);
 }
 
@@ -33,8 +39,7 @@ function meetRival() {
   $("rival-line").textContent = `${rival.name} is waiting. Rating ${rival.rating}, yours ${rating}. This is practice, so they're a bot and the money is pretend.`;
 }
 meetRival();
-painting.paused = !roomForKoi.matches;
-roomForKoi.addEventListener("change", () => { painting.paused = !!match || !roomForKoi.matches; });
+restKoi();
 
 const setups = Presets.all();
 $("setup").append(new Option("What I used last", ""), ...setups.map((p) => new Option(p.name, p.id)));
@@ -65,7 +70,6 @@ $("free-chart").addEventListener("click", () => { if (chartReady()) start(0, 0);
 
 // A length of 0 means a free chart: no timer, no bot and nothing at stake.
 function start(stake, minutes) {
-  showOnly("match");
   const now = Date.now();
   const market = new Market(crypto.getRandomValues(new Uint32Array(1))[0]);
   match = {
@@ -73,10 +77,12 @@ function start(stake, minutes) {
     started: now, ends: now + minutes * 60000, played: 0,
     totalTicks: minutes ? (minutes * 60000) / TICK_MS : Infinity,
   };
+  showOnly("match");
   match.terminal = new Terminal($("match"), market);
   match.rival = rival;
   $("rival-name").textContent = `${rival.name} (bot)`;
-  if (minutes) Sound.drum(0.9);
+  Sound.play("choose");
+  matchMusic();
   $("bot-score").hidden = match.free;
   $("leave").textContent = match.free ? "Exit" : "Leave";
   $("chart-badge").textContent = match.free ? "No timer" : "Practice";
@@ -85,6 +91,21 @@ function start(stake, minutes) {
   updateScores();
   match.timer = setInterval(step, TICK_MS);
 }
+
+// Quiet music while you trade, if you want it.
+function matchMusic() {
+  const on = Sound.data.music && Sound.data.inMatch;
+  if (on) Sound.startMusic(0, { quiet: true }); else Sound.stopMusic(0.6);
+  $("match-sound").textContent = on ? "Music on" : "Music off";
+  $("match-sound").setAttribute("aria-pressed", String(on));
+}
+$("match-sound").addEventListener("click", () => {
+  const on = Sound.data.music && Sound.data.inMatch;
+  Sound.data.inMatch = !on;
+  if (!on) Sound.data.music = true;
+  Sound.save();
+  matchMusic();
+});
 
 function step() {
   // Browsers slow down background tabs, so catch up using the real clock.
@@ -130,8 +151,10 @@ $("quantity").addEventListener("change", (event) => {
 function order(side) {
   if (!match) return;
   const { me, market } = match;
+  const before = me.position;
   if (side) me.trade(side * clampQuantity($("quantity").value), market.price);
   else me.flatten(market.price);
+  if (me.position !== before) Sound.play("trade", Math.sign(me.position - before));
   updatePosition();
   updateScores();
 }
@@ -162,6 +185,7 @@ document.addEventListener("keydown", (event) => {
 
 function cleanUp() {
   clearInterval(match.timer);
+  Sound.stopMusic(1);
   match.terminal.destroy();
   match = null;
 }
@@ -178,7 +202,7 @@ function endMatch(left = false) {
   Wallet.record({ result, rival: foe, stake, mine, theirs, change: payout - stake });
   const { rating, streak } = Wallet.read().stats;
   cleanUp();
-  Sound.drum(result === "Won" ? 1 : 0.5);
+  Sound.play({ Won: "win", Lost: "lose", Tied: "choose" }[result]);
 
   $("result-title").textContent = { Won: "You won", Lost: "You lost", Tied: "It's a tie" }[result];
   $("result-text").textContent = left ? `You left early, so your ${money(stake)} stake goes to ${foe}.`

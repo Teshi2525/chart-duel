@@ -78,7 +78,7 @@ function showMenu(anchor, ...content) {
   const again = openMenu?.anchor === anchor;
   closeMenu();
   if (again) return;
-  const node = el("div", { class: "menu", "data-ui": "" }, ...content);
+  const node = el("div", { class: "menu", "data-ui": "" }, ...content.filter(Boolean));
   document.body.append(node);
   const a = anchor.getBoundingClientRect(), m = node.getBoundingClientRect();
   const beside = anchor.closest(".tool-rail");

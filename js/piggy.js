@@ -9,10 +9,15 @@ class Piggy {
     host.innerHTML = `
       <button type="button" class="piggy">
         <svg viewBox="0 0 330 262" aria-hidden="true">
+          <defs>
+            <radialGradient id="pig-glass" cx=".36" cy=".22" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".13"/></radialGradient>
+            <radialGradient id="pig-coin" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe9b0"/><stop offset=".5" stop-color="#d9a441"/><stop offset="1" stop-color="#94661f"/></radialGradient>
+          </defs>
           <g class="pig-back">
             <path d="M48 132c-22 2-32-16-20-26 9-7 19 1 14 10-5 8-20 3-24-8"/>
             <path d="M92 204l-6 42 30 2 6-28M206 220l8 28 30-4-8-40"/>
           </g>
+          <path class="pig-shade" d="M46 140c0-52 50-86 112-86 30 0 54 7 72 20 12-14 24-20 38-22-3 16-4 28-2 42 12 10 20 22 24 36 14 1 20 8 20 26s-6 26-20 27c-14 26-52 46-112 46C96 229 46 194 46 140z"/>
           <path class="pig-glass" d="M46 140c0-52 50-86 112-86 30 0 54 7 72 20 12-14 24-20 38-22-3 16-4 28-2 42 12 10 20 22 24 36 14 1 20 8 20 26s-6 26-20 27c-14 26-52 46-112 46C96 229 46 194 46 140z"/>
           <g class="coins"></g>
           <g class="pig-front">
@@ -41,7 +46,7 @@ class Piggy {
   set(balance, settled = false) {
     const text = money(Math.round(balance));
     this.label.textContent = text;
-    this.label.style.fontSize = `${Math.min(60, 320 / text.length)}px`;
+    this.label.style.fontSize = `${Math.min(50, 290 / text.length)}px`;
     this.button.setAttribute("aria-label", `Piggy bank. Your demo balance is ${text}. Press to shake it.`);
     const want = Piggy.countFor(balance);
     while (this.coins.length > want) this.coins.pop().node.remove();
@@ -101,7 +106,7 @@ class Piggy {
     this.button.classList.remove("hop");
     void this.button.offsetWidth; // restarts the hop animation
     this.button.classList.add("hop");
-    for (let i = 0; i < 4; i++) setTimeout(() => typeof Sound !== "undefined" && Sound.coin(0.8), i * 70);
+    for (let i = 0; i < 4; i++) setTimeout(() => Sound.coin(0.8), i * 70);
     this.run();
   }
 
@@ -183,7 +188,7 @@ class Piggy {
     }
     if (!silent && knock > 150 && performance.now() - this.lastClink > 55) {
       this.lastClink = performance.now();
-      if (typeof Sound !== "undefined" && Sound.ctx) Sound.coin(Math.min(1, knock / 600));
+      if (Sound.ctx) Sound.coin(Math.min(1, knock / 600));
     }
   }
 

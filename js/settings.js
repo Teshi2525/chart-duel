@@ -44,11 +44,23 @@ function showControls() {
   const d = Layout.data, t = d.tools;
   const saveTool = (key) => (value) => { t[key] = value; Layout.save(); };
 
+  const plain = color(d.colors.bg || THEMES[d.theme].bg, (v) => { d.colors.bg = v; restyle(); });
+  plain.addEventListener("change", showControls);
+  byId("background-fields").replaceChildren(
+    row("Background", pickOne([...(d.colors.bg ? [["color", "My own color"]] : []), ...backgrounds().map(([id, theme]) => [id, theme.label])],
+      d.colors.bg ? "color" : d.theme, (v) => { d.theme = v; d.colors = {}; restyle(); showControls(); })),
+    row("Or one plain color", plain),
+    ...(THEMES[d.theme].scene && !d.colors.bg ? [
+      row("Darken the picture", el("input", { type: "range", min: 0, max: 90, value: Look.data.dim, oninput: (e) => { Look.data.dim = Number(e.target.value); Look.save(); preview?.applyStyle(); } })),
+      row("Movement", tick(Look.data.motion, (v) => { Look.data.motion = v; Look.save(); preview?.applyStyle(); })),
+    ] : []),
+  );
+  byId("remove-picture").hidden = !Look.picture();
+
   byId("chart-fields").replaceChildren(
     row("Timeframe", pickOne(TIMEFRAMES.map(([name]) => [name, name]), d.timeframe, (v) => { d.timeframe = v; Layout.save(); preview?.setTimeframe(v); })),
     row("Type", pickOne(Object.entries(CHART_TYPES), d.type, (v) => { d.type = v; restyle(); })),
-    row("Theme", pickOne(Object.entries(THEMES).map(([id, theme]) => [id, theme.label]), d.theme, (v) => { d.theme = v; d.colors = {}; restyle(); showControls(); })),
-    ...[["bg", "Background"], ["up", "Rising candles"], ["down", "Falling candles"]].map(([key, label]) =>
+    ...[["up", "Rising candles"], ["down", "Falling candles"]].map(([key, label]) =>
       row(label, color(d.colors[key] || THEMES[d.theme][key], (v) => { d.colors[key] = v; restyle(); }))),
     row("Grid lines", tick(d.grid, (v) => { d.grid = v; restyle(); })),
   );
@@ -93,8 +105,9 @@ function showControls() {
   const volume = el("input", { type: "range", min: 0, max: 100, value: Math.round(Sound.data.volume * 100), oninput: (e) => { Sound.data.volume = e.target.value / 100; Sound.save(); } });
   byId("sound-fields").replaceChildren(
     row("Volume", volume),
-    row("Music", tick(Sound.data.music, (v) => { Sound.data.music = v; Sound.save(); if (!v) Sound.stopMusic(0.5); })),
-    row("Drums, coins and brushes", tick(Sound.data.effects, (v) => { Sound.data.effects = v; Sound.save(); })),
+    row("Music", tick(Sound.data.music, (v) => { Sound.data.music = v; Sound.save(); if (!v) { Sound.stopMusic(0.5); showListening(); } })),
+    row("Music during a match", tick(Sound.data.inMatch, (v) => { Sound.data.inMatch = v; Sound.save(); })),
+    row("Sound effects", tick(Sound.data.effects, (v) => { Sound.data.effects = v; Sound.save(); })),
   );
 }
 
@@ -145,10 +158,72 @@ byId("preset-form").addEventListener("submit", (event) => {
 byId("add-indicator").addEventListener("click", () => preview?.openIndicators());
 byId("write-indicator").addEventListener("click", () => preview?.openEditor());
 
+// ---------- Theme ----------
+
 const listen = byId("sound-test");
+function showListening() { listen.textContent = Sound.playing ? "Stop the music" : "Hear the music"; }
 listen.addEventListener("click", () => {
-  if (Sound.playing) { Sound.stopMusic(0.5); listen.textContent = "Hear it"; return; }
-  if (Sound.data.music) { Sound.enter(); listen.textContent = "Stop"; } else Sound.drum(0.9);
+  if (Sound.playing) Sound.stopMusic(0.5);
+  else {
+    if (!Sound.data.music) { Sound.data.music = true; Sound.save(); showControls(); }
+    Sound.startMusic();
+  }
+  showListening();
+});
+
+function showThemes() {
+  byId("themes").replaceChildren(...Object.entries(Look.THEMES).map(([id, theme]) => el("button", {
+    type: "button", class: "theme-pick", "aria-pressed": String(Look.data.theme === id), "data-id": id, onclick: () => useTheme(id),
+  }, el("img", { src: `art/thumb-${id}.webp`, alt: "", width: 640, height: 400 }), el("strong", {}, theme.label), el("span", {}, theme.about))));
+}
+function useTheme(id) {
+  const old = { theme: Look.data.theme, chart: Layout.data.theme, colors: Layout.data.colors };
+  const set = (theme, chart, colors) => {
+    Look.data.theme = theme;
+    Look.save();
+    Layout.data.theme = chart;
+    Layout.data.colors = colors;
+    restyle();
+    showControls();
+    for (const pick of document.querySelectorAll(".theme-pick")) pick.setAttribute("aria-pressed", String(pick.dataset.id === theme));
+    Sound.play("choose");
+    if (Sound.playing) Sound.follow(theme); else Sound.startMusic(Sound.ctx ? Sound.ctx.currentTime + 0.6 : 0);
+    showListening();
+  };
+  set(id, Look.THEMES[id].chart, {});
+  const message = byId("theme-message");
+  message.textContent = `Using ${Look.THEMES[id].label}.`;
+  if (old.theme !== id) message.append(" ", el("button", { type: "button", class: "link-button", onclick: () => {
+    set(old.theme, old.chart, old.colors);
+    message.textContent = "Your old theme is back.";
+  } }, "Undo"));
+}
+
+// ---------- Your own picture ----------
+
+const pictureFile = byId("picture-file");
+byId("add-picture").addEventListener("click", () => pictureFile.click());
+pictureFile.addEventListener("change", async () => {
+  const file = pictureFile.files[0];
+  pictureFile.value = "";
+  if (!file) return;
+  const message = byId("picture-message");
+  message.textContent = "Getting it ready...";
+  try {
+    await Look.usePicture(file);
+    Layout.data.theme = "picture";
+    Layout.data.colors = {};
+    restyle();
+    showControls();
+    message.textContent = "Your picture is behind the chart. It stays in this browser.";
+  } catch (error) { message.textContent = error.message; }
+});
+byId("remove-picture").addEventListener("click", () => {
+  Look.removePicture();
+  if (Layout.data.theme === "picture") Layout.data.theme = "space";
+  restyle();
+  showControls();
+  byId("picture-message").textContent = "Your picture is removed.";
 });
 
 const resetAll = byId("reset-all");
@@ -160,5 +235,6 @@ resetAll.addEventListener("click", () => {
   byId("preset-form").scrollIntoView({ block: "center" });
 });
 
+showThemes();
 showPresets();
 showControls();

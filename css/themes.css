@@ -1,0 +1,77 @@
+/* The colors of each theme, and the painted scenes. The theme is chosen in
+   Settings and put on <html data-theme> by js/look.js.
+
+   --ink     page background      --seal        main buttons and "you"
+   --ink-2   panels               --seal-text   words on top of --seal
+   --ink-3   quiet lines          --seal-light  small colored words
+   --paper   words                --metal       fine lines, numbers, the cup */
+:root {
+  --ink: #0d0b0a; --ink-2: #181310; --ink-3: #3a3029;
+  --paper: #efe7d8; --paper-dim: #b3a793;
+  --seal: #b3301d; --seal-text: #fff6ea; --seal-light: #ff8a70;
+  --metal: #d8b26e;
+}
+[data-theme="space"] {
+  --ink: #0a0c1a; --ink-2: #131730; --ink-3: #333a62;
+  --paper: #eceefb; --paper-dim: #a9b0d2;
+  --seal: #5668e0; --seal-text: #fff; --seal-light: #a9b6ff;
+  --metal: #e0c9a6;
+}
+[data-theme="samurai"] {
+  --ink: #110506; --ink-2: #210a0b; --ink-3: #54211f;
+  --paper: #f6e9d8; --paper-dim: #c4a294;
+  --seal: #b8141b; --seal-text: #fff3e6; --seal-light: #ff8073;
+  --metal: #dcab5c;
+}
+[data-theme="wallstreet"] {
+  --ink: #07111b; --ink-2: #0d1e2d; --ink-3: #2a4357;
+  --paper: #f3f0e5; --paper-dim: #a5b5bf;
+  --seal: #1b7a4c; --seal-text: #f4fff8; --seal-light: #7fdcaa;
+  --metal: #e2be66;
+}
+[data-theme="anime"] {
+  --ink: #17103a; --ink-2: #241a54; --ink-3: #4c3f8a;
+  --paper: #fff1f6; --paper-dim: #c9b9e6;
+  --seal: #ff78a9; --seal-text: #2b0a24; --seal-light: #ffa9c8;
+  --metal: #8fe9e0;
+}
+[data-theme="pirate"] {
+  --ink: #05202c; --ink-2: #0a3140; --ink-3: #27586a;
+  --paper: #fdf3df; --paper-dim: #a9c7c9;
+  --seal: #c2402a; --seal-text: #fff6e8; --seal-light: #ffa183;
+  --metal: #f0c566;
+}
+
+/* ---------- Scenes ---------- */
+.scene { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.scene-stage { position: absolute; }
+.scene-back { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.scene-back.own { object-fit: cover; }
+.scene-part { position: absolute; display: block; height: auto; }
+.scene canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.scene.dimmed::after { content: ""; position: absolute; inset: 0; background: rgb(7 8 14 / var(--dim, .58)); }
+
+.scene-part.float { transform: rotate(8deg); }
+.moving .float { animation: float 17s ease-in-out infinite alternate; }
+@keyframes float {
+  0% { transform: translate(-1.5%, 3%) rotate(5deg); }
+  50% { transform: translate(1%, -2%) rotate(9deg); }
+  100% { transform: translate(2.5%, 2%) rotate(12deg); }
+}
+.scene-part.breathe { transform-origin: 50% 100%; }
+.moving .breathe { animation: breathe-in 5.5s ease-in-out infinite alternate; }
+@keyframes breathe-in { to { transform: scale(1.008, 1.013); } }
+.moving .moor { animation: moor 9s ease-in-out infinite alternate; }
+@keyframes moor { from { transform: translateY(-.5%) rotate(-.25deg); } to { transform: translateY(1%) rotate(.3deg); } }
+.scene-part.sail { transform-origin: 50% 85%; }
+.moving .sail { animation: sail 6.5s ease-in-out infinite alternate; }
+@keyframes sail { from { transform: translateY(-.8%) rotate(-1.5deg); } to { transform: translateY(1.4%) rotate(1.6deg); } }
+.moving .swell { animation: swell 7.5s ease-in-out infinite alternate; }
+@keyframes swell { from { transform: translate(-1.6%, 0); } to { transform: translate(1.6%, 5%); } }
+
+/* The theme's picture, far behind the inner pages */
+#page-scene { position: fixed; inset: 0; z-index: -1; }
+#page-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(from var(--ink) r g b / .93) 35%, rgb(from var(--ink) r g b / .66)); }
+[data-page="play"] #page-scene::after { background: linear-gradient(90deg, rgb(from var(--ink) r g b / .94) 30%, rgb(from var(--ink) r g b / .1) 75%); }
+body.trading #page-scene { display: none; }
+@media (max-width: 60rem) { #page-scene::after, [data-page="play"] #page-scene::after { background: rgb(from var(--ink) r g b / .9); } }

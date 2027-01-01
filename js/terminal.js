@@ -61,7 +61,7 @@ class Terminal extends Desk {
       el("span", { class: "divider" }),
       el("button", { type: "button", class: "text-button", onclick: () => this.openIndicators() }, icon("indicators"), "Indicators"),
       el("button", { type: "button", class: "text-button", onclick: (e) => this.presetMenu(e.currentTarget) }, "Presets"),
-      iconButton("settings", "Chart colors", (e) => this.styleMenu(e.currentTarget)),
+      iconButton("settings", "Background and colors", (e) => this.styleMenu(e.currentTarget)),
       iconButton("reset", "Reset view", () => this.view.resetView()),
       el("span", { class: "divider" }), this.undoButton, this.redoButton,
     );

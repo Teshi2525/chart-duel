@@ -4,6 +4,8 @@ const gate = document.getElementById("gate");
 const menu = document.getElementById("menu");
 const spill = document.getElementById("spill");
 const calm = painting.calm;
+const themed = Look.data.theme !== "ink"; // the other themes have a painted scene instead of the koi
+let scene = null;
 let piggy = null;
 let entering = false;
 
@@ -12,12 +14,13 @@ let entering = false;
 if (matchMedia("(pointer: coarse)").matches) document.getElementById("enter").textContent = "Tap anywhere to enter";
 
 gate.addEventListener("click", (event) => {
+  if (event.target.closest("a")) return; // reading the terms isn't agreeing to them
   // A key press on the button has no position, so spill from the middle.
   const inside = event.clientX || event.clientY;
   enter(inside ? event.clientX : innerWidth / 2, inside ? event.clientY : innerHeight / 2);
 });
 document.addEventListener("keydown", (event) => {
-  if (!gate.hidden && !entering && ["Enter", " "].includes(event.key) && event.target.id !== "sound-toggle") {
+  if (!gate.hidden && !entering && ["Enter", " "].includes(event.key) && !event.target.closest("a, #sound-toggle")) {
     event.preventDefault();
     enter(innerWidth / 2, innerHeight / 2);
   }
@@ -26,13 +29,14 @@ document.addEventListener("keydown", (event) => {
 function enter(x, y) {
   if (entering) return;
   entering = true;
+  Terms.agree();
   Sound.enter();
   history.replaceState(null, "", "#menu");
   document.body.classList.add("leaving");
   if (calm) { openMenu(); return; }
   painting.ripple(x, y, 1.6);
   painting.speed = 1.5;
-  setTimeout(() => spillInk(spill, x, y, "#100e0d", 1.9, () => {
+  setTimeout(() => spillInk(spill, x, y, getComputedStyle(document.documentElement).getPropertyValue("--ink").trim(), 1.9, () => {
     openMenu();
     painting.speed = 1.1;
     spill.style.transition = "opacity 2.2s ease-in";
@@ -47,31 +51,42 @@ function openMenu() {
   gate.hidden = document.getElementById("title").hidden = true;
   menu.hidden = false;
   document.body.classList.add("night");
-  painting.night = true;
-  painting.place = innerWidth < 900 ? { x: 0.5, y: 0.36, size: 0.3 } : { x: 0.37, y: 0.53, size: 0.37 };
+  if (themed) {
+    painting.paused = true;
+    painting.canvas.hidden = true;
+  } else {
+    painting.night = true;
+    placeKoi();
+  }
+  const box = document.getElementById("menu-scene");
+  box.hidden = false;
+  scene ??= new Scene(box);
+  scene.show(themed ? Look.data.theme : "ink");
   piggy ??= new Piggy(document.getElementById("piggy"));
   fillRecords();
   void menu.offsetWidth; // lays the menu out first, so its parts can glide in
   menu.classList.add("shown");
   if (entering) document.querySelector(".option.play").focus({ preventScroll: true });
 }
-addEventListener("resize", () => { if (!menu.hidden) painting.place = innerWidth < 900 ? { x: 0.5, y: 0.36, size: 0.3 } : { x: 0.37, y: 0.53, size: 0.37 }; });
+function placeKoi() {
+  painting.place = innerWidth < 992 ? { x: 0.5, y: 0.34, size: 0.34 } : { x: 0.6, y: 0.47, size: 0.32 };
+}
+addEventListener("resize", () => { if (!menu.hidden) placeKoi(); });
 
 // Coming back from another page goes straight to the menu. Browsers block
-// sound until the first click, so the choir waits for one.
-if (location.hash === "#menu") {
+// sound until the first click, so the music waits for one.
+if (location.hash === "#menu" && Terms.agreed()) {
   painting.ringDrawn = 1;
   painting.began -= 5000;
   openMenu();
-  document.addEventListener("pointerdown", () => {
-    if (Sound.data.music && Sound.wake()) Sound.startChoir(Sound.ctx.currentTime + 0.1);
-  }, { once: true });
+  document.addEventListener("pointerdown", () => Sound.startMusic(), { once: true });
 }
 
 // ---------- Records ----------
 
 function fillRecords() {
   const { stats } = Wallet.read();
+  document.getElementById("now-theme").textContent = Look.THEMES[Look.data.theme].label;
   document.getElementById("wins").textContent = stats.wins;
   document.getElementById("wins-word").textContent = stats.wins === 1 ? "win" : "wins";
   document.getElementById("streak").textContent = stats.streak > 1 ? `${stats.streak} in a row` : stats.bestStreak > 1 ? `Best run: ${stats.bestStreak}` : "No streak yet";
@@ -97,12 +112,12 @@ function fillRecords() {
 
 // ---------- Moving around ----------
 
-for (const option of document.querySelectorAll(".option, .trophy")) {
-  option.addEventListener("pointerenter", () => Sound.brush());
+for (const option of document.querySelectorAll(".option, .trophy, .board a")) {
+  option.addEventListener("pointerenter", () => Sound.play("point"));
   option.addEventListener("click", (event) => {
     if (calm || event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
     event.preventDefault();
-    Sound.drum(0.8);
+    Sound.play("choose");
     Sound.stopMusic(0.6);
     painting.speed = 1.4;
     menu.classList.add("going");
@@ -112,8 +127,13 @@ for (const option of document.querySelectorAll(".option, .trophy")) {
 // If the browser's Back button shows this page again, bring the menu back.
 addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
+  // The theme may have been changed since this page was drawn.
+  const drawn = Look.data.theme;
+  Look.load();
+  if (Look.data.theme !== drawn) { location.reload(); return; }
   menu.classList.remove("going");
   painting.speed = 0.13;
+  Wallet.show();
   piggy?.set(Wallet.read().balance);
   fillRecords();
 });
@@ -131,7 +151,7 @@ soundToggle.addEventListener("click", () => {
   Sound.data.music = Sound.data.effects = on;
   Sound.save();
   if (!on) Sound.stopMusic(0.5);
-  else if (!menu.hidden && Sound.wake()) Sound.startChoir(Sound.ctx.currentTime + 0.1);
+  else if (!menu.hidden) Sound.startMusic();
   showSound();
 });
 showSound();

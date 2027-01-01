@@ -98,28 +98,13 @@ function money(amount, showPlus = false) {
   return `${sign}$${Math.abs(amount).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 }
 
-// ---------- Header, footer and ink filters ----------
+// ---------- Header and footer ----------
 
 const current = document.body.dataset.page;
 
-// "ink" roughens edges and leaves dry streaks, "ink-light" leaves fewer, and
-// "rough" only roughens.
+// "rough" gives the red seal its worn edge.
 document.body.insertAdjacentHTML("afterbegin", `
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <filter id="ink" x="-5%" y="-15%" width="110%" height="130%">
-      <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="8" result="waves"/>
-      <feDisplacementMap in="SourceGraphic" in2="waves" scale="7" xChannelSelector="R" yChannelSelector="G" result="edge"/>
-      <feTurbulence type="fractalNoise" baseFrequency=".025 .5" numOctaves="2" seed="3"/>
-      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -11 7.9" result="dry"/>
-      <feComposite in="edge" in2="dry" operator="in"/>
-    </filter>
-    <filter id="ink-light" x="-5%" y="-15%" width="110%" height="130%">
-      <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="3" seed="5" result="waves"/>
-      <feDisplacementMap in="SourceGraphic" in2="waves" scale="6" xChannelSelector="R" yChannelSelector="G" result="edge"/>
-      <feTurbulence type="fractalNoise" baseFrequency=".02 .7" numOctaves="2" seed="9"/>
-      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -12 9.3" result="dry"/>
-      <feComposite in="edge" in2="dry" operator="in"/>
-    </filter>
     <filter id="rough" x="-5%" y="-15%" width="110%" height="130%">
       <feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="3" seed="5"/>
       <feDisplacementMap in="SourceGraphic" scale="6" xChannelSelector="R" yChannelSelector="G"/>
@@ -146,6 +131,7 @@ if (footerSpot) {
     <footer class="site-footer">
       Practice version. Demo credits only, no real money. Charts by
       <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>.
+      <a href="terms.html">Terms and Conditions</a>
     </footer>`;
 }
 Wallet.show();

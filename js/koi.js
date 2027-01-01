@@ -9,7 +9,7 @@ class KoiPainting {
     this.ctx = canvas.getContext("2d");
     this.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.paused = false;
-    this.night = false;     // false: ink on paper. true: paper on ink.
+    this.night = false;     // false: ink on paper. true: gold and pearl on black lacquer.
     this.turn = 0.35;       // how far the pair has swum round
     this.speed = 0.16;      // turns slowly; goes up during the entrance
     this.ringDrawn = 0;     // 0 to 1 while the circle is being brushed
@@ -56,8 +56,8 @@ class KoiPainting {
     if (this.ripples.length > 12) this.ripples.shift();
   }
 
-  get ink() { return this.night ? [233, 225, 208] : [20, 17, 15]; }
-  get paper() { return this.night ? [16, 14, 13] : [233, 225, 208]; }
+  get ink() { return this.night ? [216, 178, 110] : [20, 17, 15]; }
+  get paper() { return this.night ? [13, 11, 10] : [233, 225, 208]; }
 
   step(now) {
     const dt = Math.min(0.05, (now - this.last) / 1000);
@@ -162,13 +162,13 @@ class KoiPainting {
   drawFish(R, dark, phase) {
     const { ctx } = this;
     const body = this.spine(R, phase);
-    const ink = [20, 17, 15], paper = this.night ? [233, 225, 208] : [247, 242, 230];
-    const fill = dark ? (this.night ? [34, 30, 28] : ink) : paper;
-    const other = dark ? paper : ink;
-    const edge = dark ? (this.night ? [233, 225, 208] : ink) : (this.night ? paper : ink);
+    const ink = [20, 17, 15], gold = [216, 178, 110], paper = this.night ? [240, 229, 206] : [247, 242, 230];
+    const fill = dark ? (this.night ? [24, 19, 15] : ink) : paper;
+    const other = dark ? (this.night ? gold : paper) : (this.night ? [120, 84, 32] : ink);
+    const edge = this.night ? gold : ink;
     const at = (s) => body[Math.min(body.length - 1, Math.round(s * (body.length - 1)))];
     const unit = R / 200;
-    const fine = this.night ? 0.45 : 1; // less detail at night, so the menu words stay readable
+    const fine = this.night ? 1.9 : 1; // gold leaf catches more light than ink
     ctx.lineCap = ctx.lineJoin = "round";
 
     this.drawTail(body, R, fill, edge, phase);
@@ -285,13 +285,13 @@ class KoiPainting {
     ctx.moveTo(x, y);
     for (const t of tips) ctx.lineTo(t.x, t.y);
     ctx.closePath();
-    ctx.fillStyle = rgba(fill, solid ? 1 : this.night ? 0.1 : 0.5);
+    ctx.fillStyle = rgba(fill, solid ? 1 : this.night ? 0.3 : 0.5);
     ctx.fill();
     tips.forEach((t, i) => {
       ctx.beginPath();
       ctx.moveTo(x, y);
       ctx.quadraticCurveTo(t.mx, t.my, t.x, t.y);
-      ctx.strokeStyle = rgba(edge, (i % (ribs - 1) ? 0.42 : 0.85) * (this.night ? 0.5 : 1));
+      ctx.strokeStyle = rgba(edge, (i % (ribs - 1) ? 0.42 : 0.85) * (this.night ? 0.85 : 1));
       ctx.lineWidth = (R / 200) * (i % (ribs - 1) ? 1.3 : 2.4);
       ctx.stroke();
     });

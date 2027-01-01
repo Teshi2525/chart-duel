@@ -4,14 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Settings: DualTrading</title>
+  <script src="js/look.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Yuji+Boku&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/terminal.css">
   <link rel="stylesheet" href="css/settings.css">
   <script src="js/site.js" defer></script>
+  <script src="js/scenes.js" defer></script>
   <script src="js/sound.js" defer></script>
+  <script src="js/music.js" defer></script>
   <!-- The integrity value makes the browser reject this file if it is ever altered. -->
   <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
           integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
@@ -26,11 +30,19 @@
   <script src="js/settings.js" defer></script>
 </head>
 <body data-page="settings">
+  <div id="page-scene" aria-hidden="true"></div>
   <div id="site-header"></div>
 
   <main class="wrap" id="settings">
     <h1>Settings</h1>
     <p class="lead">Get everything ready here, so your match time is for trading. Changes save as you make them.</p>
+
+    <section aria-labelledby="themes-title">
+      <h2 id="themes-title">Theme</h2>
+      <p class="muted">Each one changes the menu, the colors, the chart background, the music and the sound effects.</p>
+      <div class="theme-picks" id="themes"></div>
+      <p class="button-row"><button type="button" class="button secondary" id="sound-test">Hear the music</button> <span id="theme-message" class="message" role="status"></span></p>
+    </section>
 
     <div class="workbench">
       <section class="preview desk" aria-label="Live preview">
@@ -39,6 +51,17 @@
       </section>
 
       <div class="controls">
+        <section>
+          <h2>Chart background</h2>
+          <div id="background-fields" class="field-list"></div>
+          <p class="button-row">
+            <button type="button" class="button secondary" id="add-picture">Use my own picture</button>
+            <button type="button" class="link-button" id="remove-picture" hidden>Remove my picture</button>
+            <input type="file" id="picture-file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden>
+          </p>
+          <p id="picture-message" class="message" role="status"></p>
+        </section>
+
         <section>
           <h2>Presets</h2>
           <p class="muted">A preset remembers your chart, tools and indicators together. Pick one here, or switch during a match.</p>
@@ -81,7 +104,6 @@
         <section>
           <h2>Sound</h2>
           <div id="sound-fields" class="field-list"></div>
-          <p class="button-row"><button type="button" class="button secondary" id="sound-test">Hear it</button></p>
         </section>
 
         <p class="button-row"><button type="button" class="button secondary" id="reset-all">Reset chart and tools</button></p>

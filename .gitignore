@@ -4,3 +4,9 @@
 *.pem
 *.key
 .claude/settings.local.json
+
+# Pictures made while drawing the artwork. Only the finished ones in art/ are kept.
+art/source/*
+!art/source/*.py
+!art/source/*.html
+._*
