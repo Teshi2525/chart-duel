@@ -1,0 +1,22 @@
+// The Leaderboard page: your records, and where you stand among the bots.
+const { stats } = Wallet.read();
+const awards = [
+  ["Wins", stats.wins],
+  ["Streak", stats.streak],
+  ["Best streak", stats.bestStreak],
+  ["Best match", stats.bestScore === null ? "None" : money(stats.bestScore, true)],
+  ["Rating", stats.rating],
+];
+document.getElementById("awards").append(...awards.map(([name, value]) => {
+  const award = document.createElement("p");
+  const number = document.createElement("strong");
+  number.textContent = value;
+  award.append(number, ` ${name}`);
+  return award;
+}));
+document.getElementById("standings").append(...standings().map((row) => {
+  const line = document.createElement("tr");
+  if (row.you) line.className = "you";
+  for (const text of [row.place, row.you ? "You" : `${row.name} (bot)`, row.rating]) line.insertCell().textContent = text;
+  return line;
+}));

@@ -3,11 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Rules: Chart Duel</title>
+  <title>Rules: DualTrading</title>
+  <script src="js/look.js" data-open></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/themes.css">
   <script src="js/site.js" defer></script>
+  <script src="js/scenes.js" defer></script>
 </head>
 <body data-page="rules">
+  <div id="page-scene" aria-hidden="true"></div>
   <div id="site-header"></div>
 
   <main class="wrap prose">
@@ -31,8 +38,15 @@
       <li>Leaving during a match forfeits your stake.</li>
     </ul>
 
+    <h2>Rating and streaks</h2>
+    <ul>
+      <li>You start at 1000. Winning raises your rating and losing lowers it.</li>
+      <li>Beating a higher-rated rival is worth more.</li>
+      <li>A streak is wins in a row. A loss ends it, and a tie doesn't.</li>
+    </ul>
+
     <h2>Practice mode</h2>
-    <p>The opponent is a bot, the chart is computer-generated and the credits are pretend. Results here don't predict results in a real market.</p>
+    <p>Your opponent is a bot with a made-up name and rating. The chart is computer-generated and the credits are pretend. Results here don't predict results in a real market.</p>
   </main>
 
   <div id="site-footer"></div>

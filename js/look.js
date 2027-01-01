@@ -1,0 +1,73 @@
+// The site's theme, and whether the visitor has agreed to the terms. Loaded in
+// the head of every page, before anything is drawn, so the colors never flash.
+//
+// A theme's colors are in css/themes.css, its picture in scenes.js and its
+// sounds in music.js. "chart" is the chart background that comes with it.
+const Look = {
+  KEY: "dualtrading-look",
+  PICTURE: "dualtrading-picture",
+  THEMES: {
+    ink: { label: "Yin Yang", about: "Gold koi, a low choir and temple drums", chart: "space" },
+    space: { label: "Deep space", about: "Slow chords and a distant radio", chart: "space" },
+    samurai: { label: "Red samurai", about: "Taiko, koto, bamboo flute and drawn steel", chart: "samurai" },
+    wallstreet: { label: "Wall Street", about: "Swinging lounge jazz and a busy cash register", chart: "wallstreet" },
+    anime: { label: "Anime nights", about: "Bright city pop and a music box", chart: "anime" },
+    pirate: { label: "High seas", about: "A squeezebox shanty and the ship's bell", chart: "pirate" },
+  },
+  // dim is how dark the chart background is made, out of 100.
+  data: { theme: "ink", dim: 58, motion: true },
+
+  load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.KEY));
+      if (Object.hasOwn(this.THEMES, saved?.theme)) this.data.theme = saved.theme;
+      if (saved?.dim >= 0 && saved.dim <= 90) this.data.dim = saved.dim;
+      if (typeof saved?.motion === "boolean") this.data.motion = saved.motion;
+    } catch { /* use the defaults */ }
+    this.show();
+  },
+  save() {
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch { /* storage is blocked */ }
+    this.show();
+  },
+  show() { document.documentElement.dataset.theme = this.data.theme; },
+  get moving() { return this.data.motion && !matchMedia("(prefers-reduced-motion: reduce)").matches; },
+
+  // ---------- The visitor's own chart picture ----------
+  // It is made smaller and kept in this browser. It is never uploaded.
+
+  picture() {
+    try { return localStorage.getItem(this.PICTURE); } catch { return null; }
+  },
+  async usePicture(file) {
+    if (!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type)) throw new Error("Pick a PNG, JPG, WebP, GIF or AVIF picture.");
+    let image;
+    try { image = await createImageBitmap(file); } catch { throw new Error("That picture couldn't be opened."); }
+    const scale = Math.min(1, 1920 / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+    try { localStorage.setItem(this.PICTURE, canvas.toDataURL("image/jpeg", 0.8)); } catch { throw new Error("This browser has no room left to keep it."); }
+  },
+  removePicture() {
+    try { localStorage.removeItem(this.PICTURE); } catch { /* storage is blocked */ }
+  },
+};
+Look.load();
+
+// Entering the site means agreeing to the terms. Change VERSION whenever
+// terms.html changes in a way that matters, and everyone is asked again.
+const Terms = {
+  KEY: "dualtrading-terms",
+  VERSION: "2027-01-01",
+  agreed() {
+    try { return localStorage.getItem(this.KEY) === this.VERSION; } catch { return true; } // can't be remembered, so don't trap anyone
+  },
+  agree() {
+    try { localStorage.setItem(this.KEY, this.VERSION); } catch { /* storage is blocked */ }
+  },
+};
+// Anyone who arrives on an inner page first goes to the entrance. Pages that
+// explain the site can be read before agreeing.
+if (!document.currentScript.hasAttribute("data-open") && !Terms.agreed()) location.replace("index.html");

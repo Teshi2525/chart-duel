@@ -3,28 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wallet: Chart Duel</title>
+  <title>Wallet: DualTrading</title>
+  <script src="js/look.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/pages.css">
   <script src="js/site.js" defer></script>
+  <script src="js/scenes.js" defer></script>
+  <script src="js/sound.js" defer></script>
+  <script src="js/music.js" defer></script>
+  <script src="js/piggy.js" defer></script>
   <script src="js/wallet.js" defer></script>
 </head>
 <body data-page="wallet">
+  <div id="page-scene" aria-hidden="true"></div>
   <div id="site-header"></div>
 
-  <main class="wrap">
-    <h1>Demo wallet</h1>
-    <p class="muted">Demo credits are saved only in this browser. They have no cash value and can't be deposited or withdrawn.</p>
-    <p class="balance number" id="balance"></p>
-    <p><button type="button" class="button secondary" id="reset">Reset to $1,000 and clear history</button></p>
-
-    <h2>Recent matches</h2>
-    <p id="no-history">No matches yet. <a href="play.html">Play your first one</a>.</p>
-    <div class="table-scroll" id="history-box" hidden>
-      <table>
-        <thead><tr><th>Result</th><th>Stake</th><th>Your P&amp;L</th><th>Opponent P&amp;L</th><th>Wallet change</th></tr></thead>
-        <tbody id="history"></tbody>
-      </table>
+  <main class="wrap wallet-page">
+    <div>
+      <h1>Piggy bank</h1>
+      <p class="lead">Drop in demo credits whenever you like. They're free, they're pretend, and they can't be withdrawn.</p>
+      <div class="pour" id="pour" role="group" aria-label="Add demo credits">
+        <button type="button" class="button" data-amount="50">+ $50</button>
+        <button type="button" class="button" data-amount="100">+ $100</button>
+        <button type="button" class="button" data-amount="500">+ $500</button>
+      </div>
+      <p id="pour-message" class="message" role="status"></p>
+      <p><a href="payment.html">Payment method</a></p>
     </div>
+    <div id="piggy"></div>
+
+    <section class="past">
+      <h2>Recent matches</h2>
+      <p id="no-history">No matches yet. <a href="play.html">Play your first one</a>.</p>
+      <div class="table-scroll" id="history-box" hidden>
+        <table>
+          <thead><tr><th>Result</th><th>Against</th><th>Stake</th><th>Your P&amp;L</th><th>Their P&amp;L</th><th>Wallet</th></tr></thead>
+          <tbody id="history"></tbody>
+        </table>
+      </div>
+      <p><button type="button" class="button secondary" id="reset">Start over with $1,000</button></p>
+      <p class="muted">Starting over also clears your matches, wins, streaks and rating.</p>
+    </section>
   </main>
 
   <div id="site-footer"></div>

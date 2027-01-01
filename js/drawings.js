@@ -26,7 +26,6 @@ const TOOLS = {
   measure: { label: "Measure", points: 2 },
   zoom: { label: "Zoom in", points: 2 },
 };
-const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 const points = (value) => `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} pts`;
 
 class Drawings {
@@ -39,12 +38,11 @@ class Drawings {
     this.redoList = [];
     this.saved = "[]";
     this.tool = null;
-    this.emoji = "🚀";
     this.draft = null;
     this.selected = null;
     this.drag = null;
-    this.magnet = this.stay = this.locked = this.hidden = false;
-    this.allTimeframes = true;
+    this.locked = this.hidden = false;
+    this.usePreferences();
 
     this.canvas = document.createElement("canvas");
     this.canvas.className = "drawing-layer";
@@ -66,6 +64,12 @@ class Drawings {
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
+  }
+
+  // Starting choices from the settings page.
+  usePreferences() {
+    const { magnet, stay, allTimeframes, emoji } = Layout.data.tools;
+    Object.assign(this, { magnet, stay, allTimeframes, emoji });
   }
 
   destroy() {
@@ -148,8 +152,8 @@ class Drawings {
         this.draft.points[this.draft.points.length - 1] = point;
         this.placed = true;
       } else {
-        const layout = this.view.theme;
-        this.draft = { type: this.tool, points: [point], color: layout.ink, width: 2, dashed: false, size: this.view.size };
+        const { color, width, dashed } = Layout.data.tools;
+        this.draft = { type: this.tool, points: [point], color: color || this.view.theme.ink, width, dashed, size: this.view.size };
         if (need !== 1 && need !== "drag") this.draft.points.push({ ...point });
         this.placed = false;
       }
@@ -249,12 +253,12 @@ class Drawings {
       this.temporary = item;
     } else {
       if (item.type === "long" || item.type === "short") {
-        // Start with a target twice as far away as the stop.
+        // The target starts further away than the stop, by the chosen ratio.
         const risk = Math.abs(view.priceAt(0) - view.priceAt(view.height)) * 0.08;
         const side = item.type === "long" ? 1 : -1;
         const [{ t, p }] = item.points;
         const end = t + view.size * Math.max(5, Math.round(140 / view.spacing));
-        item.points = [{ t, p }, { t: end, p: p + side * risk * 2 }, { t: end, p: p - side * risk }];
+        item.points = [{ t, p }, { t: end, p: p + side * risk * Layout.data.tools.ratio }, { t: end, p: p - side * risk }];
       }
       if (item.type === "emoji") item.text = this.emoji;
       if (item.type === "brush" && item.points.length < 2) item.points.push({ ...item.points[0], t: item.points[0].t + view.size * 0.2 });
@@ -349,7 +353,7 @@ class Drawings {
       case "fib": {
         const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x);
         line(a, b, { dash: [4, 4], width: 1 });
-        for (const level of FIB_LEVELS) {
+        for (const level of Layout.data.tools.fib) {
           const y = b.y + (a.y - b.y) * level;
           line({ x: left, y }, { x: right, y }, { width: Math.min(item.width, 2) });
           text(left - 6, y, String(level), { align: "right", size: 11 });
@@ -545,3 +549,4 @@ class Drawings {
     return null;
   }
 }
+Layout.load(); // needs the list of tools above

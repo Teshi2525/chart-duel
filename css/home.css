@@ -1,0 +1,127 @@
+/* The entrance and the main menu. */
+/* The entrance is always ink on paper, whatever the theme. */
+body.home { --sheet: #e9e1d0; position: relative; background: var(--sheet); overflow-x: hidden; }
+body.night { background: var(--ink); }
+#painting { position: fixed; inset: 0; width: 100%; height: 100%; }
+#spill { position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; pointer-events: none; }
+
+/* Entrance. The name is paper-colored and blended by difference, so it turns
+   black on paper and pale where it crosses the black fish. */
+#gate { position: fixed; inset: 0; display: grid; place-items: center; cursor: pointer; transition: opacity .9s .3s; -webkit-user-select: none; user-select: none; }
+.leaving :is(.seal, .way-in) { opacity: 0; }
+#gate > * { grid-area: 1 / 1; transition: transform 1.4s ease-in, opacity 1s; }
+.title {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  margin: 0;
+  color: var(--sheet);
+  mix-blend-mode: difference;
+  font-size: clamp(4.4rem, 17.5vw, 16rem);
+  font-family: var(--brush);
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -54%) rotate(-3deg);
+  transform-origin: center;
+  pointer-events: none;
+  transition: transform 1.4s ease-in, opacity 1s;
+}
+.leaving .title { transform: translate(-50%, -54%) rotate(-3deg) scale(1.12); opacity: 0; }
+#gate .seal { background: #c8341f; font-size: clamp(1rem, 2.3vw, 1.9rem); transform: translate(clamp(8rem, 35vw, 33rem), clamp(4.2rem, 11.5vw, 10.5rem)) rotate(5deg); }
+.way-in { align-self: end; margin-bottom: 2.6vh; text-align: center; color: #14110f; }
+#agree { margin: .1rem 1rem 0; font-size: 1rem; line-height: 1.35; }
+#agree a { color: inherit; text-decoration-color: #c8341f; }
+#enter { padding: .5rem 1rem; border: 0; background: none; color: #14110f; font: 1.7rem/1 var(--brush); animation: breathe 3.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; } }
+
+/* ---------- Menu ---------- */
+#menu-scene { position: fixed; inset: 0; }
+/* Shade behind the words, the piggy bank and the bottom edge */
+#menu::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+  radial-gradient(30rem 24rem at 100% 0, rgb(from var(--ink) r g b / .88) 50%, rgb(from var(--ink) r g b / 0)),
+  linear-gradient(90deg, rgb(from var(--ink) r g b / .94), rgb(from var(--ink) r g b / .8) 26%, rgb(from var(--ink) r g b / 0) 58%),
+  linear-gradient(0deg, rgb(from var(--ink) r g b / .7), rgb(from var(--ink) r g b / 0) 30%); }
+#menu {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 24rem) minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  gap: 1rem 2rem;
+  min-height: 100vh;
+  padding: 2.2rem clamp(1.4rem, 4.6vw, 5rem) 1.6rem;
+  transition: opacity .5s;
+}
+#menu.going { opacity: 0; }
+.menu-brand { justify-self: start; font: 2.5rem/1 var(--brush); text-decoration: none; }
+
+.options { grid-area: 2 / 1 / 3 / 2; align-self: center; display: grid; padding-block: 1.5rem; }
+.option { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .95rem .2rem 1.05rem; font-family: var(--serif); text-decoration: none; }
+.option span { font-size: 1.5rem; font-weight: 500; line-height: 1.3; transition: translate .4s cubic-bezier(.2, .8, .3, 1), color .3s; }
+.option small { color: var(--metal); font: 1.05rem/1.3 "Alegreya Sans", sans-serif; font-variant-numeric: lining-nums tabular-nums; }
+.option.play { padding-block: 0 1.1rem; }
+.option.play span { font-size: clamp(3.9rem, 6.2vw, 5.8rem); line-height: 1.1; letter-spacing: -.03em; }
+/* A fine line under each, which a brighter one runs along when you point at it */
+.option::before, .option::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line); transform-origin: left; }
+.option::after { background: linear-gradient(90deg, var(--metal), rgb(from var(--metal) r g b / 0)); height: 2px; transform: scaleX(0); transition: transform .6s cubic-bezier(.2, .8, .3, 1); }
+.option:is(:hover, :focus-visible)::after { transform: none; }
+.option:is(:hover, :focus-visible) span { translate: .6rem 0; color: var(--metal); }
+.option:focus-visible { outline: none; }
+
+/* Everything glides in once, one after another */
+.menu-brand, .option, .bank, .honors, .small-print { opacity: 0; translate: 0 1.1rem; transition: opacity .9s var(--wait, .1s), translate 1.1s var(--wait, .1s) cubic-bezier(.2, .8, .3, 1); }
+.shown :is(.menu-brand, .option, .bank, .honors, .small-print) { opacity: 1; translate: 0 0; }
+.option:nth-child(2) { --wait: .2s; }
+.option:nth-child(3) { --wait: .28s; }
+.option:nth-child(4) { --wait: .36s; }
+.option:nth-child(5) { --wait: .44s; }
+.bank { --wait: .4s; }
+.honors { --wait: .55s; }
+
+.bank { grid-area: 1 / 3 / 3 / 4; justify-self: end; width: clamp(11rem, 16vw, 15rem); }
+.bank p { margin: .5rem 0 0; text-align: center; color: var(--paper-dim); font-size: 1rem; }
+
+.honors { grid-area: 3 / 3; justify-self: end; display: grid; grid-template-columns: 7.6rem 12rem; gap: 1.5rem; align-items: center; padding: 1.4rem 1.6rem; }
+.trophy { text-align: center; text-decoration: none; }
+.trophy svg { display: block; width: 100%; overflow: visible; transition: scale .4s; }
+.trophy:hover svg { scale: 1.05; }
+.trophy path { fill: url(#gilt); }
+.trophy .handle { fill: none; stroke: #d8b26e; stroke-width: 7; stroke-linecap: round; }
+.trophy .deep { stop-color: #80591f; }
+.trophy .metal { stop-color: #d8b26e; }
+.trophy .light { stop-color: #fff1cf; }
+.trophy text { fill: #1d1408; font: 600 56px var(--serif); font-variant-numeric: lining-nums; }
+.trophy .plate { font-size: 21px; }
+.streak { display: block; margin-top: .6rem; color: var(--paper); font-size: 1rem; line-height: 1.25; }
+.board h2 { margin: 0 0 .5rem; font-size: 1.25rem; }
+.board h2 a { text-decoration: none; }
+.board h2 a:hover { color: var(--metal); }
+.board ol { margin: 0 -.5rem; padding: 0; list-style: none; }
+.board li { display: flex; gap: .5rem; margin: 0; padding: .2rem .5rem; font-size: 1.05rem; line-height: 1.4; }
+.board .place { width: 1.4rem; color: var(--metal); }
+.board .who { flex: 1; }
+.board .rating { font-variant-numeric: lining-nums tabular-nums; }
+.board .you { background: var(--seal); color: var(--seal-text); font-weight: 700; }
+.board .you .place { color: inherit; }
+.board p { margin: .6rem 0 0; color: var(--paper-dim); font-size: .95rem; line-height: 1.3; }
+
+.small-print { grid-area: 3 / 1 / 4 / 3; align-self: end; margin: 0 0 0 6.5rem; color: var(--paper-dim); font-size: .95rem; }
+#sound-toggle { position: fixed; z-index: 30; left: clamp(1.4rem, 4.6vw, 5rem); bottom: 1.45rem; padding: .15rem 0; border: 0; background: none; color: #14110f; font-size: .95rem; text-decoration: underline; text-decoration-color: rgb(from currentColor r g b / .4); text-underline-offset: .25em; }
+.night #sound-toggle { position: absolute; color: var(--paper); }
+
+@media (max-width: 62rem) {
+  #menu { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; align-items: start; padding-block: 1.3rem 4.2rem; }
+  #menu::before { background: linear-gradient(0deg, rgb(from var(--ink) r g b / .93), rgb(from var(--ink) r g b / .86) 62%, rgb(from var(--ink) r g b / .45)); }
+  /* Out of the way of the words about the terms */
+  body:not(.night) #sound-toggle { top: 1.1rem; right: 1.4rem; bottom: auto; left: auto; }
+  .bank { grid-area: 1 / 2; width: min(44vw, 13rem); }
+  .options { grid-area: 2 / 1 / 3 / 3; align-self: start; padding-block: .6rem 1rem; }
+  .option.play span { font-size: clamp(3.6rem, 17vw, 5.4rem); }
+  .honors { grid-area: 3 / 1 / 4 / 3; justify-self: stretch; grid-template-columns: minmax(5rem, 24%) minmax(0, 1fr); gap: 1.2rem; padding-inline: 1.3rem; }
+  .board .who { white-space: nowrap; }
+  .small-print { grid-area: 4 / 1 / 5 / 3; margin: .5rem 0 0; }
+}
+@media (max-width: 62rem) and (max-height: 50rem) { #agree { font-size: .95rem; } }

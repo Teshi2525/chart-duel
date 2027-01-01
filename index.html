@@ -3,33 +3,80 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chart Duel: 1v1 trading matches</title>
+  <title>DualTrading: 1v1 trading matches</title>
   <meta name="description" content="Two traders, one mystery chart, one timer. Practice with demo credits.">
+  <script src="js/look.js" data-open></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/home.css">
   <script src="js/site.js" defer></script>
+  <script src="js/scenes.js" defer></script>
+  <script src="js/sound.js" defer></script>
+  <script src="js/music.js" defer></script>
+  <script src="js/koi.js" defer></script>
+  <script src="js/piggy.js" defer></script>
+  <script src="js/home.js" defer></script>
 </head>
-<body data-page="home">
-  <div id="site-header"></div>
+<body data-page="home" class="home">
+  <canvas id="painting" aria-hidden="true"></canvas>
+  <div id="menu-scene" aria-hidden="true" hidden></div>
 
-  <main>
-    <section class="hero wrap">
-      <h1>Two traders. One mystery chart.</h1>
-      <p class="lead">You and your opponent trade the same NQ-style chart with no date and no price. When the timer ends, the better result takes the pot.</p>
-      <p><a class="button" href="play.html">Play a practice match</a></p>
-      <p class="muted">Practice matches use demo credits, which have no cash value.</p>
+  <!-- Outside the gate, because it has to blend with the painting behind it. -->
+  <h1 class="title" id="title">DualTrading</h1>
+
+  <section id="gate" aria-labelledby="title">
+    <span class="seal" lang="ja" aria-hidden="true">陰陽</span>
+    <div class="way-in">
+      <button type="button" id="enter" aria-describedby="agree">Click anywhere to enter</button>
+      <p id="agree">By clicking to enter, you agree to the <a href="terms.html">Terms and Conditions</a>.</p>
+    </div>
+  </section>
+
+  <main id="menu" hidden>
+    <h1 class="visually-hidden">Main menu</h1>
+    <a class="menu-brand" href="index.html">DualTrading</a>
+
+    <nav class="options" aria-label="Main menu">
+      <a class="option play" href="play.html"><span>Play now</span></a>
+      <a class="option" href="settings.html"><span>Change settings</span><small id="now-theme"></small></a>
+      <a class="option" href="payment.html"><span>Payment method</span><small>Demo credits</small></a>
+      <a class="option" href="wallet.html"><span>Add to wallet</span><small data-balance></small></a>
+      <a class="option" href="rules.html"><span>Rules</span></a>
+    </nav>
+
+    <div class="bank">
+      <div id="piggy"></div>
+      <p>Shake it or tip it over</p>
+    </div>
+
+    <section class="honors panel" aria-labelledby="board-title">
+      <a class="trophy" href="leaderboard.html" id="trophy">
+        <svg viewBox="0 0 200 214" aria-hidden="true">
+          <defs>
+            <linearGradient id="gilt" x1="0" x2="1"><stop offset="0" class="deep"/><stop offset=".2" class="metal"/><stop offset=".38" class="light"/><stop offset=".58" class="metal"/><stop offset="1" class="deep"/></linearGradient>
+          </defs>
+          <path class="handle" d="M52 40C20 30 10 52 20 74c9 19 26 27 44 29M148 40c32-10 42 12 32 34-9 19-26 27-44 29"/>
+          <path d="M48 18h104c3 60-10 98-52 106C58 116 45 78 48 18z"/>
+          <path d="M44 12h112v8H44zM93 122h14l4 34H89zM76 154h48v7H76zM64 161h72v33H64zM56 194h88v8H56z"/>
+          <text x="100" y="84" text-anchor="middle" id="wins">0</text>
+          <text x="100" y="184" text-anchor="middle" class="plate" id="wins-word">wins</text>
+        </svg>
+        <span class="streak" id="streak"></span>
+      </a>
+      <div class="board">
+        <h2 id="board-title"><a href="leaderboard.html">Leaderboard</a></h2>
+        <ol id="board"></ol>
+        <p>Rivals are practice bots</p>
+      </div>
     </section>
 
-    <section class="wrap">
-      <h2>How a match works</h2>
-      <ol class="steps">
-        <li><h3>Pick a stake</h3><p>Each stake has its own server, so you only meet traders who put in the same amount.</p></li>
-        <li><h3>Trade the chart</h3><p>Go long, go short or stay out. Both traders see identical candles.</p></li>
-        <li><h3>Beat the clock</h3><p>Open trades close when time runs out. The higher profit and loss wins both stakes.</p></li>
-      </ol>
-      <p><a href="rules.html">Read the full rules</a></p>
-    </section>
+    <p class="small-print">Practice version. Demo credits only, no real money. <a href="terms.html">Terms</a></p>
   </main>
 
-  <div id="site-footer"></div>
+  <canvas id="spill" hidden aria-hidden="true"></canvas>
+  <button type="button" id="sound-toggle" aria-pressed="true">Sound on</button>
 </body>
 </html>

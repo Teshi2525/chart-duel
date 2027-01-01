@@ -357,6 +357,7 @@ class Indicators {
       item.colors[key] = isColor(saved.colors?.[key]) ? saved.colors[key] : plot.color;
     }
     this.build(item);
+    this.columns = columns(this.view.bars); // the timeframe may have changed
     this.update(item, true);
     this.onChange();
   }

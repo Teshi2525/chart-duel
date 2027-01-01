@@ -1,31 +1,114 @@
 // The price chart: candles, timeframes and colors. Indicators and drawings
 // are separate files that sit on top of this one.
 const THEMES = {
+  // "scene" is a painted background from scenes.js, with the chart drawn on top.
+  space: { label: "Deep space", scene: "space", bg: "#0e1124", up: "#9fe0d2", down: "#f2917f", edge: null, ink: "#eef0ff", text: "#d7dcf5", grid: "#ffffff1c" },
+  ink: { label: "Yin Yang", scene: "ink", bg: "#0d0b0a", up: "#f3ead8", down: "#c98f3a", edge: null, ink: "#f3ead8", text: "#e0d3bb", grid: "#ffffff18" },
+  samurai: { label: "Red samurai", scene: "samurai", bg: "#160607", up: "#f7e6c6", down: "#ff4a3a", edge: null, ink: "#fff0dc", text: "#f0d9c4", grid: "#ffffff1c" },
+  wallstreet: { label: "Wall Street", scene: "wallstreet", bg: "#07111b", up: "#66dd9b", down: "#ff7a6b", edge: null, ink: "#f5f1e4", text: "#dfe5e6", grid: "#ffffff1c" },
+  anime: { label: "Anime nights", scene: "anime", bg: "#17103a", up: "#8ff2e4", down: "#ff8ab6", edge: null, ink: "#fff3f8", text: "#eadcf7", grid: "#ffffff20" },
+  pirate: { label: "High seas", scene: "pirate", bg: "#05202c", up: "#8ff5d2", down: "#ff8a5f", edge: null, ink: "#fff8ea", text: "#e8f2ee", grid: "#ffffff22" },
+  picture: { label: "My picture", scene: "picture", bg: "#111318", up: "#8ff0c4", down: "#ff8d80", edge: null, ink: "#ffffff", text: "#eceff5", grid: "#ffffff20" },
   // "edge" outlines each candle. In Grey, rising candles are hollow.
-  grey: { label: "Grey", bg: "#626262", up: "#626262", down: "#000000", edge: "#000000", ink: "#000000", text: "#f0f0f0", grid: "#6e6e6e" },
-  dark: { label: "Dark", bg: "#101318", up: "#22ab94", down: "#f7525f", edge: null, ink: "#d6dbe6", text: "#b9c0ce", grid: "#1e232c" },
-  light: { label: "Light", bg: "#ffffff", up: "#089981", down: "#e0293b", edge: null, ink: "#1b1f2a", text: "#444b5a", grid: "#eceff4" },
+  grey: { label: "Plain grey", bg: "#626262", up: "#626262", down: "#000000", edge: "#000000", ink: "#000000", text: "#f0f0f0", grid: "#6e6e6e" },
+  dark: { label: "Plain dark", bg: "#101318", up: "#22ab94", down: "#f7525f", edge: null, ink: "#d6dbe6", text: "#b9c0ce", grid: "#1e232c" },
+  light: { label: "Plain light", bg: "#ffffff", up: "#089981", down: "#e0293b", edge: null, ink: "#1b1f2a", text: "#444b5a", grid: "#eceff4" },
 };
+// The backgrounds to offer. "My picture" appears once there is one.
+const backgrounds = () => Object.entries(THEMES).filter(([id]) => id !== "picture" || Look.picture());
 const CHART_TYPES = { candles: "Candles", bars: "Bars", line: "Line", area: "Area" };
 
-// The visitor's chart setup, remembered between matches.
+const EMOJI = ["🚀", "🔥", "💰", "🎯", "⚠️", "❌", "✅", "⬆️", "⬇️", "😂", "😱", "🐂", "🐻", "👀", "⭐", "💎"];
+
+// The visitor's own setup, remembered in this browser.
 const Layout = {
   KEY: "chart-duel-layout",
-  data: { timeframe: "15s", type: "candles", theme: "grey", colors: {}, grid: false, quantity: 1, indicators: [] },
+  VERSION: 2,
+  fresh: () => ({
+    version: 2, timeframe: "15s", type: "candles", theme: "space", colors: {}, grid: false, quantity: 1, indicators: [],
+    tools: {
+      favorites: ["horizontalRay", "fib", "trend", "vertical", "priceRange", "rectangle", "horizontal", "brush", "long", "short", "text", "profile", "path"],
+      color: null, width: 2, dashed: false, magnet: false, stay: false, allTimeframes: true,
+      fib: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1], ratio: 2, emoji: "🚀",
+    },
+    stake: 10, minutes: 3,
+  }),
+  data: null,
   load() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(this.KEY));
-      if (saved && typeof saved === "object") Object.assign(this.data, saved);
-    } catch { /* use the defaults */ }
-    const d = this.data;
-    if (!TIMEFRAMES.some(([name]) => name === d.timeframe)) d.timeframe = "15s";
-    if (!CHART_TYPES[d.type]) d.type = "candles";
-    if (!THEMES[d.theme]) d.theme = "grey";
-    if (!Array.isArray(d.indicators)) d.indicators = [];
-    if (!d.colors || typeof d.colors !== "object") d.colors = {};
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(this.KEY)); } catch { /* use the defaults */ }
+    this.data = this.clean(saved);
+  },
+  // Anything missing or damaged falls back to the default.
+  clean(saved) {
+    const d = this.fresh();
+    if (!saved || typeof saved !== "object") return d;
+    const isHex = (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+    if (TIMEFRAMES.some(([name]) => name === saved.timeframe)) d.timeframe = saved.timeframe;
+    if (CHART_TYPES[saved.type]) d.type = saved.type;
+    if (Object.hasOwn(THEMES, saved.theme)) d.theme = saved.theme;
+    // Plain grey was the default in version 1. Anyone still on it moves to the new one.
+    if (saved.version !== this.VERSION && saved.theme === "grey" && !Object.keys(saved.colors ?? {}).length) d.theme = "space";
+    for (const key of ["bg", "up", "down"]) if (isHex(saved.colors?.[key])) d.colors[key] = saved.colors[key];
+    d.grid = !!saved.grid;
+    if (saved.quantity >= 1 && saved.quantity <= MAX_POSITION) d.quantity = Math.round(saved.quantity);
+    if (Array.isArray(saved.indicators)) d.indicators = saved.indicators;
+    if (STAKES.includes(saved.stake)) d.stake = saved.stake;
+    if (LENGTHS.includes(saved.minutes)) d.minutes = saved.minutes;
+    const t = saved.tools, own = d.tools;
+    if (t && typeof t === "object") {
+      if (Array.isArray(t.favorites)) own.favorites = [...new Set(t.favorites)].filter((id) => Object.hasOwn(TOOLS, id));
+      if (isHex(t.color)) own.color = t.color;
+      if ([1, 2, 3, 4].includes(t.width)) own.width = t.width;
+      for (const key of ["dashed", "magnet", "stay", "allTimeframes"]) if (typeof t[key] === "boolean") own[key] = t[key];
+      if (Array.isArray(t.fib) && t.fib.length && t.fib.every(Number.isFinite)) own.fib = t.fib.slice(0, 16);
+      if (t.ratio >= 0.1 && t.ratio <= 50) own.ratio = t.ratio;
+      if (EMOJI.includes(t.emoji)) own.emoji = t.emoji;
+    }
+    return d;
   },
   save() {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch { /* storage is blocked */ }
+  },
+};
+
+// Named setups people can switch between. Starters come with the site.
+const STARTERS = [
+  { id: "starter-clean", name: "Clean slate", starter: true, data: { timeframe: "15s", type: "candles", theme: "space", colors: {}, grid: false, indicators: [] } },
+  { id: "starter-trend", name: "Trend rider", starter: true, data: { timeframe: "15s", type: "candles", theme: "dark", colors: {}, grid: false, indicators: [{ source: "ribbon" }, { source: "vwap" }, { source: "volume" }] } },
+  { id: "starter-momentum", name: "Momentum", starter: true, data: { timeframe: "15s", type: "candles", theme: "grey", colors: {}, grid: false, indicators: [{ source: "ema" }, { source: "rsi" }, { source: "macd" }] } },
+  { id: "starter-range", name: "Range hunter", starter: true, data: { timeframe: "30s", type: "candles", theme: "light", colors: {}, grid: true, indicators: [{ source: "bollinger" }, { source: "stochastic" }] } },
+];
+const Presets = {
+  KEY: "dualtrading-presets",
+  PARTS: ["timeframe", "type", "theme", "colors", "grid", "quantity", "tools", "indicators"],
+  mine() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.KEY));
+      return Array.isArray(saved) ? saved.filter((p) => p && p.id && typeof p.name === "string" && p.data) : [];
+    } catch { return []; }
+  },
+  all() { return [...this.mine(), ...STARTERS]; },
+  write(list) {
+    try { localStorage.setItem(this.KEY, JSON.stringify(list)); } catch { throw new Error("This browser has no room left to save it."); }
+  },
+  snapshot() { return JSON.parse(JSON.stringify(Object.fromEntries(this.PARTS.map((key) => [key, Layout.data[key]])))); },
+  // Saves the setup in use. The same name replaces the old one.
+  save(name) {
+    const title = name.trim().slice(0, 40);
+    if (!title) throw new Error("Give the preset a name first.");
+    const list = this.mine();
+    const old = list.find((p) => p.name.toLowerCase() === title.toLowerCase());
+    if (old) old.data = this.snapshot();
+    else if (list.length >= 20) throw new Error("You can keep up to 20 presets. Delete one first.");
+    else list.unshift({ id: `p${Date.now().toString(36)}`, name: title, data: this.snapshot() });
+    this.write(list);
+    return old ? "replaced" : "saved";
+  },
+  remove(id) { this.write(this.mine().filter((p) => p.id !== id)); },
+  use(preset) {
+    Layout.data = Layout.clean({ ...Layout.data, ...JSON.parse(JSON.stringify(preset.data)) });
+    Layout.save();
   },
 };
 
@@ -50,7 +133,11 @@ class ChartView {
     this.setTimeframe(Layout.data.timeframe);
   }
 
-  get theme() { return { ...THEMES[Layout.data.theme], ...Layout.data.colors }; }
+  // Choosing a background color covers the scene with it.
+  get theme() {
+    const { theme, colors } = Layout.data;
+    return { ...THEMES[theme], ...colors, scene: colors.bg ? null : THEMES[theme].scene ?? null };
+  }
 
   setTimeframe(name) {
     this.size = TIMEFRAMES.find(([label]) => label === name)[1];
@@ -69,7 +156,7 @@ class ChartView {
     const LC = LightweightCharts;
     this.chart.applyOptions({
       layout: {
-        background: { color: t.bg }, textColor: t.text,
+        background: { color: t.scene ? "transparent" : t.bg }, textColor: t.text,
         panes: { separatorColor: "#00000055", separatorHoverColor: "#00000033" },
       },
       grid: { vertLines: { visible: Layout.data.grid, color: t.grid }, horzLines: { visible: Layout.data.grid, color: t.grid } },
@@ -94,9 +181,11 @@ class ChartView {
     const old = this.series;
     this.series = this.chart.addSeries(kind, { ...common, ...style }, 0);
     this.series.setSeriesOrder?.(0);
-    this.series.setData(this.bars.map((b) => this.point(b)));
     this.entryLine = null;
     if (old) this.chart.removeSeries(old);
+    // Fill it only now. With both series holding data, the chart library can
+    // lose track of the bars and squash them against the edge.
+    this.series.setData(this.bars.map((b) => this.point(b)));
     this.showPosition(this.trader);
   }
 
@@ -147,4 +236,3 @@ class ChartView {
 
   destroy() { this.chart.remove(); }
 }
-Layout.load();
