@@ -33,17 +33,29 @@ function enter(x, y) {
   Sound.enter();
   history.replaceState(null, "", "#menu");
   document.body.classList.add("leaving");
-  if (calm) { showMainMenu(); return; }
+  if (calm) { goIn(); return; }
   painting.ripple(x, y, 1.6);
   painting.speed = 1.5;
   setTimeout(() => spillInk(spill, x, y, getComputedStyle(document.documentElement).getPropertyValue("--ink").trim(), 1.9, () => {
-    showMainMenu();
+    if (goIn()) return;
     painting.speed = 1.1;
     spill.style.transition = "opacity 2.2s ease-in";
     requestAnimationFrame(() => { spill.style.opacity = 0; });
     setTimeout(() => { spill.hidden = true; }, 2400);
     setTimeout(() => { painting.speed = 0.13; }, 1700);
   }), 260);
+}
+
+// Opens the menu, or a friend's invite if that is what brought you here.
+function goIn() {
+  let invite = null;
+  try {
+    invite = sessionStorage.getItem("dualtrading-invite");
+    sessionStorage.removeItem("dualtrading-invite");
+  } catch { /* storage is blocked */ }
+  if (/^#friend=[a-z0-9]+$/.test(invite ?? "")) { location.replace(`play.html${invite}`); return true; }
+  showMainMenu();
+  return false;
 }
 
 // The dark side of the page.
@@ -135,6 +147,7 @@ addEventListener("pageshow", (event) => {
   const drawn = Look.data.theme;
   Pass.load();
   Profile.load();
+  Account.load();
   Look.load();
   if (Look.data.theme !== drawn) { location.reload(); return; }
   menu.classList.remove("going");

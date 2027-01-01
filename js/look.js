@@ -65,7 +65,7 @@ Look.load();
 // terms.html changes in a way that matters, and everyone is asked again.
 const Terms = {
   KEY: "dualtrading-terms",
-  VERSION: "2027-01-01-b", // the second version that day
+  VERSION: "2027-01-01-c", // the third version that day
   agreed() {
     try { return localStorage.getItem(this.KEY) === this.VERSION; } catch { return true; } // can't be remembered, so don't trap anyone
   },
@@ -75,4 +75,8 @@ const Terms = {
 };
 // Anyone who arrives on an inner page first goes to the entrance. Pages that
 // explain the site can be read before agreeing.
-if (!document.currentScript.hasAttribute("data-open") && !Terms.agreed()) location.replace("index.html");
+// A friend's invite is kept for after they have agreed.
+if (!document.currentScript.hasAttribute("data-open") && !Terms.agreed()) {
+  try { if (location.hash.startsWith("#friend=")) sessionStorage.setItem("dualtrading-invite", location.hash); } catch { /* storage is blocked */ }
+  location.replace("index.html");
+}

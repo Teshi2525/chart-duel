@@ -1,18 +1,14 @@
 // The game itself, with no buttons or drawing: a made-up NQ-style market,
 // each trader's score, and the practice bot.
 const POINT_VALUE = 20;  // dollars per point for one NQ contract
-const TICK_MS = 200;     // each tick is one second of market time, so the market runs 5x faster
+const TICK_MS = 400;     // each tick is one second of market time, so a live market runs 2.5x faster
 const MAX_POSITION = 10; // most contracts a trader can hold
 
 const STAKES = [5, 10, 25, 50, 100];
-// Live matches run on a clock. In a candle match you call for each candle
-// yourself, and it ends after a set number of them.
+const MATCH_SECONDS = 120; // every match
+// Live: the market runs by itself. Candle by candle: it waits until you ask for
+// the next one. The clock runs either way, and you can switch during a match.
 const PACES = { live: "Live", candle: "Candle by candle" };
-const LENGTHS = [1, 3, 5]; // minutes, for live matches
-const CANDLES = [20, 40, 60]; // for candle matches
-const CANDLE_TICKS = 60; // one candle is a minute of market time
-const lengthsFor = (pace) => (pace === "candle" ? CANDLES : LENGTHS);
-const lengthText = (pace, length) => `${length} ${pace === "candle" ? "candles" : "min"}`;
 
 const TIMEFRAMES = [
   ["1s", 1], ["5s", 5], ["15s", 15], ["30s", 30],
@@ -140,7 +136,23 @@ class Trader {
   flatten(price) { return this.trade(-this.position, price); }
 }
 
+// Trades its own copy of the same chart, because each trader goes at their own
+// pace. Some bots move through it faster than others.
 class Bot extends Trader {
+  constructor(seed) {
+    super();
+    this.market = new Market(seed);
+    this.speed = 1 + Math.random() * 2;
+    this.ticks = 0;
+  }
+  get score() { return this.total(this.market.price); }
+  // Catches up with the match clock, given the time since the start.
+  run(elapsed) {
+    for (const due = Math.floor((elapsed / TICK_MS) * this.speed); this.ticks < due; this.ticks++) {
+      this.market.tick();
+      this.think(this.market);
+    }
+  }
   // Roughly every six seconds: usually follow the recent move, sometimes not.
   think(market) {
     if (Math.random() > 1 / 30) return;

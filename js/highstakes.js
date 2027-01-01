@@ -11,13 +11,9 @@ function agreedStake(a, b) {
 const offerText = ({ least, most }) => (least === most ? `${money(most)} only` : `${money(least)} to ${money(most)}`);
 
 const HighStakes = {
-  waiting: {}, // pace and match length -> the bots waiting there
-  pace: Layout.data.pace,
-  length: usualLength(Layout.data.pace),
+  waiting: [], // the bots in the room
   deal: null, // what the confirm window is asking about
   timer: 0, // set while your own offer is up
-
-  get room() { return lengthText(this.pace, this.length); },
 
   // ---------- Your offer ----------
 
@@ -40,14 +36,12 @@ const HighStakes = {
   // Bots with made-up offers. Some want one exact amount, others are flexible.
   fill() {
     const any = (list) => list[Math.floor(Math.random() * list.length)];
-    for (const room of Object.keys(PACES).flatMap((pace) => lengthsFor(pace).map((length) => lengthText(pace, length)))) {
-      const bots = [...RIVALS].sort(() => Math.random() - 0.5);
-      this.waiting[room] = [[150, 180, 200], [230, 275, 320], [400, 500, 600], [750, 900, 1000], [1500, 2500, 5000]].map((amounts, i) => {
-        const most = any(amounts);
-        const least = Math.random() < 0.4 ? most : Math.max(HIGH_FROM, Math.round((most * any([0.4, 0.5, 0.7])) / 10) * 10);
-        return { rival: bots[i], most, least };
-      });
-    }
+    const bots = [...RIVALS].sort(() => Math.random() - 0.5);
+    this.waiting = [[150, 180, 200], [230, 275, 320], [400, 500, 600], [750, 900, 1000], [1500, 2500, 5000]].map((amounts, i) => {
+      const most = any(amounts);
+      const least = Math.random() < 0.4 ? most : Math.max(HIGH_FROM, Math.round((most * any([0.4, 0.5, 0.7])) / 10) * 10);
+      return { rival: bots[i], most, least };
+    });
   },
 
   // What you'd play this trader for, and whether it's inside your offer.
@@ -69,7 +63,7 @@ const HighStakes = {
       : `You'll play for anything from ${money(mine.least)} to ${money(mine.most)}.`;
     $("high-least-row").hidden = $("high-form").elements.flexible.value !== "yes";
 
-    const rows = this.waiting[this.room].map((theirs) => ({ theirs, ...(mine.error ? { stake: theirs.most, meets: false, note: "" } : this.terms(mine, theirs)) }));
+    const rows = this.waiting.map((theirs) => ({ theirs, ...(mine.error ? { stake: theirs.most, meets: false, note: "" } : this.terms(mine, theirs)) }));
     rows.sort((a, b) => b.meets - a.meets || (a.meets ? b.stake - a.stake : a.stake - b.stake));
     $("high-list").replaceChildren(...rows.map(({ theirs, stake, meets, note }) => {
       const row = document.createElement("li");
@@ -105,11 +99,11 @@ const HighStakes = {
     if (mine.error) return;
     $("high-form").hidden = true;
     $("high-posted").hidden = false;
-    $("high-posted-text").textContent = `${offerText(mine)}, ${this.room}`;
+    $("high-posted-text").textContent = offerText(mine);
     $("high-cancel").focus();
     // A bot whose own offer meets yours turns up after a few seconds.
     this.timer = setTimeout(() => {
-      const taken = this.waiting[this.room].map((t) => t.rival);
+      const taken = this.waiting.map((t) => t.rival);
       const free = RIVALS.filter((r) => !taken.includes(r));
       const stake = mine.least + Math.round(Math.random() * (mine.most - mine.least));
       const round = Math.round(stake / 10) * 10;
@@ -130,9 +124,8 @@ const HighStakes = {
 
   ask(theirs, stake) {
     if (this.timer) this.unpost();
-    this.deal = { rival: theirs.rival, stake, pace: this.pace, length: this.length };
+    this.deal = { rival: theirs.rival, stake };
     $("deal-title").textContent = `${theirs.rival.name} (bot) will play for ${money(stake)}`;
-    $("deal-length").textContent = this.room;
     $("deal-stake").textContent = money(stake);
     $("deal-pot").textContent = money(stake * 2);
     $("deal-left").textContent = money(Wallet.read().balance - stake);
@@ -147,7 +140,7 @@ const HighStakes = {
     if (Wallet.read().balance < deal.stake) { this.show(); return; }
     rival = deal.rival;
     Wallet.change(-deal.stake);
-    start({ ...deal, high: true });
+    start({ stake: deal.stake, high: true });
   },
 
   open() {
@@ -155,11 +148,12 @@ const HighStakes = {
     this.show();
     showOnly("high-room");
   },
+  close() {
+    if ($("deal").open) $("deal").close();
+    if (this.timer) this.unpost();
+  },
 };
 
-addChoices("high-paces", "high-pace", Object.keys(PACES), HighStakes.pace, (v) => PACES[v]);
-const showHighLengths = () => addChoices("high-lengths", "high-length", lengthsFor(HighStakes.pace), HighStakes.length, (v) => lengthText(HighStakes.pace, v));
-showHighLengths();
 {
   // Start from an offer the wallet can cover.
   const { balance } = Wallet.read();
@@ -168,15 +162,7 @@ showHighLengths();
   $("high-least").value = Math.max(HIGH_FROM, Math.min(200, most));
 }
 
-$("high-form").addEventListener("input", (event) => {
-  if (event.target.name === "high-length") HighStakes.length = Number(event.target.value);
-  if (event.target.name === "high-pace") {
-    HighStakes.pace = event.target.value;
-    HighStakes.length = usualLength(HighStakes.pace);
-    showHighLengths();
-  }
-  HighStakes.show();
-});
+$("high-form").addEventListener("input", () => HighStakes.show());
 $("high-form").addEventListener("submit", (event) => { event.preventDefault(); HighStakes.post(); });
 $("high-quick").addEventListener("click", (event) => {
   const amount = Number(event.target.dataset.amount);
@@ -189,14 +175,3 @@ $("high-cancel").addEventListener("click", () => { HighStakes.unpost(); $("high-
 $("deal-yes").addEventListener("click", () => HighStakes.accept());
 $("deal-no").addEventListener("click", () => $("deal").close());
 $("deal").addEventListener("close", () => { HighStakes.deal = null; });
-
-// play.html#high-stakes opens the room, and Back returns to the lobby.
-function showRoom() {
-  if (match) return;
-  if (finish) closeFinish();
-  if ($("deal").open) $("deal").close();
-  if (HighStakes.timer) HighStakes.unpost();
-  if (location.hash === "#high-stakes") HighStakes.open(); else showOnly("lobby");
-}
-addEventListener("hashchange", showRoom);
-if (location.hash === "#high-stakes") showRoom();

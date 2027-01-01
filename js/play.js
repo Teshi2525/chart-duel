@@ -8,18 +8,6 @@ function addChoices(boxId, name, values, chosen, label) {
 }
 addChoices("stakes", "stake", STAKES, Layout.data.stake, (v) => `$${v}`);
 $("stakes").insertAdjacentHTML("beforeend", '<a href="#high-stakes">Over $100</a>');
-addChoices("paces", "pace", Object.keys(PACES), Layout.data.pace, (v) => PACES[v]);
-// The usual length for a pace, from Settings.
-const usualLength = (pace) => (pace === "candle" ? Layout.data.candles : Layout.data.minutes);
-function showPace() {
-  const pace = $("lobby-form").elements.pace.value;
-  addChoices("lengths", "length", lengthsFor(pace), usualLength(pace), (v) => lengthText(pace, v));
-  $("pace-note").textContent = pace === "candle"
-    ? "No clock. The next candle comes when you click for it."
-    : "The market runs by itself, against the clock.";
-}
-$("paces").addEventListener("change", showPace);
-showPace();
 
 // The koi swim beside the lobby in the Yin Yang theme. Every other theme shows
 // its own picture there instead (see scenes.js).
@@ -33,7 +21,7 @@ const restKoi = () => { if (koi) koi.paused = !!match || !roomForKoi.matches; };
 roomForKoi.addEventListener("change", restKoi);
 
 function showOnly(id) {
-  for (const section of ["lobby", "high-room", "match", "result"]) $(section).hidden = section !== id;
+  for (const section of ["sign-in", "lobby", "high-room", "friend-room", "match", "result"]) $(section).hidden = section !== id;
   // The result covers the whole window, so the page behind it holds still.
   document.body.classList.toggle("trading", id === "match" || id === "result");
   restKoi();
@@ -72,9 +60,9 @@ $("lobby-form").addEventListener("submit", (event) => {
   if (!chartReady()) return;
   const form = new FormData(event.target);
   const stake = Number(form.get("stake"));
-  enter({ stake, pace: form.get("pace"), length: Number(form.get("length")) });
+  enter({ stake });
 });
-$("free-chart").addEventListener("click", () => { if (chartReady()) start({ pace: $("lobby-form").elements.pace.value }); });
+$("free-chart").addEventListener("click", () => { if (chartReady()) start({ free: true }); });
 
 // Takes the stake and starts, or says why it can't.
 function enter(terms) {
@@ -87,39 +75,37 @@ function enter(terms) {
   start(terms);
 }
 
-// Without a length it is a free chart: no end, no bot and nothing at stake.
-function start({ stake = 0, pace = "live", length = 0, high = false }) {
+// free: no clock, no rival and nothing at stake. friend: the other trader is a
+// person, connected by friends.js, and their chart has the same seed.
+function start({ stake = 0, high = false, free = false, friend = null, seed = crypto.getRandomValues(new Uint32Array(1))[0] }) {
+  closeFinish();
   const now = Date.now();
-  const market = new Market(crypto.getRandomValues(new Uint32Array(1))[0]);
-  const byCandle = pace === "candle";
+  const market = new Market(seed);
   match = {
-    market, stake, high, pace, length, byCandle, free: !length, me: new Trader(), bot: new Bot(),
-    started: now, ends: now + length * 60000, played: 0, goal: 0,
-    totalTicks: !length ? Infinity : byCandle ? length * CANDLE_TICKS : (length * 60000) / TICK_MS,
+    market, stake, high, free, friend, me: new Trader(), bot: free || friend ? null : new Bot(seed),
+    started: now, ends: free ? Infinity : now + MATCH_SECONDS * 1000,
+    pace: Layout.data.pace, liveFrom: now, liveTicks: 0, // when the live market last began, and how far it has come since
+    toForm: 0, // how much of the candle you asked for is still to come
+    over: false, // the clock has run out, and a friend's last score is on its way
   };
-  // Candle matches move a minute at a time, so show minute candles. The
-  // timeframe you normally use is put back afterwards.
-  match.usualFrame = Layout.data.timeframe;
-  if (byCandle) Layout.data.timeframe = "1m";
   showOnly("match");
   match.terminal = new Terminal($("match"), market);
   match.brackets = new Brackets(match.terminal.view, $("match").querySelector(".chart-area"), {
     trader: match.me, market, flatten: (price) => match.me.flatten(price), closed: bracketClosed, placed: hideHint,
   });
-  match.rival = rival;
-  $("next-candle").hidden = !byCandle;
-  $("match").classList.toggle("by-candle", byCandle);
+  match.rival = friend ?? { name: rival.name, bot: true };
+  showPace();
   Finish.prepare(Look.data.theme);
-  $("rival-name").textContent = `${rival.name} (bot)`;
+  $("rival-name").textContent = match.rival.bot ? `${match.rival.name} (bot)` : match.rival.name;
   Sound.play("choose");
   matchMusic();
-  $("bot-score").hidden = match.free;
-  $("leave").textContent = match.free ? "Exit" : "Leave";
-  $("chart-badge").textContent = match.free ? "No timer" : high ? `Practice, ${money(stake * 2)} pot` : "Practice";
+  $("bot-score").hidden = free;
+  $("leave").textContent = free ? "Exit" : "Leave";
+  $("chart-badge").textContent = free ? "No timer" : high ? `Practice, ${money(stake * 2)} pot` : friend ? `${money(stake * 2)} pot, demo credits` : "Practice";
   $("quantity").value = clampQuantity(Layout.data.quantity);
   updatePosition();
   updateScores();
-  if (!byCandle) match.timer = setInterval(step, TICK_MS);
+  match.timer = setInterval(step, 200);
 }
 
 // Quiet music while you trade, if you want it.
@@ -137,67 +123,98 @@ $("match-sound").addEventListener("click", () => {
   matchMusic();
 });
 
-// Live: lets the market catch up with the clock.
+// Keeps everything up with the clock. Browsers slow down background tabs, so
+// this goes by the real time, not by how often it runs.
 function step() {
-  // Browsers slow down background tabs, so catch up using the real clock.
-  let due = Math.floor((Date.now() - match.started) / TICK_MS);
-  if (match.free && due - match.played > 1500) {
-    // A free chart left in the background just carries on from where it was.
-    match.started += (due - match.played) * TICK_MS;
-    due = match.played;
+  if (match.over) return;
+  const now = Math.min(Date.now(), match.ends);
+  if (match.pace === "live") {
+    let due = Math.floor((now - match.liveFrom) / TICK_MS) - match.liveTicks;
+    if (match.free && due > 750) {
+      // A free chart left in the background just carries on from where it was.
+      match.liveFrom += due * TICK_MS;
+      due = 0;
+    }
+    match.liveTicks += due;
+    advance(due);
   }
-  advance(Math.min(match.totalTicks, due) - match.played);
+  match.bot?.run(now - match.started);
+  updateScores();
+  if (match.friend) Friend.score(myScore());
+  if (now >= match.ends) timeUp();
 }
 
-// Candle by candle: asks for the next one. It forms quickly, tick by tick, so
-// stops and targets inside it are still reached in the right order.
+// Switches between live and candle by candle. The clock doesn't stop for it.
+function setPace(pace) {
+  if (!match || match.over || pace === match.pace) return;
+  advance(match.toForm); // finish the candle on its way
+  match.pace = Layout.data.pace = pace;
+  Layout.save();
+  match.liveFrom = Date.now();
+  match.liveTicks = 0;
+  showPace();
+}
+function showPace() {
+  const byCandle = match.pace === "candle";
+  for (const button of $("pace").children) button.setAttribute("aria-pressed", String(button.value === match.pace));
+  $("next-candle").hidden = !byCandle;
+}
+$("pace").addEventListener("click", (event) => { const button = event.target.closest("button"); if (button) setPace(button.value); });
+
+// Asks for the next candle on the timeframe you're looking at, or for five
+// minutes at most. It forms quickly, tick by tick, so stops and targets inside
+// it are still reached in the right order.
+const LONGEST_STEP = 300;
 function nextCandle() {
-  if (!match?.byCandle) return;
-  if (match.goal > match.played && !advance(match.goal - match.played)) return; // finish the one before
-  match.goal = Math.min(match.totalTicks, match.played + CANDLE_TICKS);
+  if (!match || match.over || match.pace !== "candle") return;
+  advance(match.toForm); // finish the one before
+  const size = Math.min(LONGEST_STEP, new Map(TIMEFRAMES).get(Layout.data.timeframe));
+  match.toForm = size - (match.market.time % size);
   cancelAnimationFrame(match.forming);
-  if (!Look.moving) { advance(match.goal - match.played); return; }
+  if (!Look.moving) { advance(match.toForm); return; }
+  const each = Math.ceil(match.toForm / 12);
   const form = () => {
-    if (!match || match.played >= match.goal) return;
-    if (advance(Math.min(5, match.goal - match.played))) match.forming = requestAnimationFrame(form);
+    if (!match || match.over || !match.toForm) return;
+    advance(Math.min(each, match.toForm));
+    match.forming = requestAnimationFrame(form);
   };
   form();
 }
 $("next-candle").addEventListener("click", nextCandle);
 
-// Moves the market on. Returns false if that ended the match.
+// Moves your market on.
 function advance(ticks) {
-  const { market, bot, terminal, brackets } = match;
+  if (ticks <= 0) return;
+  const { market, terminal, brackets } = match;
   for (let i = 0; i < ticks; i++) {
     terminal.tick(market.tick());
     brackets.check();
-    if (!match.free) bot.think(market);
-    match.played++;
   }
-  if (ticks > 0) terminal.indicators.tick(ticks > 1);
+  match.toForm = Math.max(0, match.toForm - ticks);
+  terminal.indicators.tick(ticks > 1);
   updateScores();
-  if (match.played < match.totalTicks) return true;
-  endMatch();
-  return false;
 }
 
+const myScore = () => Math.round(match.me.total(match.market.price));
+const theirScore = () => Math.round(match.friend ? Friend.theirs : match.bot?.score ?? 0);
+
 function updateScores() {
-  const { market, me, bot } = match;
-  for (const [id, trader] of [["my-pnl", me], ["their-pnl", bot]]) {
-    const total = Math.round(trader.total(market.price));
+  for (const [id, total] of [["my-pnl", myScore()], ["their-pnl", theirScore()]]) {
     $(id).textContent = money(total, true);
     $(id).className = `number ${total > 0 ? "gain" : total < 0 ? "loss" : ""}`;
-  }
-  if (match.byCandle) {
-    const left = Math.ceil((match.totalTicks - match.played) / CANDLE_TICKS);
-    if (match.free) $("clock").textContent = "No limit";
-    else $("clock").replaceChildren(`${left} `, el("span", { class: "wide" }, left === 1 ? "candle " : "candles "), "left");
-    $("clock").classList.toggle("ending", left <= 3);
-    return;
   }
   const seconds = Math.max(0, Math.ceil((match.ends - Date.now()) / 1000));
   $("clock").textContent = match.free ? "No timer" : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   $("clock").classList.toggle("ending", !match.free && seconds <= 10);
+}
+
+function timeUp() {
+  if (!match.friend) { endMatch(); return; }
+  // Trading stops for both, then the two final scores are compared.
+  match.over = true;
+  for (const id of ["buy", "sell", "close", "next-candle"]) $(id).disabled = true;
+  $("position").textContent = `Time's up. Waiting for ${match.friend.name}'s final score.`;
+  Friend.finished(myScore());
 }
 
 // ---------- Orders ----------
@@ -209,7 +226,7 @@ $("quantity").addEventListener("change", (event) => {
 });
 
 function order(side) {
-  if (!match) return;
+  if (!match || match.over) return;
   const { me, market } = match;
   const before = me.position;
   if (side) me.trade(side * clampQuantity($("quantity").value), market.price);
@@ -242,6 +259,7 @@ function updatePosition(news = "") {
   $("buy").disabled = position >= MAX_POSITION;
   $("sell").disabled = position <= -MAX_POSITION;
   $("close").disabled = !position;
+  $("next-candle").disabled = false;
 }
 
 $("buy").addEventListener("click", () => order(1));
@@ -252,8 +270,9 @@ document.addEventListener("keydown", (event) => {
   if (event.target.closest("input, textarea, select, dialog, .menu")) return;
   const side = { b: 1, s: -1, c: 0 }[event.key.toLowerCase()];
   if (side !== undefined) order(side);
+  else if (event.key.toLowerCase() === "p") setPace(match.pace === "live" ? "candle" : "live");
   // Space would press a button that has the focus, so leave it alone there.
-  else if (match.byCandle && (event.key === "ArrowRight" || (event.key === " " && !event.target.closest("button, a, [tabindex]")))) { event.preventDefault(); nextCandle(); }
+  else if (match.pace === "candle" && (event.key === "ArrowRight" || (event.key === " " && !event.target.closest("button, a, [tabindex]")))) { event.preventDefault(); nextCandle(); }
 });
 
 // ---------- Ending ----------
@@ -264,27 +283,26 @@ function cleanUp() {
   Sound.stopMusic(1);
   match.brackets.destroy();
   match.terminal.destroy();
-  if (match.byCandle && Layout.data.timeframe === "1m") { Layout.data.timeframe = match.usualFrame; Layout.save(); }
   match = null;
 }
 
 let finish = null; // the win or lose screen, while it is up
 function closeFinish() {
-  finish?.destroy();
+  if (!finish) return;
+  finish.destroy();
   finish = null;
   Sound.stopMusic(0.5);
 }
 
-function endMatch(left = false) {
-  const { me, bot, market, stake, high, pace, length } = match;
-  const mine = Math.round(me.total(market.price));
-  const theirs = Math.round(bot.total(market.price));
-  const result = left || mine < theirs ? "Lost" : mine > theirs ? "Won" : "Tied";
+// left: you left early. gone: your friend did.
+function endMatch({ left = false, gone = false } = {}) {
+  const { stake, high, friend } = match, { name, bot } = match.rival;
+  const mine = myScore(), theirs = theirScore();
+  const result = left ? "Lost" : gone || mine > theirs ? "Won" : mine < theirs ? "Lost" : "Tied";
   const payout = { Won: stake * 2, Tied: stake, Lost: 0 }[result];
   if (payout) Wallet.change(payout);
-  const foe = match.rival.name;
   const before = Wallet.read().stats.rating;
-  Wallet.record({ result, rival: foe, stake, mine, theirs, change: payout - stake });
+  Wallet.record({ result, rival: name, friend: !bot, stake, mine, theirs, change: payout - stake });
   const { rating, streak } = Wallet.read().stats;
   const points = left ? null : Pass.finished(result === "Won");
   const photo = left || !Look.moving ? null : photograph(match.terminal);
@@ -292,26 +310,29 @@ function endMatch(left = false) {
   Sound.play({ Won: "win", Lost: "lose", Tied: "choose" }[result]);
 
   const line = (small, ...words) => el("p", { class: `line${small ? " small" : ""}` }, ...words);
-  const score = left ? line(false, "You left early, so your ", el("strong", {}, money(stake)), ` goes to ${foe}.`)
-    : line(false, "You ", el("strong", {}, money(mine, true)), `, ${foe} (bot) `, el("strong", {}, money(theirs, true)), ". ",
-      { Won: `You take the ${money(stake * 2)} pot.`, Lost: `Your ${money(stake)} goes to ${foe}.`, Tied: `Your ${money(stake)} comes back to you.` }[result]);
+  const score = left ? line(false, "You left early, so your ", el("strong", {}, money(stake)), ` goes to ${name}.`)
+    : gone ? line(false, `${name} left early. You take the ${money(stake * 2)} pot.`)
+    : line(false, "You ", el("strong", {}, money(mine, true)), `, ${name}${bot ? " (bot)" : ""} `, el("strong", {}, money(theirs, true)), ". ",
+      { Won: `You take the ${money(stake * 2)} pot.`, Lost: `Your ${money(stake)} goes to ${name}.`, Tied: `Your ${money(stake)} comes back to you.` }[result]);
   const moved = rating - before;
   const record = line(true, [
     result === "Won" && streak > 1 ? `${streak} wins in a row.` : result === "Lost" && !left ? `${money(theirs - mine)} more and it was yours.` : "",
-    `Rating ${rating} (${moved > 0 ? "+" : ""}${moved}).`].filter(Boolean).join(" "));
+    friend ? "" : `Rating ${rating} (${moved > 0 ? "+" : ""}${moved}).`].filter(Boolean).join(" "));
   const earned = points && pointsEarned(points, wearUnlocked);
 
   meetRival();
   const afford = Wallet.read().balance >= stake;
   const again = el("button", { type: "button", class: "button red again", onclick: () => {
+    if (friend && afford && Friend.conn) { Friend.again(); return; } // starts once you have both said yes
     closeFinish();
     if (high) openRoom("#high-stakes"); // every high stake is agreed again first
-    else if (afford) enter({ stake, pace, length });
-    else location.href = "wallet.html";
-  } }, high || afford ? "Play again" : "Add demo credits");
-  if (!high && afford) again.append(el("small", {}, `${money(stake)}, ${lengthText(pace, length)}, against ${rival.name}`));
-  const content = el("div", {}, score, record, earned?.box, el("div", { class: "finish-go" }, again, el("div", { class: "ways" },
-    high ? null : el("button", { type: "button", onclick: () => { closeFinish(); openRoom(""); } }, "Change the match"),
+    else if (!afford) location.href = "wallet.html";
+    else if (friend) openRoom("");
+    else enter({ stake });
+  } }, !high && !afford ? "Add demo credits" : friend && (left || gone) ? "Choose a match" : "Play again");
+  if (!high && afford && !(friend && (left || gone))) again.append(el("small", {}, `${money(stake)} against ${friend ? name : rival.name}`));
+  const content = el("div", {}, score, record, earned?.box, el("div", { class: "finish-go" }, again, el("p", { class: "line small", id: "friend-news", role: "status" }), el("div", { class: "ways" },
+    high ? null : el("button", { type: "button", onclick: () => { Friend.end(); closeFinish(); openRoom(""); } }, "Change the match"),
     el("a", { href: "index.html#menu" }, "Menu"))));
 
   showOnly("result");
@@ -344,10 +365,25 @@ function openRoom(hash) {
   showRoom();
 }
 
+// What the page shows, from its address: the lobby, the high stakes room or a
+// friend's invite. Nobody plays without an account.
+function showRoom() {
+  if (match) return;
+  closeFinish();
+  HighStakes.close();
+  const code = location.hash.match(/^#friend=([a-z0-9]{6,20})$/)?.[1];
+  if (!Account.open) { showOnly("sign-in"); SignIn.show(!!code); return; }
+  if (code) Friend.visit(code);
+  else if (location.hash === "#high-stakes") HighStakes.open();
+  else showOnly(Friend.code ? "friend-room" : "lobby");
+}
+addEventListener("hashchange", showRoom);
+document.addEventListener("DOMContentLoaded", showRoom); // once every script has run
+
 $("leave").addEventListener("click", () => {
   if (match.free) { cleanUp(); showOnly("lobby"); return; }
   const button = $("leave");
-  if (button.dataset.sure) { endMatch(true); return; }
+  if (button.dataset.sure) { Friend.leave(); endMatch({ left: true }); return; }
   // Ask for a second click, because leaving loses the stake.
   button.dataset.sure = "yes";
   button.textContent = `Lose ${money(match.stake)} and leave?`;
