@@ -25,6 +25,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 - Rewards for depositing, and screens that push someone who just failed to buy again, are areas gambling rules often cover. Include the DuelPass and the lose screen in that legal advice.
 - Friend matches run in the two browsers, so either player could cheat. They must stay demo credits only. Real fees need the server to hold the chart and work out both scores.
 - The accounts here only exist in one browser and protect nothing of value. Real ones need a server, password resets and a limit on login attempts.
+- Everyone in a match gets the same chart at their own pace, so someone with two accounts can run ahead on one and use it on the other. Everyone must move at the same pace before real money.
 - Names need checking on the server: taken names, rude names, and the limit of 3 changes.
 
 ## Pages
@@ -77,6 +78,17 @@ Every match is 120 seconds (`MATCH_SECONDS` in `js/market.js`). Each trader goes
 
 `js/account.js`. Nobody plays without one. The username is the profile name. Only a salted hash of the password is kept, in this browser. Never store or send the password itself, and always say that the account only works in this browser.
 
+## Server
+
+`server/`, with its own [README](server/README.md). It has accounts, balances, matching, charts and scoring, in plain Node.js with nothing to install. It isn't hosted, and the website doesn't use it yet.
+
+- The server decides everything. A page only says what it wants to do, and is only sent prices its trader has reached
+- Its rules come from `js/market.js`. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Change both, and the tests check they match
+- Money only moves through `Store.move()`, in whole cents, and the record of it can't be edited
+- Demo credits only. Don't add real deposits or withdrawals before the steps in its README are done. Never put a private key or recovery phrase in this project
+- After changing it or `js/market.js`, run `node --test server/test.js`
+- Never commit `server/data/`. It holds people's accounts
+
 ## Friend matches
 
 `js/friends.js` for the match, and `js/relay.js` for the messages. Every page connects out to two free public MQTT relays (EMQX and HiveMQ), and every message goes through both. Messages are encrypted with a key made from the invite code. The inviter's page seats people, picks the seed and starts the match. After that, every page sends its score to all the others, so the match carries on if the inviter leaves. Bots fill empty spots in a group, and the seed decides everything they do, so each page sees the same ones.
@@ -117,7 +129,7 @@ The numbers all come from `evaluationFor(fee, size)` in `js/market.js`. Each tra
 
 ### Larger evaluations
 
-For any whole fee over $100. Each trader gives the size they want and the smallest they'd take, and both get the largest that suits them both (`agreedFee` in `js/larger.js`). Someone who wants one exact size gives the same number twice.
+For any whole fee over $100. Each trader gives the size they want and the smallest they'd take, and both get the largest that suits them both (`agreedFee` in `js/market.js`). Someone who wants one exact size gives the same number twice.
 
 - To pass: 5% profit, at least 1 trade, and ahead of the other trader if they did both too. There is no loss limit (`loss` is `null`), so the simulated account can go below zero. The owner asked for this. `HIGH_FROM` in `js/market.js` is where these rules start
 - In a simulation of 800 of these against our bots, a simple trend method passed 36% of the time with 2 contracts and 70% with 10. One random trade, held to the end, passed 22% with 2 and 44% with 10. With nothing to stop it, a guess at full size does well, which makes luck count for more. Settle this before real money
@@ -160,7 +172,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/brackets.js`: your position on the chart, with the stop loss and take profit you can drag
 - `js/finish.js`: the win and lose screens
 - `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu
-- `js/larger.js`: evaluations over $100, and matching two traders on a size
+- `js/larger.js`: evaluations over $100
 - `js/settings.js`, `js/wallet.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
 
 Scripts share one global scope, so two files on the same page can't use the same top-level name. Saved data keeps its old `chart-duel-` names so nobody loses their credits or setup.

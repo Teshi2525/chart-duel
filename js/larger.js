@@ -2,11 +2,6 @@
 // want and the smallest they'd take, and both get the same evaluation.
 // Runs after play.js and uses its start(), showOnly() and $().
 
-// The largest fee that suits both traders, or null if none does.
-function agreedFee(a, b) {
-  const fee = Math.min(a.most, b.most);
-  return fee >= Math.max(a.least, b.least) ? fee : null;
-}
 const offerText = ({ least, most }) => (least === most ? `${money(most)} only` : `${money(least)} to ${money(most)}`);
 
 const Larger = {
