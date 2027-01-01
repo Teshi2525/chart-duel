@@ -6,6 +6,7 @@ const PAGES = [
   { id: "settings", label: "Settings", href: "settings.html" },
   { id: "leaderboard", label: "Leaderboard", href: "leaderboard.html" },
   { id: "rules", label: "Rules", href: "rules.html" },
+  { id: "tickduel", label: "TickDuel", href: "tickduel/" }, // the other version of the site
 ];
 
 // The demo wallet lives in this browser only, and anyone can edit it.
