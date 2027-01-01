@@ -1,6 +1,6 @@
 # The DualTrading server
 
-It keeps the accounts, balances and results, follows the live prices, and decides who passes. Demo credits and test money only. It runs on Cloudflare or any computer with Node.js, and isn't hosted yet.
+It keeps the accounts, balances and results, follows the live prices, and decides who passes. Demo credits and test money only. It runs on Cloudflare or any computer with Node.js, and is live at https://dualtrading.dualtrading.workers.dev.
 
 ## Run it on your own computer
 
@@ -46,7 +46,7 @@ npx wrangler@4 login
 npx wrangler@4 deploy
 ```
 
-It prints the address. Open `/api/health` there twice, a few seconds apart. It's ready when it says `"prices":true`.
+The first time on a new account, it asks for a name for your `workers.dev` address. Ours is `dualtrading`. It then prints the address, which can take a few minutes to start working. Open `/api/health` there twice, a few seconds apart. It's ready when it says `"prices":true`.
 
 To switch on the private checkout, change `CASH_MODE` to `test` in `wrangler.jsonc`, then run these. The first two ask you to type a code, which Cloudflare keeps secret.
 
