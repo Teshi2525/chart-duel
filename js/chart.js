@@ -8,24 +8,94 @@ const THEMES = {
 };
 const CHART_TYPES = { candles: "Candles", bars: "Bars", line: "Line", area: "Area" };
 
-// The visitor's chart setup, remembered between matches.
+const EMOJI = ["🚀", "🔥", "💰", "🎯", "⚠️", "❌", "✅", "⬆️", "⬇️", "😂", "😱", "🐂", "🐻", "👀", "⭐", "💎"];
+
+// The visitor's own setup, remembered in this browser.
 const Layout = {
   KEY: "chart-duel-layout",
-  data: { timeframe: "15s", type: "candles", theme: "grey", colors: {}, grid: false, quantity: 1, indicators: [] },
+  fresh: () => ({
+    timeframe: "15s", type: "candles", theme: "grey", colors: {}, grid: false, quantity: 1, indicators: [],
+    tools: {
+      favorites: ["horizontalRay", "fib", "trend", "vertical", "priceRange", "rectangle", "horizontal", "brush", "long", "short", "text", "profile", "path"],
+      color: null, width: 2, dashed: false, magnet: false, stay: false, allTimeframes: true,
+      fib: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1], ratio: 2, emoji: "🚀",
+    },
+    stake: 10, minutes: 3,
+  }),
+  data: null,
   load() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(this.KEY));
-      if (saved && typeof saved === "object") Object.assign(this.data, saved);
-    } catch { /* use the defaults */ }
-    const d = this.data;
-    if (!TIMEFRAMES.some(([name]) => name === d.timeframe)) d.timeframe = "15s";
-    if (!CHART_TYPES[d.type]) d.type = "candles";
-    if (!THEMES[d.theme]) d.theme = "grey";
-    if (!Array.isArray(d.indicators)) d.indicators = [];
-    if (!d.colors || typeof d.colors !== "object") d.colors = {};
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(this.KEY)); } catch { /* use the defaults */ }
+    this.data = this.clean(saved);
+  },
+  // Anything missing or damaged falls back to the default.
+  clean(saved) {
+    const d = this.fresh();
+    if (!saved || typeof saved !== "object") return d;
+    const isHex = (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+    if (TIMEFRAMES.some(([name]) => name === saved.timeframe)) d.timeframe = saved.timeframe;
+    if (CHART_TYPES[saved.type]) d.type = saved.type;
+    if (THEMES[saved.theme]) d.theme = saved.theme;
+    for (const key of ["bg", "up", "down"]) if (isHex(saved.colors?.[key])) d.colors[key] = saved.colors[key];
+    d.grid = !!saved.grid;
+    if (saved.quantity >= 1 && saved.quantity <= MAX_POSITION) d.quantity = Math.round(saved.quantity);
+    if (Array.isArray(saved.indicators)) d.indicators = saved.indicators;
+    if (STAKES.includes(saved.stake)) d.stake = saved.stake;
+    if (LENGTHS.includes(saved.minutes)) d.minutes = saved.minutes;
+    const t = saved.tools, own = d.tools;
+    if (t && typeof t === "object") {
+      if (Array.isArray(t.favorites)) own.favorites = [...new Set(t.favorites)].filter((id) => Object.hasOwn(TOOLS, id));
+      if (isHex(t.color)) own.color = t.color;
+      if ([1, 2, 3, 4].includes(t.width)) own.width = t.width;
+      for (const key of ["dashed", "magnet", "stay", "allTimeframes"]) if (typeof t[key] === "boolean") own[key] = t[key];
+      if (Array.isArray(t.fib) && t.fib.length && t.fib.every(Number.isFinite)) own.fib = t.fib.slice(0, 16);
+      if (t.ratio >= 0.1 && t.ratio <= 50) own.ratio = t.ratio;
+      if (EMOJI.includes(t.emoji)) own.emoji = t.emoji;
+    }
+    return d;
   },
   save() {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch { /* storage is blocked */ }
+  },
+};
+
+// Named setups people can switch between. Starters come with the site.
+const STARTERS = [
+  { id: "starter-clean", name: "Clean slate", starter: true, data: { timeframe: "15s", type: "candles", theme: "grey", colors: {}, grid: false, indicators: [] } },
+  { id: "starter-trend", name: "Trend rider", starter: true, data: { timeframe: "15s", type: "candles", theme: "dark", colors: {}, grid: false, indicators: [{ source: "ribbon" }, { source: "vwap" }, { source: "volume" }] } },
+  { id: "starter-momentum", name: "Momentum", starter: true, data: { timeframe: "15s", type: "candles", theme: "grey", colors: {}, grid: false, indicators: [{ source: "ema" }, { source: "rsi" }, { source: "macd" }] } },
+  { id: "starter-range", name: "Range hunter", starter: true, data: { timeframe: "30s", type: "candles", theme: "light", colors: {}, grid: true, indicators: [{ source: "bollinger" }, { source: "stochastic" }] } },
+];
+const Presets = {
+  KEY: "dualtrading-presets",
+  PARTS: ["timeframe", "type", "theme", "colors", "grid", "quantity", "tools", "indicators"],
+  mine() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(this.KEY));
+      return Array.isArray(saved) ? saved.filter((p) => p && p.id && typeof p.name === "string" && p.data) : [];
+    } catch { return []; }
+  },
+  all() { return [...this.mine(), ...STARTERS]; },
+  write(list) {
+    try { localStorage.setItem(this.KEY, JSON.stringify(list)); } catch { throw new Error("This browser has no room left to save it."); }
+  },
+  snapshot() { return JSON.parse(JSON.stringify(Object.fromEntries(this.PARTS.map((key) => [key, Layout.data[key]])))); },
+  // Saves the setup in use. The same name replaces the old one.
+  save(name) {
+    const title = name.trim().slice(0, 40);
+    if (!title) throw new Error("Give the preset a name first.");
+    const list = this.mine();
+    const old = list.find((p) => p.name.toLowerCase() === title.toLowerCase());
+    if (old) old.data = this.snapshot();
+    else if (list.length >= 20) throw new Error("You can keep up to 20 presets. Delete one first.");
+    else list.unshift({ id: `p${Date.now().toString(36)}`, name: title, data: this.snapshot() });
+    this.write(list);
+    return old ? "replaced" : "saved";
+  },
+  remove(id) { this.write(this.mine().filter((p) => p.id !== id)); },
+  use(preset) {
+    Layout.data = Layout.clean({ ...Layout.data, ...JSON.parse(JSON.stringify(preset.data)) });
+    Layout.save();
   },
 };
 
@@ -147,4 +217,3 @@ class ChartView {
 
   destroy() { this.chart.remove(); }
 }
-Layout.load();

@@ -1,4 +1,4 @@
-# Chart Duel
+# DualTrading
 
 A 1v1 trading game on a hidden NQ-style chart. This is a practice version with demo credits and no real money.
 
@@ -23,12 +23,12 @@ A 1v1 trading game on a hidden NQ-style chart. This is a practice version with d
 
 ## See the site on your computer
 
-Open `index.html` in your browser. You need to be online for the chart to load.
+Open `index.html` in your browser. You need to be online for the chart and fonts to load.
 
 ## Make a change
 
 Tell Claude Code what you want, for example:
 
-> Pull the latest main, start a new branch, and add a leaderboard page. Open a pull request when it's done.
+> Pull the latest main, start a new branch, and add a sound when a trade closes. Open a pull request when it's done.
 
 The other person reviews and approves the pull request on GitHub. Once it's merged, the live site updates within a few minutes.

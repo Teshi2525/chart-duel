@@ -3,7 +3,7 @@ body.trading { overflow: hidden; }
 body.trading #site-header, body.trading #site-footer { display: none; }
 body.trading main { max-width: none; padding: 0; }
 
-.terminal, .menu, .window {
+.terminal, .desk, .menu, .window {
   --panel: #0c0e12;
   --panel-2: #1b1f27;
   --panel-3: #333a47;
@@ -12,6 +12,7 @@ body.trading main { max-width: none; padding: 0; }
   --focus: #7fa0ff;
   color: var(--ink);
   color-scheme: dark;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: .9rem;
 }
 .terminal {
@@ -21,7 +22,7 @@ body.trading main { max-width: none; padding: 0; }
   height: 100dvh;
   background: var(--panel);
 }
-:is(.terminal, .menu, .window) :focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+:is(.terminal, .desk, .menu, .window) :focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 /* Scores and clock */
 .score-bar {
@@ -54,7 +55,7 @@ body.trading main { max-width: none; padding: 0; }
   background: none;
   color: var(--ink);
 }
-.terminal svg, .menu svg, .window svg {
+:is(.terminal, .desk, .menu, .window) .icon-svg {
   width: 1.4rem;
   height: 1.4rem;
   fill: none;
@@ -63,7 +64,7 @@ body.trading main { max-width: none; padding: 0; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.grip svg { stroke-width: 2.4; }
+.grip .icon-svg { stroke-width: 2.4; }
 .text-button {
   display: inline-flex;
   align-items: center;
@@ -141,12 +142,12 @@ body.trading main { max-width: none; padding: 0; }
 /* Indicator list on the chart */
 #legend { display: grid; gap: .15rem; justify-items: start; }
 .legend-toggle { display: flex; align-items: center; gap: .2rem; padding: .1rem .5rem .1rem .25rem; border: 1px solid #14171d; border-radius: 4px; background: #14171dcc; color: var(--ink); }
-.legend-toggle svg { width: 1rem; height: 1rem; }
-.legend-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.legend-toggle .icon-svg { width: 1rem; height: 1rem; }
+.legend-toggle[aria-expanded="false"] .icon-svg { transform: rotate(-90deg); }
 .legend-row { display: flex; align-items: center; gap: .3rem; padding-left: .5rem; border-radius: 4px; background: #14171dcc; max-width: min(30rem, 75vw); }
 .legend-row.off .legend-name { opacity: .5; }
 .legend-row .icon-button { width: 1.7rem; height: 1.7rem; }
-.legend-row svg { width: 1.05rem; height: 1.05rem; }
+.legend-row .icon-svg { width: 1.05rem; height: 1.05rem; }
 .legend-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .legend-error { color: #ff9aa1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .swatch { flex: none; width: .6rem; height: .6rem; border-radius: 2px; }
@@ -185,6 +186,7 @@ input[type="color"] { width: 2.2rem; height: 1.8rem; padding: 2px; border: 1px s
 .window { width: min(38rem, calc(100vw - 1.5rem)); max-height: 85vh; padding: 1rem 1.25rem 1.25rem; border: 1px solid var(--panel-3); border-radius: 10px; background: var(--panel); }
 .window::backdrop { background: #0006; }
 .window-head { display: flex; align-items: center; justify-content: space-between; }
+.window :is(h2, h3) { font-family: inherit; font-weight: 650; }
 .window h2 { margin: 0; font-size: 1.2rem; }
 .window h3 { margin: 1rem 0 .25rem; font-size: .9rem; color: var(--quiet); }
 .window-tools { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }

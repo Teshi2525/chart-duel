@@ -4,6 +4,9 @@ const POINT_VALUE = 20;  // dollars per point for one NQ contract
 const TICK_MS = 200;     // each tick is one second of market time, so the market runs 5x faster
 const MAX_POSITION = 10; // most contracts a trader can hold
 
+const STAKES = [5, 10, 25, 50, 100];
+const LENGTHS = [1, 3, 5]; // minutes
+
 const TIMEFRAMES = [
   ["1s", 1], ["5s", 5], ["15s", 15], ["30s", 30],
   ["1m", 60], ["2m", 120], ["3m", 180], ["5m", 300], ["15m", 900], ["30m", 1800],

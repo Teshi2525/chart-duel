@@ -3,10 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Play: Chart Duel</title>
+  <title>Play: DualTrading</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/terminal.css">
+  <link rel="stylesheet" href="css/pages.css">
   <script src="js/site.js" defer></script>
+  <script src="js/sound.js" defer></script>
+  <script src="js/koi.js" defer></script>
   <!-- The integrity value makes the browser reject this file if it is ever altered. -->
   <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
           integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
@@ -16,30 +22,35 @@
   <script src="js/chart.js" defer></script>
   <script src="js/indicators.js" defer></script>
   <script src="js/drawings.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/desk.js" defer></script>
   <script src="js/terminal.js" defer></script>
   <script src="js/play.js" defer></script>
 </head>
 <body data-page="play">
-  <div id="site-header"></div>
+  <canvas id="painting" aria-hidden="true"></canvas>
+  <div id="site-header" style="position: relative"></div>
 
   <main class="wrap">
     <section id="lobby">
       <h1>Choose your match</h1>
-      <p class="muted">Practice mode: you play a bot, using demo credits.</p>
+      <p class="lead" id="rival-line"></p>
       <form id="lobby-form">
         <fieldset>
-          <legend>Stake (each stake is a separate server)</legend>
+          <legend>Stake <small class="muted">each one is its own server</small></legend>
           <div class="choices" id="stakes"></div>
         </fieldset>
         <fieldset>
           <legend>Match length</legend>
           <div class="choices" id="lengths"></div>
         </fieldset>
+        <p class="setup-row"><label for="setup">Chart setup</label> <select id="setup"></select> <a href="settings.html">Change settings</a></p>
         <p id="lobby-error" class="error" role="alert"></p>
-        <button class="button" type="submit">Start practice match</button>
-        <button class="button secondary" type="button" id="free-chart">Set up my chart (no timer)</button>
+        <p class="button-row">
+          <button class="button red big" type="submit">Start the match</button>
+          <button class="button secondary" type="button" id="free-chart">Practice chart, no timer</button>
+        </p>
       </form>
-      <p class="muted">Your indicators, colors and timeframe are saved in this browser for your next match.</p>
     </section>
 
     <section id="match" class="terminal" hidden>
@@ -47,7 +58,7 @@
       <div class="score-bar">
         <div><span class="label">You</span> <strong id="my-pnl" class="number">$0</strong></div>
         <strong id="clock" class="number" title="Time left">0:00</strong>
-        <div id="bot-score"><span class="label">Practice bot</span> <strong id="their-pnl" class="number">$0</strong></div>
+        <div id="bot-score"><span class="label" id="rival-name">Practice bot</span> <strong id="their-pnl" class="number">$0</strong></div>
         <button type="button" class="text-button" id="leave">Leave</button>
       </div>
       <div class="top-bar"></div>
@@ -73,7 +84,11 @@
     <section id="result" hidden>
       <h1 id="result-title" tabindex="-1"></h1>
       <p id="result-text" class="lead"></p>
-      <p><button type="button" class="button" id="again">Play again</button></p>
+      <p id="result-record" class="muted"></p>
+      <p class="button-row">
+        <button type="button" class="button red big" id="again">Play again</button>
+        <a class="button secondary" href="index.html#menu">Back to menu</a>
+      </p>
     </section>
   </main>
 

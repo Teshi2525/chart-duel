@@ -3,33 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Chart Duel: 1v1 trading matches</title>
+  <title>DualTrading: 1v1 trading matches</title>
   <meta name="description" content="Two traders, one mystery chart, one timer. Practice with demo credits.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/home.css">
   <script src="js/site.js" defer></script>
+  <script src="js/sound.js" defer></script>
+  <script src="js/koi.js" defer></script>
+  <script src="js/piggy.js" defer></script>
+  <script src="js/home.js" defer></script>
 </head>
-<body data-page="home">
-  <div id="site-header"></div>
+<body data-page="home" class="home">
+  <canvas id="painting" aria-hidden="true"></canvas>
 
-  <main>
-    <section class="hero wrap">
-      <h1>Two traders. One mystery chart.</h1>
-      <p class="lead">You and your opponent trade the same NQ-style chart with no date and no price. When the timer ends, the better result takes the pot.</p>
-      <p><a class="button" href="play.html">Play a practice match</a></p>
-      <p class="muted">Practice matches use demo credits, which have no cash value.</p>
+  <!-- Outside the gate, because it has to blend with the painting behind it. -->
+  <h1 class="title" id="title">DualTrading</h1>
+
+  <section id="gate" aria-labelledby="title">
+    <span class="seal" lang="ja" aria-hidden="true">陰陽</span>
+    <button type="button" id="enter">Click anywhere to enter</button>
+  </section>
+
+  <main id="menu" hidden>
+    <h1 class="visually-hidden">Main menu</h1>
+    <a class="menu-brand" href="index.html">DualTrading</a>
+
+    <nav class="options" aria-label="Main menu">
+      <a class="option play" href="play.html"><span>Play now</span></a>
+      <a class="option settings" href="settings.html"><span>Change settings</span></a>
+      <a class="option payment" href="payment.html"><span>Payment method</span></a>
+      <a class="option wallet" href="wallet.html"><span>Add to wallet</span></a>
+      <a class="option rules" href="rules.html"><span>Rules</span></a>
+    </nav>
+
+    <div class="bank">
+      <div id="piggy"></div>
+      <p>Shake it or tip it over</p>
+    </div>
+
+    <a class="trophy" href="leaderboard.html" id="trophy">
+      <svg viewBox="0 0 220 250" aria-hidden="true">
+        <path class="cup" d="M56 30h108c2 62-12 104-54 112C68 134 54 92 56 30z"/>
+        <path d="M56 44C22 36 14 62 28 84c9 14 24 22 40 24M164 44c34-8 42 18 28 40-9 14-24 22-40 24"/>
+        <path d="M110 142v36M84 178h52l8 24H76zM62 202h96v24H62z"/>
+        <path class="thin" d="M72 42c0 30 5 56 16 74"/>
+        <text x="110" y="112" text-anchor="middle" id="wins">0</text>
+        <text x="110" y="221" text-anchor="middle" class="plate" id="wins-word">wins</text>
+      </svg>
+      <span class="streak" id="streak"></span>
+    </a>
+
+    <section class="hanging" aria-labelledby="board-title">
+      <h2 id="board-title">Leaderboard</h2>
+      <ol id="board"></ol>
+      <p>Rivals are practice bots.</p>
+      <a href="leaderboard.html">See everyone</a>
     </section>
 
-    <section class="wrap">
-      <h2>How a match works</h2>
-      <ol class="steps">
-        <li><h3>Pick a stake</h3><p>Each stake has its own server, so you only meet traders who put in the same amount.</p></li>
-        <li><h3>Trade the chart</h3><p>Go long, go short or stay out. Both traders see identical candles.</p></li>
-        <li><h3>Beat the clock</h3><p>Open trades close when time runs out. The higher profit and loss wins both stakes.</p></li>
-      </ol>
-      <p><a href="rules.html">Read the full rules</a></p>
-    </section>
+    <p class="small-print">Practice version. Demo credits only, no real money.</p>
   </main>
 
-  <div id="site-footer"></div>
+  <canvas id="spill" hidden aria-hidden="true"></canvas>
+  <button type="button" id="sound-toggle" aria-pressed="true">Sound on</button>
 </body>
 </html>

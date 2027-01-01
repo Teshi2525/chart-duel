@@ -1,12 +1,12 @@
-# Chart Duel
+# DualTrading
 
-"Chart Duel" is a working name.
+The repository and web address still use the old working name, `chart-duel`. Renaming them would break the live link, so ask both people first.
 
 ## Goals
 
 A site where two traders put in equal stakes and trade the same hidden NQ chart against a timer. The better profit and loss wins both stakes. Each stake level has its own server, so players only meet others at that level.
 
-**Today:** a practice version. One player against a bot, a computer-generated chart, and demo credits saved in the browser.
+**Today:** a practice version. One player against a named bot, a computer-generated chart, and demo credits saved in the browser.
 
 **Planned:** real opponents, accounts, real historical NQ charts, and a wallet with deposits and withdrawals.
 
@@ -23,36 +23,49 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 
 | Page | File | Purpose |
 |---|---|---|
-| Home | `index.html` | What it is and how a match works |
-| Play | `play.html` | Pick a stake and length, trade, see the result. Also a free chart with no timer |
-| Wallet | `wallet.html` | Demo balance and recent matches |
-| Rules | `rules.html` | Match rules and scoring |
+| Entrance and menu | `index.html` | The koi opening, then the menu. `index.html#menu` skips the opening |
+| Play | `play.html` | Pick a stake, length and preset, trade, see the result. Also a free chart with no timer |
+| Settings | `settings.html` | Presets, indicators, drawing tools, chart, match and sound, with a live preview |
+| Wallet | `wallet.html` | The piggy bank, adding demo credits, recent matches |
+| Payment method | `payment.html` | Says payments aren't connected. No card or bank fields |
+| Leaderboard | `leaderboard.html` | Your records and standing among the practice bots |
+| Rules | `rules.html` | Match rules, scoring and rating |
 
 ## Design choices
 
-- Clean and simple, plenty of space, standard system fonts
-- One accent color, deep blue. Green and red only for buy/sell and profit/loss
-- Light and dark mode follow the visitor's device
+- Japanese ink painting. The entrance is ink on paper, and everything after it is paper on ink. It does not follow the device's light or dark mode
+- Loose on purpose: things are tilted, overlapping and hand-drawn. Words and buttons must still be easy to read
+- Two koi form the yin-yang. Red is the seal color, for the main action and "you"
+- Fonts: Ma Shan Zheng for display, Yuji Boku for the seal, Alegreya Sans for reading, system fonts on the trading screen
+- All sound is made in the browser by `js/sound.js`. The choir is original: don't add music taken from a game or film. Browsers only allow sound after a click
+- Respect the device's reduced motion setting
+- Rivals are bots with made-up ratings. Always label them as bots, and never show invented people or results as real
 - Every page must work on a phone
 - The chart never shows a date or a price. Price labels are blank, indicators on the price show no values, and drawings show points, not prices
 - The trading screen is laid out like TradingView and stays dark around the chart. The default chart is grey with black candles. Icons are our own (`ICONS` in `js/terminal.js`): don't copy TradingView's icons or logo
 - Plain HTML, CSS and JavaScript. No build step
-- Charts use TradingView Lightweight Charts 5.0.9 (Apache 2.0). Keep the TradingView credit in the footer. Changing version means updating the `integrity` value in `play.html`
+- Charts use TradingView Lightweight Charts 5.0.9 (Apache 2.0). Keep the TradingView credit in the footer. Changing version means updating the `integrity` value in `play.html` and `settings.html`
 - Do not add TradingView's Advanced Charts files to this repository. Its license does not allow publishing them, and this repository is public
 
 ## File layout
 
-- `css/styles.css`: all styles. Colors are variables at the top
-- `js/site.js`: header, menu, footer and demo wallet, used by every page
-- `css/terminal.css`: the trading screen only
-- `js/market.js`: generated market, timeframes, scoring and bot
+- `css/styles.css`: shared styles. Colors are variables at the top
+- `css/home.css`, `css/settings.css`, `css/pages.css`: entrance and menu, settings, and the other pages
+- `css/terminal.css`: the trading screen
+- `js/site.js`: header, footer, demo wallet, records, rating and rivals, used by every page
+- `js/home.js`, `js/koi.js`, `js/sound.js`, `js/piggy.js`: entrance and menu, the painting, all sound, the piggy bank
+- `js/market.js`: generated market, timeframes, stakes, scoring and bot
 - `js/ta.js`: indicator maths, also copied into the upload sandbox
-- `js/chart.js`: the price chart, colors, and the saved chart setup
+- `js/chart.js`: the price chart, saved setup (`Layout`) and `Presets`
 - `js/indicators.js`: built-in indicators, uploads and the sandbox
 - `js/drawings.js`: drawing tools
-- `js/terminal.js`: toolbars, menus and the indicator window
+- `js/ui.js`: icons, buttons and pop-up menus
+- `js/desk.js`: a chart with its indicators and windows, shared by the trading screen and settings
+- `js/terminal.js`: the trading screen's toolbars, built on `desk.js`
 - `js/play.js`: lobby, match clock, orders and result
-- `js/wallet.js`: Wallet page
+- `js/settings.js`, `js/wallet.js`, `js/payment.js`, `js/leaderboard.js`: one page each
+
+Scripts share one global scope, so two files on the same page can't use the same top-level name. Saved data keeps its old `chart-duel-` names so nobody loses their credits or setup.
 
 To add a page: copy `rules.html`, change `data-page`, and add a line to `PAGES` in `js/site.js`.
 

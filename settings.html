@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings: DualTrading</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Yuji+Boku&display=swap">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/terminal.css">
+  <link rel="stylesheet" href="css/settings.css">
+  <script src="js/site.js" defer></script>
+  <script src="js/sound.js" defer></script>
+  <!-- The integrity value makes the browser reject this file if it is ever altered. -->
+  <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
+          integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
+          crossorigin="anonymous" defer></script>
+  <script src="js/market.js" defer></script>
+  <script src="js/ta.js" defer></script>
+  <script src="js/chart.js" defer></script>
+  <script src="js/indicators.js" defer></script>
+  <script src="js/drawings.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/desk.js" defer></script>
+  <script src="js/settings.js" defer></script>
+</head>
+<body data-page="settings">
+  <div id="site-header"></div>
+
+  <main class="wrap" id="settings">
+    <h1>Settings</h1>
+    <p class="lead">Get everything ready here, so your match time is for trading. Changes save as you make them.</p>
+
+    <div class="workbench">
+      <section class="preview desk" aria-label="Live preview">
+        <div id="chart"></div>
+        <p class="preview-note">Live preview of your match chart</p>
+      </section>
+
+      <div class="controls">
+        <section>
+          <h2>Presets</h2>
+          <p class="muted">A preset remembers your chart, tools and indicators together. Pick one here, or switch during a match.</p>
+          <form id="preset-form">
+            <input type="text" id="preset-name" maxlength="40" placeholder="Name this setup" aria-label="Preset name" autocomplete="off">
+            <button class="button" type="submit">Save preset</button>
+          </form>
+          <p id="preset-message" class="message" role="status"></p>
+          <ul id="presets"></ul>
+        </section>
+
+        <section>
+          <h2>Indicators</h2>
+          <p class="muted">These load by themselves when a match starts.</p>
+          <div class="desk"><div id="legend"></div></div>
+          <p id="no-indicators" class="muted">None on your chart yet.</p>
+          <p class="button-row">
+            <button type="button" class="button" id="add-indicator">Add or upload</button>
+            <button type="button" class="button secondary" id="write-indicator">Write your own</button>
+          </p>
+        </section>
+
+        <section>
+          <h2>Drawing tools</h2>
+          <p class="muted">Pick the tools for your quick bar.</p>
+          <div id="favorites" class="tool-picks desk"></div>
+          <div id="tool-fields" class="field-list"></div>
+        </section>
+
+        <section>
+          <h2>Chart</h2>
+          <div id="chart-fields" class="field-list"></div>
+        </section>
+
+        <section>
+          <h2>Match</h2>
+          <div id="match-fields" class="field-list"></div>
+        </section>
+
+        <section>
+          <h2>Sound</h2>
+          <div id="sound-fields" class="field-list"></div>
+          <p class="button-row"><button type="button" class="button secondary" id="sound-test">Hear it</button></p>
+        </section>
+
+        <p class="button-row"><button type="button" class="button secondary" id="reset-all">Reset chart and tools</button></p>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>
