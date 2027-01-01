@@ -1,19 +1,25 @@
 // The game itself, with no buttons or drawing: a made-up NQ-style market,
 // each trader's score, and the practice bot.
-const POINT_VALUE = 20;  // dollars per point for one NQ contract
+const POINT_VALUE = 20;  // dollars per point for one NQ contract, on the free chart
 const TICK_MS = 400;     // each tick is one second of market time, so a live market runs 2.5x faster
 const MAX_POSITION = 10; // most contracts a trader can hold
 
-// An evaluation is bought for a fee. Passing takes all three rules below, and
-// finishing ahead of the other trader if they met them too. The reward is set by
-// the fee alone, before it starts. It is never the other trader's fee.
-const FEES = [5, 10, 25, 50, 100];
-const payoutFor = (fee) => fee * 2;
+// An evaluation is bought for a fee, and the fee sets its size. Passing takes
+// all the rules below, and finishing ahead of the other trader if they met them
+// too. The payout is a share of the profit target, and is known before it starts.
+const FEES = [5, 10, 20, 25, 50, 100];
 const SHARE = 0.95; // the trader's part of the payout. The firm keeps the rest
-const rewardFor = (fee) => Math.round(payoutFor(fee) * SHARE * 100) / 100; // what reaches the wallet
-// Everyone trades a simulated account. Losing more than the limit stops their
-// trading, and they wait for the timer to see the result.
-const RULES = { account: 50000, target: 1000, loss: 2000, trades: 3 };
+const cents = (amount) => Math.round(amount * 100) / 100;
+function evaluationFor(fee) {
+  const account = fee * 100, target = cents(account * 0.05), payout = cents(target * 0.4);
+  return {
+    account, target, payout,
+    loss: cents(account * 0.04), // losing more stops their trading until the timer ends
+    trades: 3, // the fewest they can make
+    point: account / 1000, // dollars per point for one contract, so every size is equally hard
+    reward: cents(payout * SHARE), // what reaches the wallet
+  };
+}
 const MATCH_SECONDS = 120; // every match
 // Live: the market runs by itself. Candle by candle: it waits until you ask for
 // the next one. The clock runs either way, and you can switch during a match.
@@ -116,15 +122,18 @@ class Market {
 }
 
 class Trader {
-  constructor() {
+  // terms: from evaluationFor(). Without them there are no rules to meet.
+  constructor(terms = null) {
+    this.terms = terms;
+    this.point = terms?.point ?? POINT_VALUE;
     this.position = 0; // contracts: above zero is long, below zero is short
     this.average = 0;
     this.banked = 0;
     this.trades = 0; // how many have been closed
     this.broke = false; // whether they lost more than the limit
   }
-  open(price) { return this.position * (price - this.average) * POINT_VALUE; }
-  total(price) { return this.banked + this.open(price); }
+  open(price) { return this.position * (price - this.average) * this.point; }
+  total(price) { return cents(this.banked + this.open(price)); }
 
   // Buys (above zero) or sells (below zero). Returns false if at the limit.
   trade(amount, price) {
@@ -133,7 +142,7 @@ class Trader {
     if (!change) return false;
     if (this.position && Math.sign(change) !== Math.sign(this.position)) {
       const closing = Math.min(Math.abs(change), Math.abs(this.position));
-      this.banked += Math.sign(this.position) * closing * (price - this.average) * POINT_VALUE;
+      this.banked += Math.sign(this.position) * closing * (price - this.average) * this.point;
       this.position += Math.sign(change) * closing;
       change -= Math.sign(change) * closing;
       if (!this.position) this.trades++;
@@ -150,14 +159,14 @@ class Trader {
   // Stops the trader for good if they have lost more than the limit. Call on
   // every tick. Returns true the moment it happens.
   checkLimit(price) {
-    if (this.broke || this.total(price) >= -RULES.loss) return false;
+    if (this.broke || this.total(price) >= -this.terms.loss) return false;
     this.flatten(price);
     this.broke = true;
     return true;
   }
   // How each rule stands. An open trade counts, because it closes at the end.
   rules(price) {
-    return { target: this.total(price) >= RULES.target, loss: !this.broke, trades: this.trades + (this.position ? 1 : 0) >= RULES.trades };
+    return { target: this.total(price) >= this.terms.target, loss: !this.broke, trades: this.trades + (this.position ? 1 : 0) >= this.terms.trades };
   }
   met(price) { return Object.values(this.rules(price)).every(Boolean); }
 }
@@ -165,8 +174,8 @@ class Trader {
 // Trades its own copy of the same chart, because each trader goes at their own
 // pace. Some bots move through it faster than others.
 class Bot extends Trader {
-  constructor(seed) {
-    super();
+  constructor(seed, terms) {
+    super(terms);
     this.market = new Market(seed);
     this.speed = 1 + Math.random() * 2;
     this.ticks = 0;

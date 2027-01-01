@@ -80,7 +80,10 @@ const Friend = {
       }
     });
   },
-  reward() { return `If you pass, ${money(rewardFor(this.fee))} goes to your wallet in demo credits. That's ${SHARE * 100}% of the ${money(payoutFor(this.fee))} payout.`; },
+  reward() {
+    const { payout, reward } = evaluationFor(this.fee);
+    return `If you pass, ${money(reward)} goes to your wallet in demo credits. That's ${SHARE * 100}% of the ${money(payout)} payout.`;
+  },
   waiting() {
     const link = new URL(`play.html#friend=${this.code}`, location.href).href;
     const field = el("input", { type: "text", value: link, readOnly: true, "aria-label": "Invite link", onclick: () => field.select() });
@@ -136,7 +139,7 @@ const Friend = {
     if (!this.cleanFee(message.fee)) { this.stop("That invite isn't valid", "Ask your friend for a new link."); return; }
     this.name = this.cleanName(message.name);
     this.fee = message.fee;
-    const left = Wallet.read().balance - this.fee;
+    const left = Wallet.read().balance - this.fee, terms = evaluationFor(this.fee);
     const title = `${this.name} invited you to an evaluation`;
     if (left < 0) {
       this.say(title, [el("p", {}, `The fee for this evaluation is ${money(this.fee)}, and you have ${money(Wallet.read().balance)} in demo credits. Add more, then open the link again.`), el("a", { class: "button", href: "wallet.html" }, "Add demo credits")], "No thanks");
@@ -149,7 +152,7 @@ const Friend = {
     } }, `Buy for ${money(this.fee)}`);
     this.say(title, [
       el("p", {}, `The fee is ${money(this.fee)} in demo credits, which leaves you ${money(left)}. ${this.reward()}`),
-      el("p", {}, `You each get a simulated ${money(RULES.account)} account. To pass, make ${money(RULES.target)} in 2 minutes without ever losing more than ${money(RULES.loss)}, in at least ${RULES.trades} trades. If you both do that, the higher profit passes. `, el("a", { href: "rules.html" }, "All the rules")), join,
+      el("p", {}, `You each get a simulated ${money(terms.account)} account. To pass, make ${money(terms.target)} in 2 minutes without ever losing more than ${money(terms.loss)}, in at least ${terms.trades} trades. If you both do that, the higher profit passes. `, el("a", { href: "rules.html" }, "All the rules")), join,
     ], "No thanks");
     join.focus();
   },
@@ -158,7 +161,7 @@ const Friend = {
 
   hear(message) {
     const playing = !!match?.friend;
-    const score = Number.isFinite(message.v) && Math.abs(message.v) < 1e9 ? Math.round(message.v) : null;
+    const score = Number.isFinite(message.v) && Math.abs(message.v) < 1e9 ? cents(message.v) : null;
     if (message.t === "info" && !this.host && !this.fee) this.invited(message);
     else if (message.t === "full") this.stop("That invite is taken", "Someone else has already joined it. Ask your friend for a new link.");
     else if (message.t === "go" && !this.host && this.agreed && !match && Number.isInteger(message.seed)) this.play(message.seed);

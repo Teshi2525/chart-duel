@@ -4,7 +4,7 @@ const awards = [
   ["Passed", stats.wins],
   ["Streak", stats.streak],
   ["Best streak", stats.bestStreak],
-  ["Best result", stats.bestScore === null ? "None" : money(stats.bestScore, true)],
+  ["Best result", stats.bestPercent == null ? "None" : `${stats.bestPercent > 0 ? "+" : ""}${stats.bestPercent.toFixed(1)}%`],
   ["Rating", stats.rating],
 ];
 document.getElementById("awards").append(...awards.map(([name, value]) => {

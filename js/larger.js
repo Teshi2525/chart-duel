@@ -127,7 +127,7 @@ const Larger = {
     this.deal = { rival: theirs.rival, fee };
     $("deal-title").textContent = `${money(fee)} evaluation with ${theirs.rival.name} (bot)`;
     $("deal-fee").textContent = money(fee);
-    $("deal-reward").textContent = rewardText(fee);
+    fillTerms($("deal"), fee);
     $("deal-left").textContent = money(Wallet.read().balance - fee);
     Sound.play("choose");
     $("deal").showModal();

@@ -103,14 +103,16 @@ Tiers, points and badges are in `js/pass.js`. Finishing an evaluation earns 5 DP
 
 ## Evaluations
 
-The rules are in `RULES`, `FEES`, `payoutFor` and `rewardFor` in `js/market.js`. Each trader has a simulated $50,000 account. To pass: $1,000 profit, never down more than $2,000, at least 3 trades, and ahead of the other trader if they did all that too. The payout is twice the fee. The trader gets 95% of it and the firm keeps 5% (`SHARE`).
+The numbers all come from `evaluationFor(fee)` in `js/market.js`. Each trader has a simulated account worth 100 times their fee. To pass: 5% profit, never down more than 4%, at least 3 trades, and ahead of the other trader if they did all that too. The payout is 40% of the profit target. The trader gets 95% of it and the firm keeps 5% (`SHARE`).
 
-- Losing more than $2,000 stops someone's trading, but not the timer. They wait for it to end to see the result
+- A $20 evaluation is a $2,000 account: $100 target, $80 loss limit, $40 payout, $38 to the wallet. The payout still comes to exactly both traders' fees added together, so changing how it's worked out doesn't settle the gambling question
+- A contract is worth $1 a point for every $1,000 in the account, so every size is equally hard. At NQ's $20 a point, small accounts would pass or fail on one small move
+- Losing more than 4% stops someone's trading, but not the timer. They wait for it to end to see the result
 - Say fee, reward, pass, evaluation and trader. Don't say stake, pot, bet, wager, odds, win or winner to visitors
 - The reward is set by the fee alone and shown before buying. Never pay it out of the other trader's fee, and never make it depend on their loss
 - Anyone who meets the rules passes if the other trader doesn't. One leaving never hands the other a pass
 - `rules.html` and `terms.html` promise all of this. If a number or rule changes, change them in the same pull request
-- Before changing `RULES`, check that skill still matters. In a simulation of 6,000 evaluations on our chart, a simple trend-following method passed the three rules 42% of the time with 2 contracts, and guessing passed 21%. At five times the length (1,500 evaluations) it was 82% against 34%. So 2 minutes still leaves a lot to luck. Longer, or several rounds, would test skill better
+- Before changing these numbers, check that skill still matters. In a simulation of 6,000 evaluations on our chart, a simple trend-following method passed the three rules 38% of the time with 2 contracts, and guessing passed 19%. At five times the length (1,500 evaluations) it was 58% against 20%. So 2 minutes still leaves a lot to luck. Longer, or several rounds, would test skill better
 
 ### Larger evaluations
 

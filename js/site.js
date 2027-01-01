@@ -73,7 +73,7 @@ const RIVALS = [
 ];
 
 function freshStats() {
-  return { played: 0, wins: 0, losses: 0, ties: 0, streak: 0, bestStreak: 0, bestScore: null, rating: 1000 };
+  return { played: 0, wins: 0, losses: 0, ties: 0, streak: 0, bestStreak: 0, bestPercent: null, rating: 1000 };
 }
 function addToStats(stats, match) {
   stats.played++;
@@ -81,7 +81,8 @@ function addToStats(stats, match) {
   else if (match.result === "Lost") { stats.losses++; stats.streak = 0; }
   else stats.ties++;
   stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
-  if (stats.bestScore === null || match.mine > stats.bestScore) stats.bestScore = match.mine;
+  // As a share of the account, because accounts come in different sizes.
+  if (match.account) stats.bestPercent = Math.max(stats.bestPercent ?? -100, (match.mine / match.account) * 100);
   if (match.friend) return; // friends could help each other climb, so these don't move your rating
   // Finishing ahead of a higher-rated trader is worth more, as in chess.
   const rival = RIVALS.find((r) => r.name === match.rival)?.rating ?? 1000;

@@ -8,16 +8,20 @@ function addChoices(boxId, name, values, chosen, label) {
 }
 addChoices("fees", "fee", FEES, Layout.data.fee, (v) => `$${v}`);
 $("fees").insertAdjacentHTML("beforeend", '<a href="#larger">Over $100</a>');
-const rewardText = (fee) => `${money(rewardFor(fee))} (${SHARE * 100}% of ${money(payoutFor(fee))})`;
+// Writes an evaluation's numbers into the spots for them inside a box.
+function fillTerms(box, fee) {
+  const { account, target, loss, trades, point, payout, reward } = evaluationFor(fee);
+  const words = { account: money(account), target: `${money(target)} (5%)`, loss: money(loss), trades: `At least ${trades}`, point: money(point), reward: `${money(reward)} (${SHARE * 100}% of ${money(payout)})` };
+  for (const spot of box.querySelectorAll("[data-rule]")) spot.textContent = words[spot.dataset.rule];
+}
 // What the chosen evaluation costs and takes, before anyone buys it.
 function showTerms() {
   const fee = Number(new FormData($("lobby-form")).get("fee"));
-  $("terms-reward").textContent = rewardText(fee);
+  fillTerms($("lobby-form"), fee);
   $("buy-evaluation").textContent = `Buy for ${money(fee)} and start`;
 }
 $("fees").addEventListener("change", showTerms);
 showTerms();
-for (const spot of document.querySelectorAll("[data-rule]")) spot.textContent = { account: money(RULES.account), target: money(RULES.target), loss: money(RULES.loss), trades: `At least ${RULES.trades}` }[spot.dataset.rule];
 
 // The koi swim beside the lobby in the Yin Yang theme. Every other theme shows
 // its own picture there instead (see scenes.js).
@@ -89,10 +93,10 @@ function enter(terms) {
 // person, connected by friends.js, and their chart has the same seed.
 function start({ fee = 0, high = false, free = false, friend = null, seed = crypto.getRandomValues(new Uint32Array(1))[0] }) {
   closeFinish();
-  const now = Date.now();
+  const now = Date.now(), terms = free ? null : evaluationFor(fee);
   const market = new Market(seed);
   match = {
-    market, fee, high, free, friend, me: new Trader(), bot: free || friend ? null : new Bot(seed),
+    market, fee, high, free, friend, me: new Trader(terms), bot: free || friend ? null : new Bot(seed, terms),
     started: now, ends: free ? Infinity : now + MATCH_SECONDS * 1000,
     pace: Layout.data.pace, liveFrom: now, liveTicks: 0, // when the live market last began, and how far it has come since
     toForm: 0, // how much of the candle you asked for is still to come
@@ -216,8 +220,8 @@ function overLimit() {
   if (match.friend) Friend.tell(myScore(), false);
 }
 
-const myScore = () => Math.round(match.me.total(match.market.price));
-const theirScore = () => Math.round(match.friend ? Friend.theirs : match.bot?.score ?? 0);
+const myScore = () => match.me.total(match.market.price);
+const theirScore = () => (match.friend ? Friend.theirs : match.bot?.score ?? 0);
 
 function updateScores() {
   for (const [id, total] of [["my-pnl", myScore()], ["their-pnl", theirScore()]]) {
@@ -232,13 +236,13 @@ function updateScores() {
 
 // Where you stand on each rule.
 function showGoals() {
-  const { me, market } = match, { target, trades } = me.rules(market.price);
-  const room = Math.max(0, RULES.loss + myScore());
+  const { me, market } = match, { terms } = me, { target, trades } = me.rules(market.price);
+  const room = cents(Math.max(0, terms.loss + myScore()));
   for (const [id, text, done, close] of [
-    ["goal-account", `Account ${money(RULES.account + myScore())}`],
-    ["goal-target", `Target ${money(RULES.target)}`, target],
-    ["goal-trades", `Trades ${Math.min(RULES.trades, me.trades + (me.position ? 1 : 0))} of ${RULES.trades}`, trades],
-    ["goal-loss", me.broke ? "Loss limit passed" : `${money(room)} to loss limit`, false, room < RULES.loss * 0.3],
+    ["goal-account", `Account ${money(cents(terms.account + myScore()))}`],
+    ["goal-target", `Target ${money(terms.target)}`, target],
+    ["goal-trades", `Trades ${Math.min(terms.trades, me.trades + (me.position ? 1 : 0))} of ${terms.trades}`, trades],
+    ["goal-loss", me.broke ? "Loss limit passed" : `${money(room)} to loss limit`, false, room < terms.loss * 0.3],
   ]) {
     $(id).textContent = text;
     $(id).className = done ? "done" : close ? "close" : "";
@@ -281,7 +285,7 @@ function hideHint() {
 // A stop or target has closed the trade.
 function bracketClosed(reason, amount) {
   Sound.play("trade", reason === "target" ? 1 : -1);
-  updatePosition(`${reason === "target" ? "Take profit" : "Stop"} hit: ${money(Math.round(amount), true)}`);
+  updatePosition(`${reason === "target" ? "Take profit" : "Stop"} hit: ${money(cents(amount), true)}`);
 }
 
 function updatePosition(news = "") {
@@ -290,7 +294,7 @@ function updatePosition(news = "") {
   // Shown with the first trade of each match, until a level has been set.
   $("order-hint").hidden = !position || !!match.hinted;
   if (position && !match.hinted) setTimeout(hideHint, 7000);
-  $("position").textContent = match.me.broke ? `You lost more than ${money(RULES.loss)}, so you can't trade any more in this evaluation. Results come when the timer ends.` : news || (position
+  $("position").textContent = match.me.broke ? `You lost more than ${money(match.me.terms.loss)}, so you can't trade any more in this evaluation. Results come when the timer ends.` : news || (position
     ? `${position > 0 ? "Long" : "Short"} ${size} contract${size > 1 ? "s" : ""}${size === MAX_POSITION ? " (the most allowed)" : ""}`
     : "No open trade");
   $("buy").disabled = match.me.broke || position >= MAX_POSITION;
@@ -334,16 +338,16 @@ function closeFinish() {
 // left: you left early.
 function endMatch({ left = false } = {}) {
   const { fee, high, friend, me, market } = match, { name, bot } = match.rival;
-  const mine = myScore(), theirs = theirScore(), rules = me.rules(market.price);
+  const { terms } = me, mine = myScore(), theirs = theirScore(), rules = me.rules(market.price);
   const met = !left && me.met(market.price), theyMet = friend ? Friend.theyMet : match.bot.passed;
   const result = !met ? "Lost" : !theyMet || mine > theirs ? "Won" : mine < theirs ? "Lost" : "Tied";
-  const payout = { Won: rewardFor(fee), Tied: fee, Lost: 0 }[result];
+  const payout = { Won: terms.reward, Tied: fee, Lost: 0 }[result];
   if (payout) Wallet.change(payout);
   const before = Wallet.read().stats.rating;
   // The rating follows who did better. Meeting the rules beats not meeting them,
   // and otherwise the higher profit does.
   const ahead = left || me.broke ? 0 : met !== theyMet ? Number(met) : mine > theirs ? 1 : mine < theirs ? 0 : 0.5;
-  Wallet.record({ result, ahead, rival: name, friend: !bot, fee, mine, theirs, change: payout - fee });
+  Wallet.record({ result, ahead, rival: name, friend: !bot, fee, account: terms.account, mine, theirs, change: payout - fee });
   const { rating, streak } = Wallet.read().stats;
   const points = left ? null : Pass.finished(result === "Won");
   const photo = left || !Look.moving ? null : photograph(match.terminal);
@@ -353,12 +357,12 @@ function endMatch({ left = false } = {}) {
   const line = (small, ...words) => el("p", { class: `line${small ? " small" : ""}` }, ...words);
   const other = `${name}${bot ? " (bot)" : ""}`;
   const score = left ? line(false, "You left early, so this evaluation isn't passed.")
-    : me.broke ? line(false, `You lost more than the ${money(RULES.loss)} limit, so this evaluation isn't passed.`)
+    : me.broke ? line(false, `You lost more than the ${money(terms.loss)} limit, so this evaluation isn't passed.`)
     : line(false, "You ", el("strong", {}, money(mine, true)), `, ${other} `, el("strong", {}, money(theirs, true)), ". ",
-      { Won: `${theyMet ? "" : `${name} didn't meet the rules. `}${money(payout)} is in your wallet, ${SHARE * 100}% of the ${money(payoutFor(fee))} payout.`, Tied: `You both met every rule with the same result, so your ${money(fee)} fee is back.`, Lost: met ? `You met every rule, and ${name} finished ahead.` : "" }[result]);
+      { Won: `${theyMet ? "" : `${name} didn't meet the rules. `}${money(payout)} is in your wallet, ${SHARE * 100}% of the ${money(terms.payout)} payout.`, Tied: `You both met every rule with the same result, so your ${money(fee)} fee is back.`, Lost: met ? `You met every rule, and ${name} finished ahead.` : "" }[result]);
   // The report: which rules were met.
   const report = left ? null : el("ul", { class: "report" }, ...[
-    [rules.target, `${money(RULES.target)} target`], [rules.loss, "Loss limit"], [rules.trades, `${RULES.trades} trades`], ...(met && theyMet ? [[result === "Won", `Finished ahead of ${name}`]] : []),
+    [rules.target, `${money(terms.target)} target`], [rules.loss, "Loss limit"], [rules.trades, `${terms.trades} trades`], ...(met && theyMet ? [[result === "Won", `Finished ahead of ${name}`]] : []),
   ].map(([good, text]) => el("li", { class: good ? "good" : "bad" }, el("span", { class: "visually-hidden" }, good ? "Met: " : "Not met: "), text)));
   const moved = rating - before;
   const record = line(true, [result === "Won" && streak > 1 ? `${streak} passed in a row.` : "",
@@ -376,7 +380,7 @@ function endMatch({ left = false } = {}) {
     else if (friend) openRoom("");
     else enter({ fee });
   } }, short ? "Add demo credits" : friend && left ? "Choose an evaluation" : "New evaluation");
-  if (!high && afford && !(friend && left)) again.append(el("small", {}, `${money(fee)} fee, ${money(rewardFor(fee))} to your wallet if you pass`));
+  if (!high && afford && !(friend && left)) again.append(el("small", {}, `${money(fee)} fee, ${money(terms.reward)} to your wallet if you pass`));
   const content = el("div", {}, score, report, record, earned?.box, el("div", { class: "finish-go" }, again, el("p", { class: "line small", id: "friend-news", role: "status" }), el("div", { class: "ways" },
     high ? null : el("button", { type: "button", onclick: () => { Friend.end(); closeFinish(); openRoom(""); } }, "Change the evaluation"),
     el("a", { href: "index.html#menu" }, "Menu"))));

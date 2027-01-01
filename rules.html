@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rules: DualTrading</title>
   <script src="js/pass.js?v=a1b6f90d"></script>
-  <script src="js/look.js?v=140e67fe" data-open></script>
+  <script src="js/look.js?v=acbc8a09" data-open></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=48b9c3ad">
+  <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <script src="js/site.js?v=adc533a7" defer></script>
+  <script src="js/site.js?v=c63c8d6e" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
 </head>
 <body data-page="rules">
@@ -31,12 +31,12 @@
 
     <h2>How to pass</h2>
     <p>To pass, you are placed against another trader who is also under evaluation with our firm. You both trade in the same environment, with the tools found on most trading platforms. You can also upload your own trading indicators if you choose to.</p>
-    <p>You each get a simulated $50,000 account. You aren't allowed to lose more than $2,000 of it. If you do, your open trades close and you can't trade any further in that evaluation. You then wait until the timer is up for the results.</p>
+    <p>You each get a simulated account worth 100 times the fee, so a $20 evaluation is a $2,000 account. You aren't allowed to lose more than 4% of it, which is $80 on a $2,000 account. If you do, your open trades close and you can't trade any further in that evaluation. You then wait until the timer is up for the results.</p>
     <p>The evaluation lasts 2 minutes. If you pass, you are rewarded for it, and the reward is paid out to your wallet.</p>
     <p>You pass if you do all of this:</p>
     <ul>
-      <li>Finish with a profit of at least $1,000.</li>
-      <li>Never lose more than $2,000, counting open trades.</li>
+      <li>Finish with a profit of at least 5% of the account. That's $100 on a $2,000 account.</li>
+      <li>Never lose more than 4% of the account, counting open trades.</li>
       <li>Make at least 3 trades. One trade runs from opening a position until you're flat again or reverse. A trade still open at the end counts.</li>
       <li>Finish with a higher profit than the other trader, if they did all of the above too.</li>
     </ul>
@@ -44,13 +44,28 @@
 
     <h2>Fees and rewards</h2>
     <ul>
-      <li>Rewards are split 95/5. If you pass, 95% of the payout goes to your wallet, and we keep 5%.</li>
-      <li>The payout is twice the fee. For a $10 evaluation the payout is $20, so you receive $19 and we keep $1. You see the amount before you buy.</li>
-      <li>DualTrading sets the payout by the size of the evaluation. It doesn't depend on how much profit you make or how much the other trader loses.</li>
+      <li>If you pass, the payout is 40% of the profit target. On a $2,000 account the target is $100, so the payout is $40.</li>
+      <li>Payouts are split 95/5. 95% goes to your wallet, and we keep 5%. From a $40 payout, you receive $38 and we keep $2. You see the amount before you buy.</li>
+      <li>DualTrading sets the payout by the size of the evaluation. It doesn't depend on how far past the target you go or how much the other trader loses.</li>
       <li>If you don't pass, the fee isn't returned. Leaving early counts as not passing.</li>
       <li>If you both meet every rule with exactly the same profit, you both get your full fee back.</li>
       <li>Fees and rewards are in demo credits. They have no cash value.</li>
     </ul>
+
+    <h2>Evaluation sizes</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Fee</th><th>Account</th><th>Profit target</th><th>Loss limit</th><th>Payout</th><th>You receive</th></tr></thead>
+        <tbody>
+          <tr><td>$5</td><td>$500</td><td>$25</td><td>$20</td><td>$10</td><td>$9.50</td></tr>
+          <tr><td>$10</td><td>$1,000</td><td>$50</td><td>$40</td><td>$20</td><td>$19</td></tr>
+          <tr><td>$20</td><td>$2,000</td><td>$100</td><td>$80</td><td>$40</td><td>$38</td></tr>
+          <tr><td>$25</td><td>$2,500</td><td>$125</td><td>$100</td><td>$50</td><td>$47.50</td></tr>
+          <tr><td>$50</td><td>$5,000</td><td>$250</td><td>$200</td><td>$100</td><td>$95</td></tr>
+          <tr><td>$100</td><td>$10,000</td><td>$500</td><td>$400</td><td>$200</td><td>$190</td></tr>
+        </tbody>
+      </table>
+    </div>
 
     <h2>Fair for both traders</h2>
     <ul>
@@ -98,7 +113,7 @@
 
     <h2>Scoring</h2>
     <ul>
-      <li>Each point is worth $20 per contract, the same as NQ futures. This is your score. It is never added to or taken from your wallet.</li>
+      <li>Each point is worth $1 per contract for every $1,000 in the account. On a $2,000 account that's $2, the same as a Micro NQ contract. Every size is equally hard to pass. This is your score. It is never added to or taken from your wallet.</li>
       <li>There are no trading commissions or spread in practice mode.</li>
       <li>When the clock runs out, open trades close at the last price.</li>
     </ul>
