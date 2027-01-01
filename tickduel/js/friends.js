@@ -18,13 +18,12 @@ export async function inviteFriend() {
 }
 
 /** The link to send, shown while you wait. */
-export function inviteBox() {
-  const { link } = friends;
+export function inviteBox(roomId, link) {
   const field = h('input', { type: 'text', readonly: true, value: link, 'aria-label': 'Invite link', onclick: () => field.select() });
   const copy = h('button', { class: 'btn volt', onclick: () => navigator.clipboard.writeText(link).then(() => toast('Link copied. Send it to your friend.'), () => { field.select(); toast('Copy the link from the box.'); }) }, 'Copy link');
   return h('div', { class: 'invite' }, h('p', {}, 'Send this link to your friend:'), h('div', {}, field, copy),
     navigator.share && h('button', { class: 'btn', onclick: () => navigator.share({ title: 'Trade against me on TickDuel', url: link }).catch(() => {}) }, 'Share'),
-    friends.canFill && h('button', { class: 'btn', onclick: () => friends.fill() }, 'Start now, bots take the empty seats'),
+    friends.canFill(roomId) && h('button', { class: 'btn', onclick: () => friends.fill(roomId) }, 'Start now, bots take the empty seats'),
     h('p', { class: 'mute' }, 'The match runs on your page, so keep it open until the end.'));
 }
 
