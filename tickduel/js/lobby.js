@@ -1,7 +1,7 @@
 import { $, h, money, pnlText, tone, lengthText, clock, toast, QUICK_STAKES } from './dom.js';
 import { S, saveSlip, serverNow, fmtPrice } from './state.js';
 import { say, api, friends } from './net.js';
-import { inviteFriend, inviteBox } from './friends.js';
+import { inviteFriend, inviteBox, inviteLink } from './friends.js';
 import { play } from './sound.js';
 import { burst } from './fx.js';
 import { signIn } from './account.js';
@@ -52,7 +52,7 @@ export function renderSlip() {
       play('slam');
       joinMatch({ ...s, stake: s.stake * 100 });
     } }, s.start === 'now' ? 'Find a match' : `Book ${OPEN[s.start]} seat`),
-    friends && h('button', { class: 'btn friend', onclick: inviteFriend }, 'Invite a friend to this match'),
+    h('button', { class: 'btn friend', onclick: inviteFriend }, 'Invite a friend to this match'),
     h('div', { class: 'practice' }, 'Practice against a bot, free:', S.rules.practiceMinutes.map((m) => h('button', { class: 'btn', onclick: () => practice(m) }, `${m} min`)))].filter(Boolean));
   tickOpens();
 }
@@ -66,7 +66,7 @@ function renderWaiting(box) {
 }
 function waitingSeat(r) {
   const free = r.size - r.players.length;
-  const link = friends?.link(r.id), visit = friends?.isVisit(r.id);
+  const link = inviteLink(r), visit = friends?.isVisit(r.id);
   return h('div', { class: `wait ${S.rooms.size > 1 ? 'small' : ''}` },
     h('div', { class: 'radar' }, h('span', {}, `${r.players.length}/${r.size}`)),
     h('h2', {}, r.startsAt ? `${OPEN[r.start]} seat booked` : link ? 'Waiting for your friend' : visit ? 'You are in' : 'Finding opponents'),

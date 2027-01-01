@@ -2,6 +2,8 @@ import { $, h, money, pnlText, tone, lengthText, clock } from './dom.js';
 import { S, serverNow } from './state.js';
 import { OPEN, sizeName, prizeOf, joinMatch, giveUpSeat, tickOpens } from './lobby.js';
 import { play } from './sound.js';
+import { LOCAL } from './net.js';
+import { onlineLink } from './account.js';
 
 const STAKES = { 1: ['$10 to $100', 10_00, 100_00], 2: ['$101 to $1,000', 101_00, 1000_00], 3: ['$1,001 to $10,000', 1001_00, 10_000_00], 4: ['Over $10,000', 10_001_00, Infinity] };
 const SORTS = { high: 'Highest stake', low: 'Lowest stake', soon: 'Soonest', full: 'Most players' };
@@ -24,7 +26,7 @@ function build() {
   const tab = (k, label) => h('button', { 'aria-pressed': String(F.show === k), 'data-show': k, onclick: () => { F.show = k; play('chip'); renderGames(); } }, label, ' ', ui[`n_${k}`] = h('span', { class: 'num' }));
   $('#games').replaceChildren(
     h('div', { class: 'games-head' },
-      h('div', {}, h('h1', {}, 'All games'), ui.sum = h('p', { class: 'mute' })),
+      h('div', {}, h('h1', {}, 'All games'), ui.sum = h('p', { class: 'mute' }), LOCAL ? h('p', { class: 'mute' }, 'You only see yourself and bots here, because this version runs in your browser. ', onlineLink('Play real people on the full site')) : ui.names = h('p', { class: 'online' })),
       h('a', { class: 'btn volt', href: '#/' }, 'Create a match')),
     h('div', { class: 'filters' },
       h('div', { class: 'seg show', role: 'group', 'aria-label': 'Show' }, tab('all', 'All'), tab('open', 'Open'), tab('live', 'Live')),
@@ -52,6 +54,7 @@ export function renderGames() {
   const live = l.live.filter((m) => fits(m, m.players.length)).sort(order((m) => m.left));
   const held = [...l.rooms, ...l.live].reduce((sum, g) => sum + g.stake * g.players.length, 0);
   ui.sum.textContent = `${l.live.length} live, ${l.rooms.length} waiting, ${money(held)} play money staked, ${l.online} ${l.online === 1 ? 'player' : 'players'} online`;
+  if (ui.names) ui.names.replaceChildren(...(l.names?.length ? ['Online now: ', h('b', {}, l.names.join(', ')), l.online > l.names.length ? ` and ${l.online - l.names.length} more` : ''] : []));
   ui.n_all.textContent = rooms.length + live.length; ui.n_open.textContent = rooms.length; ui.n_live.textContent = live.length;
   for (const b of $('#games').querySelectorAll('[data-show]')) b.setAttribute('aria-pressed', String(b.dataset.show === F.show));
   ui.openBox.hidden = F.show === 'live';

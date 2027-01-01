@@ -109,3 +109,7 @@ select, .filters select { appearance: none; padding-right: 34px; background: #0a
 .tie { display: block; background: var(--face); box-shadow: var(--edge); border-radius: 12px; padding: 4px 14px; color: var(--text); text-decoration: none; } .tie p { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; } .tie p + p { border-top: 1px solid #ffffff0d; } .tie b { font-weight: 600; } .tie .lost b { color: var(--mute); text-decoration: line-through; } .tie .won b, .tie .me b { color: var(--volt); } .tie.live { box-shadow: inset 0 0 0 1px #a67bff80; } .tie.live:hover { filter: brightness(1.25); }
 @media (max-width: 980px) { .cgrid { grid-template-columns: minmax(0, 1fr); } .cuphead { flex-direction: column; align-items: start; } }
 @media (max-width: 560px) { .board-table .rate { display: none; } .nav a { padding: 9px 6px; font-size: .93rem; } }
+
+/* Account */
+.links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; } .tabs { margin: 18px 0 14px; } #dialog .scroll .btn { margin-top: 12px; } #dialog td .link { text-align: left; }
+.note { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: #ffffff0a; font-size: .92rem; } .code { margin: 16px 0; padding: 16px; border-radius: 12px; background: #0a0812; color: var(--volt); font-size: 1.15rem; text-align: center; user-select: all; } .pnl { width: 100%; height: 110px; margin-bottom: 8px; }

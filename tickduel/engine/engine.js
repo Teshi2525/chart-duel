@@ -33,8 +33,9 @@ export class Account {
     return qty ? this.order(symbol, -Math.sign(qty), Math.abs(qty), last) : null;
   }
 
+  /** Returns the closing trades. */
   flattenAll(prices) {
-    for (const symbol of Object.keys(this.positions)) this.flatten(symbol, prices[symbol]);
+    return Object.keys(this.positions).map((symbol) => this.flatten(symbol, prices[symbol])).filter(Boolean);
   }
 
   /** Total P&L in cents, valuing open positions at the price they would close at. */
