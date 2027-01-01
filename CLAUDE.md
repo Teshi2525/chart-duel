@@ -35,7 +35,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 | Play | `play.html` | The Trade page. Log in, pick an evaluation and preset, or invite a friend, trade for 2 minutes, then the result. Also a free chart with no timer. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
-| Wallet | `wallet.html` | The piggy bank, ways to add to it, recent matches. Only demo credits work. Card, bank transfer and crypto say they aren't connected, with no fields and no address |
+| Wallet | `wallet.html` | The piggy bank, ways to add to it, recent matches. Only demo credits work. Card, bank transfer and crypto (Bitcoin, Solana, Ethereum) say they aren't connected, with no fields and no address |
 | Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
 | Rules | `rules.html` | How to pass, fees and rewards, scoring and rating |
 | Terms and Conditions | `terms.html` | What people agree to by entering, and privacy |

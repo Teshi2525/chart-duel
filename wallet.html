@@ -11,13 +11,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <link rel="stylesheet" href="css/pages.css?v=24e637a0">
+  <link rel="stylesheet" href="css/pages.css?v=2bf60d56">
   <script src="js/site.js?v=453910f1" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
   <script src="js/piggy.js?v=1900acb5" defer></script>
-  <script src="js/wallet.js?v=34763404" defer></script>
+  <script src="js/wallet.js?v=1f935e42" defer></script>
 </head>
 <body data-page="wallet">
   <div id="page-scene" aria-hidden="true"></div>
@@ -34,6 +34,14 @@
           <label class="method"><input type="radio" name="method" value="card"><span>Card</span><small>Not connected yet</small></label>
           <label class="method"><input type="radio" name="method" value="bank"><span>Bank transfer</span><small>Not connected yet</small></label>
           <label class="method"><input type="radio" name="method" value="crypto"><span>Crypto</span><small>Not connected yet</small></label>
+        </fieldset>
+        <fieldset id="coins" hidden>
+          <legend>Coin</legend>
+          <div class="choices">
+            <label><input type="radio" name="coin" value="Bitcoin" checked>BTC<small>Bitcoin</small></label>
+            <label><input type="radio" name="coin" value="Solana">SOL<small>Solana</small></label>
+            <label><input type="radio" name="coin" value="Ethereum">ETH<small>Ethereum</small></label>
+          </div>
         </fieldset>
       </form>
       <div id="add-demo">
