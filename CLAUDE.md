@@ -124,6 +124,8 @@ Scripts share one global scope, so two files on the same page can't use the same
 
 To add a page: copy `rules.html`, change `data-page`, and add a line to `PAGES` in `js/site.js`.
 
+**After changing anything in `js/` or `css/`, run `python3 tools/stamp.py` before committing.** It updates the `?v=` codes in the pages. Without it, browsers can mix a saved old script with a new one, which once left people stuck on the entrance. New pages need it too.
+
 ## Uploaded indicators
 
 People can upload JavaScript indicators, and files get shared between strangers. That code must only ever run in `Sandbox` in `js/indicators.js`: a worker inside a locked-down frame with no page, wallet or internet access. Never run it in the page, never add `allow-same-origin` to the frame, and always show names from it as plain text. Pine Script files are not supported.
