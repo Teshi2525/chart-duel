@@ -1,9 +1,15 @@
 // The game itself, with no buttons or drawing: a made-up NQ-style market,
 // each trader's score, and the practice bot.
-const POINT_VALUE = 20;      // dollars per point for one NQ contract
-const TICK_MS = 200;         // the price moves five times a second
-const TICKS_PER_CANDLE = 10; // so a new candle starts every two seconds
-const HISTORY_CANDLES = 120;
+const POINT_VALUE = 20;  // dollars per point for one NQ contract
+const TICK_MS = 200;     // each tick is one second of market time, so the market runs 5x faster
+const MAX_POSITION = 10; // most contracts a trader can hold
+
+const TIMEFRAMES = [
+  ["1s", 1], ["5s", 5], ["15s", 15], ["30s", 30],
+  ["1m", 60], ["2m", 120], ["3m", 180], ["5m", 300], ["15m", 900], ["30m", 1800],
+  ["1h", 3600], ["2h", 7200], ["4h", 14400], ["D", 86400], ["W", 604800],
+];
+const MAX_BARS = 1500;
 
 // The same seed always gives the same chart. In the real game, a server
 // would choose the chart and send both players each price as it happens.
@@ -18,64 +24,121 @@ function seededRandom(seed) {
   };
 }
 
+// Adds a small bar to a list of bigger ones, starting a new one when needed.
+function mergeBar(list, size, bar) {
+  const time = Math.floor(bar.time / size) * size;
+  const last = list[list.length - 1];
+  if (!last || last.time !== time) {
+    list.push({ ...bar, time });
+    return;
+  }
+  last.high = Math.max(last.high, bar.high);
+  last.low = Math.min(last.low, bar.low);
+  last.close = bar.close;
+  last.volume += bar.volume;
+}
+
 class Market {
   constructor(seed) {
     this.random = seededRandom(seed);
-    this.price = 15000 + Math.round(this.random() * 8000);
-    this.volatility = 1.5;
+    this.anchor = this.price = 15000 + Math.round(this.random() * 8000);
+    this.activity = 1;
     this.trend = 0;
-    this.ticks = 0;
-    this.candles = [];
-    for (let i = 0; i < HISTORY_CANDLES * TICKS_PER_CANDLE; i++) this.tick();
+    this.time = 0; // market seconds, not a real date
+    // Old history only needs hourly bars, recent history needs seconds.
+    this.hours = [];
+    this.minutes = [];
+    this.seconds = [];
+    for (let i = 0; i < 168 * 120; i++) this.hours.push(this.nextBar(3600));
+    for (let i = 0; i < 60 * 24 * 10; i++) {
+      const bar = this.nextBar(60);
+      this.minutes.push(bar);
+      mergeBar(this.hours, 3600, bar);
+    }
+    for (let i = 0; i < 3600 * 4; i++) this.tick();
   }
 
-  // Moves the price once and returns the candle that changed.
-  tick() {
+  nextBar(length) {
     const r = this.random;
-    if (r() < 0.01) this.trend = (r() - 0.5) * 0.5;
-    // Calm and busy spells: volatility wanders but drifts back to normal.
-    this.volatility += (1.5 - this.volatility) * 0.02 + (r() - 0.5) * 0.25;
-    this.volatility = Math.min(4, Math.max(0.5, this.volatility));
-    const noise = r() + r() + r() + r() - 2;
+    if (r() < 0.03) this.trend = (r() - 0.5) * 0.5;
+    // Calm and busy spells: activity wanders but drifts back to normal.
+    this.activity += (1 - this.activity) * 0.03 + (r() - 0.5) * 0.2;
+    this.activity = Math.min(3, Math.max(0.4, this.activity));
+    const spread = 1.5 * Math.sqrt(length) * this.activity;
+    const pull = length === 3600 ? (this.anchor - this.price) * 0.0008 : 0;
+    const steps = length === 1 ? 4 : 12;
     const open = this.price;
-    this.price = Math.round((open + this.trend + noise * this.volatility * 1.7) * 4) / 4;
-
-    if (this.ticks % TICKS_PER_CANDLE === 0) {
-      // Not a real date: the chart library just needs increasing numbers.
-      this.candles.push({ time: this.candles.length * 60, open, high: open, low: open, close: open });
+    let price = open, high = open, low = open;
+    for (let i = 0; i < steps; i++) {
+      const noise = (r() + r() + r() + r() - 2) * 1.73;
+      price += (this.trend * spread + pull) / steps + (noise * spread) / Math.sqrt(steps);
+      price = Math.max(1000, Math.round(price * 4) / 4);
+      high = Math.max(high, price);
+      low = Math.min(low, price);
     }
-    this.ticks++;
-    const candle = this.candles[this.candles.length - 1];
-    candle.close = this.price;
-    candle.high = Math.max(candle.high, this.price);
-    candle.low = Math.min(candle.low, this.price);
-    return candle;
+    this.price = price;
+    const volume = Math.round(length * this.activity * (2 + r() * 6) * (1 + Math.abs(price - open) / spread));
+    const bar = { time: this.time, open, high, low, close: price, volume };
+    this.time += length;
+    return bar;
+  }
+
+  // Moves the market one second and returns that second's bar.
+  tick() {
+    const bar = this.nextBar(1);
+    this.seconds.push(bar);
+    mergeBar(this.minutes, 60, bar);
+    mergeBar(this.hours, 3600, bar);
+    return bar;
+  }
+
+  bars(size) {
+    const source = size < 60 ? this.seconds : size < 3600 ? this.minutes : this.hours;
+    const result = [];
+    for (const bar of source) mergeBar(result, size, bar);
+    return result.slice(-MAX_BARS);
   }
 }
 
 class Trader {
   constructor() {
-    this.side = 0; // 1 is long, -1 is short, 0 is no trade
-    this.entry = 0;
+    this.position = 0; // contracts: above zero is long, below zero is short
+    this.average = 0;
     this.banked = 0;
   }
-  open(price) { return this.side * (price - this.entry) * POINT_VALUE; }
+  open(price) { return this.position * (price - this.average) * POINT_VALUE; }
   total(price) { return this.banked + this.open(price); }
-  go(side, price) {
-    if (side === this.side) return;
-    this.banked += this.open(price);
-    this.side = side;
-    this.entry = price;
+
+  // Buys (above zero) or sells (below zero). Returns false if at the limit.
+  trade(amount, price) {
+    const target = Math.max(-MAX_POSITION, Math.min(MAX_POSITION, this.position + amount));
+    let change = target - this.position;
+    if (!change) return false;
+    if (this.position && Math.sign(change) !== Math.sign(this.position)) {
+      const closing = Math.min(Math.abs(change), Math.abs(this.position));
+      this.banked += Math.sign(this.position) * closing * (price - this.average) * POINT_VALUE;
+      this.position += Math.sign(change) * closing;
+      change -= Math.sign(change) * closing;
+    }
+    if (change) {
+      const held = Math.abs(this.position), added = Math.abs(change);
+      this.average = (this.average * held + price * added) / (held + added);
+      this.position += change;
+    }
+    return true;
   }
+  flatten(price) { return this.trade(-this.position, price); }
 }
 
 class Bot extends Trader {
   // Roughly every six seconds: usually follow the recent move, sometimes not.
   think(market) {
     if (Math.random() > 1 / 30) return;
-    const past = market.candles[market.candles.length - 6].close;
+    const past = market.seconds[market.seconds.length - 40].close;
     const direction = Math.sign(market.price - past);
     const roll = Math.random();
-    this.go(roll < 0.5 ? direction : roll < 0.75 ? -direction : 0, market.price);
+    const size = 1 + Math.floor(Math.random() * 3);
+    const target = roll < 0.5 ? direction * size : roll < 0.75 ? -direction * size : 0;
+    this.trade(target - this.position, market.price);
   }
 }

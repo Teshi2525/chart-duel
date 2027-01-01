@@ -5,12 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Play: Chart Duel</title>
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/terminal.css">
   <script src="js/site.js" defer></script>
   <!-- The integrity value makes the browser reject this file if it is ever altered. -->
-  <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"
-          integrity="sha384-stKllnUqA9AD0gsKCuUtf5XlqAW7PwIgDagoNsTWkjkBmJ/GZ/uHTgEBxdLV2VSK"
+  <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
+          integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
           crossorigin="anonymous" defer></script>
   <script src="js/market.js" defer></script>
+  <script src="js/ta.js" defer></script>
+  <script src="js/chart.js" defer></script>
+  <script src="js/indicators.js" defer></script>
+  <script src="js/drawings.js" defer></script>
+  <script src="js/terminal.js" defer></script>
   <script src="js/play.js" defer></script>
 </head>
 <body data-page="play">
@@ -31,30 +37,36 @@
         </fieldset>
         <p id="lobby-error" class="error" role="alert"></p>
         <button class="button" type="submit">Start practice match</button>
+        <button class="button secondary" type="button" id="free-chart">Set up my chart (no timer)</button>
       </form>
+      <p class="muted">Your indicators, colors and timeframe are saved in this browser for your next match.</p>
     </section>
 
-    <section id="match" hidden>
-      <h1 class="visually-hidden">Match in progress</h1>
-      <div class="scoreboard">
-        <div><span class="label">You</span><strong id="my-pnl" class="number">$0</strong></div>
-        <div class="clock"><span class="label">Time left</span><strong id="clock" class="number">0:00</strong></div>
-        <div><span class="label">Practice bot</span><strong id="their-pnl" class="number">$0</strong></div>
+    <section id="match" class="terminal" hidden>
+      <h1 class="visually-hidden">Trading screen</h1>
+      <div class="score-bar">
+        <div><span class="label">You</span> <strong id="my-pnl" class="number">$0</strong></div>
+        <strong id="clock" class="number" title="Time left">0:00</strong>
+        <div id="bot-score"><span class="label">Practice bot</span> <strong id="their-pnl" class="number">$0</strong></div>
+        <button type="button" class="text-button" id="leave">Leave</button>
       </div>
-
-      <div class="toolbar" role="group" aria-label="Chart tools">
-        <button type="button" id="tool-ema" aria-pressed="false">EMA 20</button>
-        <button type="button" id="tool-line" aria-pressed="false">Draw line</button>
-        <button type="button" id="tool-clear">Clear lines</button>
-        <button type="button" id="tool-fit">Reset view</button>
-      </div>
-      <div id="chart" aria-label="Live candlestick chart"></div>
-
-      <div class="trade-bar">
-        <button type="button" class="button buy" id="buy">Buy <kbd>B</kbd></button>
-        <button type="button" class="button sell" id="sell">Sell <kbd>S</kbd></button>
-        <button type="button" class="button secondary" id="close" disabled>Close trade <kbd>C</kbd></button>
-        <p id="position" aria-live="polite">No open trade</p>
+      <div class="top-bar"></div>
+      <div class="workspace">
+        <div class="tool-rail" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical"></div>
+        <div class="chart-area">
+          <div id="chart"></div>
+          <div class="chart-overlay">
+            <p class="chart-title">Mystery NQ chart <span id="chart-badge">Practice</span></p>
+            <div class="order-row">
+              <button type="button" class="order sell" id="sell" title="Sell (S)">Sell<small>Market</small></button>
+              <input type="number" id="quantity" min="1" max="10" step="1" value="1" aria-label="Contracts" title="Contracts">
+              <button type="button" class="order buy" id="buy" title="Buy (B)">Buy<small>Market</small></button>
+              <button type="button" class="order flat" id="close" title="Close position (C)" disabled>Close</button>
+            </div>
+            <p id="position" aria-live="polite">No open trade</p>
+            <div id="legend"></div>
+          </div>
+        </div>
       </div>
     </section>
 
