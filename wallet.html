@@ -11,13 +11,13 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <link rel="stylesheet" href="css/pages.css?v=f3c035c8">
+  <link rel="stylesheet" href="css/pages.css?v=24e637a0">
   <script src="js/site.js?v=453910f1" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
   <script src="js/piggy.js?v=1900acb5" defer></script>
-  <script src="js/wallet.js?v=7fb77adc" defer></script>
+  <script src="js/wallet.js?v=34763404" defer></script>
 </head>
 <body data-page="wallet">
   <div id="page-scene" aria-hidden="true"></div>
@@ -27,14 +27,25 @@
     <div>
       <h1>Piggy bank</h1>
       <p class="lead">Drop in demo credits whenever you like. They're free, they're pretend, and they can't be withdrawn.</p>
-      <div class="pour" id="pour" role="group" aria-label="Add demo credits">
-        <button type="button" class="button" data-amount="50">+ $50</button>
-        <button type="button" class="button" data-amount="100">+ $100</button>
-        <button type="button" class="button" data-amount="500">+ $500</button>
+      <form id="methods">
+        <fieldset>
+          <legend>Add with</legend>
+          <label class="method"><input type="radio" name="method" value="demo" checked><span>Demo credits</span><small>In use now</small></label>
+          <label class="method"><input type="radio" name="method" value="card"><span>Card</span><small>Not connected yet</small></label>
+          <label class="method"><input type="radio" name="method" value="bank"><span>Bank transfer</span><small>Not connected yet</small></label>
+          <label class="method"><input type="radio" name="method" value="crypto"><span>Crypto</span><small>Not connected yet</small></label>
+        </fieldset>
+      </form>
+      <div id="add-demo">
+        <div class="pour" id="pour" role="group" aria-label="Add demo credits">
+          <button type="button" class="button" data-amount="50">+ $50</button>
+          <button type="button" class="button" data-amount="100">+ $100</button>
+          <button type="button" class="button" data-amount="500">+ $500</button>
+        </div>
+        <p id="pour-message" class="message" role="status"></p>
+        <p id="pour-points" role="status">The first credits you add each day earn 50 DualPoints.</p>
       </div>
-      <p id="pour-message" class="message" role="status"></p>
-      <p id="pour-points" role="status">The first credits you add each day earn 50 DualPoints.</p>
-      <p><a href="payment.html">Payment method</a></p>
+      <p id="method-message" role="status"></p>
     </div>
     <div id="piggy"></div>
 

@@ -1,5 +1,21 @@
-// The Wallet page: the big pig, adding demo credits, and recent matches.
+// The Wallet page: the big pig, ways to add credits, and recent matches.
 const pig = new Piggy(document.getElementById("piggy"));
+
+// Only demo credits work. The other ways to pay have no fields and no address to
+// send to, and choosing one saves nothing.
+const methods = document.getElementById("methods");
+function showMethod() {
+  const { value } = methods.elements.method;
+  document.getElementById("add-demo").hidden = value !== "demo";
+  document.getElementById("method-message").textContent = {
+    demo: "",
+    card: "Card payments aren't connected yet, so nothing can be added this way. We'll never ask for your card details here.",
+    bank: "Bank transfers aren't connected yet, so nothing can be added this way. We'll never ask for your bank details here.",
+    crypto: "Crypto isn't connected yet, so nothing can be added this way. We don't have a crypto address. If someone sends you one and says it's ours, don't pay it.",
+  }[value];
+}
+methods.addEventListener("change", showMethod);
+showMethod(); // the browser may bring back an earlier choice
 
 document.getElementById("pour").addEventListener("click", (event) => {
   const amount = Number(event.target.dataset.amount);
