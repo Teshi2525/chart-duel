@@ -1,20 +1,19 @@
-// The database: one SQLite file holding accounts, balances and results.
+// The database: accounts, balances and results, in SQLite. It's given one that's
+// already open, from file.js or cloudflare/worker.js.
 //
 // Money is kept in whole cents. It only moves through move(), which writes a
 // transfer and changes both balances in one step, so nothing can appear or
 // vanish. User 0 is the firm: it gives out demo credits, takes fees and pays
 // rewards, so it is the only one allowed below zero.
-import { chmodSync, mkdirSync } from "node:fs";
-import { dirname } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+//
+// There are two kinds of money, and they never mix: "demo" credits, in balance,
+// and the private section's "cash", in cash (see cash.js).
 import { Problem } from "./rules.js";
 
 export const FIRM = 0;
+const PURSE = { demo: "balance", cash: "cash" };
 
 const SCHEMA = `
-  PRAGMA journal_mode = WAL;
-  PRAGMA synchronous = FULL;
-  PRAGMA foreign_keys = ON;
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -32,6 +31,10 @@ const SCHEMA = `
     points INTEGER NOT NULL DEFAULT 0,
     deposited TEXT NOT NULL DEFAULT '',
     badges TEXT NOT NULL DEFAULT '[]',
+    cash INTEGER NOT NULL DEFAULT 0 CHECK (cash >= 0 OR id = 0),
+    cash_in INTEGER NOT NULL DEFAULT 0, -- has entered the private section's code
+    cash_owner INTEGER NOT NULL DEFAULT 0, -- or the owner's
+    cash_agreed TEXT NOT NULL DEFAULT '',
     created INTEGER NOT NULL
   ) STRICT;
   CREATE TABLE IF NOT EXISTS sessions (
@@ -44,6 +47,7 @@ const SCHEMA = `
     mode TEXT NOT NULL CHECK (mode IN ('practice', 'people', 'friends')),
     fee INTEGER NOT NULL,
     size INTEGER NOT NULL,
+    money TEXT NOT NULL CHECK (money IN ('demo', 'cash')),
     state TEXT NOT NULL CHECK (state IN ('running', 'done', 'void')),
     started INTEGER NOT NULL
   ) STRICT;
@@ -57,13 +61,27 @@ const SCHEMA = `
   ) STRICT;
   CREATE INDEX IF NOT EXISTS seats_by_match ON seats (match_id);
   CREATE INDEX IF NOT EXISTS seats_by_user ON seats (user_id);
+  -- What people asked to add to or take out of the private section.
+  CREATE TABLE IF NOT EXISTS payments (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users (id),
+    way TEXT NOT NULL CHECK (way IN ('in', 'out')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    coin TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('waiting', 'done', 'cancelled', 'refused')),
+    made INTEGER NOT NULL,
+    ended INTEGER
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS payments_by_user ON payments (user_id);
   CREATE TABLE IF NOT EXISTS transfers (
     id INTEGER PRIMARY KEY,
     from_user INTEGER NOT NULL REFERENCES users (id),
     to_user INTEGER NOT NULL REFERENCES users (id),
     amount INTEGER NOT NULL CHECK (amount > 0),
-    kind TEXT NOT NULL CHECK (kind IN ('demo', 'fee', 'reward', 'refund')),
+    money TEXT NOT NULL CHECK (money IN ('demo', 'cash')),
+    kind TEXT NOT NULL CHECK (kind IN ('demo', 'fee', 'reward', 'refund', 'deposit', 'withdraw', 'returned')),
     match_id INTEGER REFERENCES matches (id),
+    payment_id INTEGER REFERENCES payments (id),
     made INTEGER NOT NULL
   ) STRICT;
   CREATE INDEX IF NOT EXISTS transfers_from ON transfers (from_user);
@@ -71,68 +89,55 @@ const SCHEMA = `
   -- One fee and one payment for each person in a match, whatever goes wrong.
   CREATE UNIQUE INDEX IF NOT EXISTS one_fee ON transfers (match_id, from_user) WHERE kind = 'fee';
   CREATE UNIQUE INDEX IF NOT EXISTS one_payment ON transfers (match_id, to_user) WHERE kind IN ('reward', 'refund');
+  -- Each payment adds or takes its money once, and can be given back once.
+  CREATE UNIQUE INDEX IF NOT EXISTS one_of_each ON transfers (payment_id, kind) WHERE payment_id IS NOT NULL;
   -- The record of what moved can only be added to.
   CREATE TRIGGER IF NOT EXISTS keep_transfers BEFORE UPDATE ON transfers BEGIN SELECT RAISE(ABORT, 'transfers are permanent'); END;
   CREATE TRIGGER IF NOT EXISTS keep_every_transfer BEFORE DELETE ON transfers BEGIN SELECT RAISE(ABORT, 'transfers are permanent'); END;
 `;
 
 export class Store {
-  constructor(file) {
-    if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-    this.db = new DatabaseSync(file);
-    this.db.exec(SCHEMA);
-    if (file !== ":memory:") chmodSync(file, 0o600);
-    this.ready = new Map();
+  constructor(db) {
+    this.db = db;
+    db.script(SCHEMA);
     this.run("INSERT OR IGNORE INTO users (id, name, name_key, password, recovery, created) VALUES (0, 'DualTrading', 'dualtrading', '', '', ?)", Date.now());
   }
   // Values always go in separately from the SQL, never inside it.
-  prepare(sql) {
-    if (!this.ready.has(sql)) this.ready.set(sql, this.db.prepare(sql));
-    return this.ready.get(sql);
-  }
-  get(sql, ...values) { return this.prepare(sql).get(...values); }
-  all(sql, ...values) { return this.prepare(sql).all(...values); }
-  run(sql, ...values) { return this.prepare(sql).run(...values); }
+  all(sql, ...values) { return this.db.all(sql, values); }
+  get(sql, ...values) { return this.all(sql, ...values)[0]; }
+  run(sql, ...values) { return this.db.run(sql, values); }
   close() { this.db.close(); }
 
   // All of it happens, or none of it. work must not wait for anything.
-  together(work) {
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
-      const result = work();
-      this.db.exec("COMMIT");
-      return result;
-    } catch (error) {
-      this.db.exec("ROLLBACK");
-      throw error;
-    }
-  }
+  together(work) { return this.db.together(work); }
 
-  balance(user) { return this.get("SELECT balance FROM users WHERE id = ?", user).balance; }
+  balance(user, money = "demo") { return this.get(`SELECT ${PURSE[money]} AS has FROM users WHERE id = ?`, user).has; }
 
   // Call inside together().
-  move(from, to, amount, kind, match = null) {
-    if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error(`Bad amount: ${amount}`);
-    if (from !== FIRM && this.balance(from) < amount) throw new Problem("You don't have enough demo credits.", 409);
-    this.run("UPDATE users SET balance = balance - ? WHERE id = ?", amount, from);
-    this.run("UPDATE users SET balance = balance + ? WHERE id = ?", amount, to);
-    this.run("INSERT INTO transfers (from_user, to_user, amount, kind, match_id, made) VALUES (?, ?, ?, ?, ?, ?)", from, to, amount, kind, match, Date.now());
+  move(from, to, amount, kind, match = null, { money = "demo", payment = null } = {}) {
+    const purse = PURSE[money];
+    if (!purse || !Number.isSafeInteger(amount) || amount <= 0) throw new Error(`Bad amount: ${amount} ${money}`);
+    if (from !== FIRM && this.balance(from, money) < amount) throw new Problem(Store.short(money), 409);
+    this.run(`UPDATE users SET ${purse} = ${purse} - ? WHERE id = ?`, amount, from);
+    this.run(`UPDATE users SET ${purse} = ${purse} + ? WHERE id = ?`, amount, to);
+    this.run("INSERT INTO transfers (from_user, to_user, amount, money, kind, match_id, payment_id, made) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", from, to, amount, money, kind, match, payment, Date.now());
   }
+  static short(money) { return money === "cash" ? "You don't have enough test money." : "You don't have enough demo credits."; }
 
   // Checks every balance against the transfers. Returns what doesn't add up.
   audit() {
-    return this.all(`SELECT id, name, balance, (SELECT coalesce(sum(amount), 0) FROM transfers WHERE to_user = users.id)
-      - (SELECT coalesce(sum(amount), 0) FROM transfers WHERE from_user = users.id) AS moved FROM users`).filter((row) => row.balance !== row.moved);
+    return Object.entries(PURSE).flatMap(([money, purse]) => this.all(`SELECT id, name, ${purse} AS balance, (SELECT coalesce(sum(amount), 0) FROM transfers WHERE to_user = users.id AND money = ?1)
+      - (SELECT coalesce(sum(amount), 0) FROM transfers WHERE from_user = users.id AND money = ?1) AS moved FROM users`, money).filter((row) => row.balance !== row.moved));
   }
 
   // ---------- Matches ----------
 
   // Takes every fee at the same moment. players: [{ id, name }], bots: [name].
-  openMatch({ mode, fee, size, started, players, bots }) {
+  openMatch({ mode, fee, size, money = "demo", started, players, bots }) {
     return this.together(() => {
-      const id = Number(this.run("INSERT INTO matches (mode, fee, size, state, started) VALUES (?, ?, ?, 'running', ?)", mode, fee, size, started).lastInsertRowid);
+      const id = Number(this.run("INSERT INTO matches (mode, fee, size, money, state, started) VALUES (?, ?, ?, ?, 'running', ?)", mode, fee, size, money, started).lastInsertRowid);
       for (const player of players) {
-        this.move(player.id, FIRM, fee, "fee", id);
+        this.move(player.id, FIRM, fee, "fee", id, { money });
         this.run("INSERT INTO seats (match_id, user_id, name) VALUES (?, ?, ?)", id, player.id, player.name);
       }
       for (const name of bots) this.run("INSERT INTO seats (match_id, name) VALUES (?, ?)", id, name);
@@ -146,10 +151,11 @@ export class Store {
     this.together(() => {
       const { changes } = this.run("UPDATE matches SET state = 'done' WHERE id = ? AND state = 'running'", match);
       if (!changes) throw new Error(`Match ${match} was already closed`);
+      const { money } = this.get("SELECT money FROM matches WHERE id = ?", match);
       for (const seat of seats) {
         this.run("UPDATE seats SET score = ?, met = ?, result = ? WHERE match_id = ? AND name = ?", seat.score, Number(seat.met), seat.result, match, seat.name);
         if (seat.id === null) continue;
-        if (seat.payment) this.move(FIRM, seat.id, seat.payment, "reward", match);
+        if (seat.payment) this.move(FIRM, seat.id, seat.payment, "reward", match, { money });
         const user = this.get("SELECT streak, best_streak FROM users WHERE id = ?", seat.id);
         const streak = { Won: user.streak + 1, Tied: user.streak, Lost: 0 }[seat.result];
         this.run("UPDATE users SET played = played + 1, passed = passed + ?, streak = ?, best_streak = ?, rating = ?, points = points + ? WHERE id = ?",
@@ -161,9 +167,9 @@ export class Store {
   // Calls a match off and gives every fee back.
   refund(match) {
     this.together(() => {
-      const { fee, state } = this.get("SELECT fee, state FROM matches WHERE id = ?", match);
+      const { fee, money, state } = this.get("SELECT fee, money, state FROM matches WHERE id = ?", match);
       if (state !== "running") return;
-      for (const { user_id } of this.all("SELECT user_id FROM seats WHERE match_id = ? AND user_id IS NOT NULL", match)) this.move(FIRM, user_id, fee, "refund", match);
+      for (const { user_id } of this.all("SELECT user_id FROM seats WHERE match_id = ? AND user_id IS NOT NULL", match)) this.move(FIRM, user_id, fee, "refund", match, { money });
       this.run("UPDATE matches SET state = 'void' WHERE id = ?", match);
     });
   }

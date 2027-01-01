@@ -1,0 +1,16 @@
+// How Cloudflare runs DualTrading. See "Hosting it" in ../README.md.
+{
+  "name": "dualtrading",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "node build.mjs" },
+  "assets": { "directory": "site", "binding": "ASSETS", "html_handling": "none", "run_worker_first": ["/", "/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "SERVER", "class_name": "Server" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Server"] }],
+  // Only the GitHub copy of the site, if its js/online.js ever points here.
+  // CASH_MODE: "off", or "test" for pretend money. The codes are secrets, so they
+  // are set with "wrangler secret put" and never written here.
+  "vars": { "ORIGINS": "https://teshi2525.github.io", "CASH_MODE": "off" },
+  "observability": { "enabled": true }
+}

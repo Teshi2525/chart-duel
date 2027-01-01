@@ -95,6 +95,30 @@ tbody tr + tr { border-top: 1px solid var(--line); }
 #coins small { display: block; margin-top: .15rem; font: 1rem/1.3 "Alegreya Sans", sans-serif; }
 #method-message { max-width: 30rem; }
 
+/* The private checkout, with test money */
+.checkout-page { max-width: 64rem; }
+.test-banner { max-width: 46rem; margin-block: 0 1.8rem; padding: .9rem 1.2rem 1rem; border: 1px solid var(--metal); border-radius: 2px; background: rgb(from var(--ink-2) r g b / .94); }
+.test-banner strong { color: var(--metal); }
+.test-balance { display: flex; flex-wrap: wrap; gap: .6rem 3.5rem; margin: 0; }
+.test-balance dt { color: var(--paper-dim); }
+.test-balance dd { margin: 0; color: var(--metal); font: 500 clamp(2rem, 3.6vw, 2.9rem)/1.15 var(--serif); font-variant-numeric: lining-nums; }
+.checkout-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem; align-items: start; }
+.checkout-form { max-width: 46rem; margin-block: 0 1.6rem; padding: 1.7rem 1.9rem 1.8rem; background: rgb(from var(--ink-2) r g b / .94); }
+.checkout-form h2 { margin: 0 0 1rem; }
+.checkout-form h3 { margin: 1.6rem 0 .5rem; }
+.checkout-form fieldset { margin: 1.2rem 0; }
+.checkout-form > label:not(.tick) { display: grid; gap: .35rem; margin-bottom: 1.1rem; font: 500 1.15rem/1.3 var(--serif); }
+.checkout-form .tick { display: flex; align-items: center; gap: .7rem; margin-bottom: .9rem; }
+.checkout-form .tick input { flex: none; }
+.checkout-form input:is([type="number"], [type="password"]) { width: 100%; max-width: 20rem; padding: .7rem .9rem; font-size: 1.15rem; }
+.checkout-form .error { margin-bottom: 0; }
+.checkout-owner { margin-top: 2.6rem; }
+.checkout-wait, .checkout-seat { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.6rem; }
+.checkout-wait { margin-bottom: 1.2rem; padding: 1.1rem 1.4rem; }
+.checkout-wait p, .checkout-seat p { flex: 1 1 18rem; margin: 0; }
+.checkout-wait strong { display: block; font-family: var(--serif); font-weight: 500; }
+.checkout-seat { padding-block: .8rem; border-top: 1px solid var(--line); }
+
 /* Leaderboard */
 .board-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 2rem 5rem; align-items: start; }
 .standings { padding: 1.8rem; }
@@ -116,6 +140,10 @@ tbody tr + tr { border-top: 1px solid var(--line); }
   .standings { padding: 1.2rem .8rem; }
   .standings :is(th, td) { padding-right: .7rem; }
   .standings :is(th, td):first-child { width: 3.6rem; padding-left: .6rem; }
+}
+@media (max-width: 46rem) {
+  .checkout-pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .checkout-form { padding: 1.4rem 1.2rem; }
 }
 @media (max-width: 34rem) {
   .tables { padding: 1.2rem 1.1rem; }

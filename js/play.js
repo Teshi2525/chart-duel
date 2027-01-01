@@ -158,7 +158,7 @@ function start({ fee = 0, size = 2, high = false, free = false, friends = null, 
   const market = free ? new Market(seed) : Live.markets[marketId];
   match = {
     market, marketId, fee, high, free, size, seed, friend: !!friends, me: new Trader(terms), starts, ends,
-    online: !!online, id: online?.id, mode: online?.mode,
+    online: !!online, id: online?.id, mode: online?.mode, test: online?.money === "cash", // paid for with test money
     rivals: free ? [] : online ? Remote.rivals(online.traders) : lineUp({ size, high, friends, seed, terms, market, saved, clock: { starts, seconds: timing.seconds } }),
     last: online?.you.price ?? market.price, // the last live price inside the evaluation
     get price() { return free ? market.price : this.last; },
@@ -190,7 +190,7 @@ function start({ fee = 0, size = 2, high = false, free = false, friends = null, 
   $("bot-score").hidden = $("goals").hidden = free;
   $("leave").textContent = free ? "Exit" : "Leave";
   $("chart-name").textContent = free ? "Mystery NQ chart" : `${market.label}, live`;
-  $("chart-badge").textContent = free ? "No timer" : `${money(fee)} evaluation${size > 2 ? `, ${size} traders` : ""}, demo credits`;
+  $("chart-badge").textContent = free ? "No timer" : `${money(fee)} evaluation${size > 2 ? `, ${size} traders` : ""}, ${match.test ? "test money" : "demo credits"}`;
   $("quantity").value = clampQuantity(Layout.data.quantity);
   if (saved) replay(market.minutes.filter((bar) => bar.time + 60 > saved.seen));
   updatePosition();
@@ -595,8 +595,8 @@ function endMatch({ left = false } = {}) {
 }
 
 // The win or lose screen. top is the best of the others who met the rules.
-function showResult({ result, left, broke, terms, mine, theirs, rules, met, top, tied, payout, rival: { name, bot }, rows, fee, size, high, friend, mode, how, before, rating, streak, points }) {
-  const group = size > 2, theyMet = !!top;
+function showResult({ result, left, broke, terms, mine, theirs, rules, met, top, tied, payout, rival: { name, bot }, rows, fee, size, high, friend, mode, test = false, how, before, rating, streak, points }) {
+  const group = size > 2, theyMet = !!top, purse = test ? "test balance" : "wallet"; // test: from the private checkout
   const photo = left || !Look.moving ? null : photograph(match.terminal);
   cleanUp();
   Sound.play({ Won: "win", Lost: "lose", Tied: "choose" }[result]);
@@ -607,12 +607,12 @@ function showResult({ result, left, broke, terms, mine, theirs, rules, met, top,
   const score = left ? line(false, "You left early, so this evaluation isn't passed.")
     : broke ? line(false, `You lost more than the ${money(terms.loss)} limit, so this evaluation isn't passed.`)
     : group ? line(false, "You ", el("strong", {}, money(mine, true)), ". ", place, {
-      Won: `${rows[0].you ? "" : "Nobody above you met the rules. "}${money(payout)} is in your wallet, ${SHARE * 100}% of the ${money(terms.payout)} payout.`,
-      Tied: `${tied} of you met every rule with the same highest profit, so you share the ${money(terms.payout)} payout. ${money(payout)} is in your wallet.`,
+      Won: `${rows[0].you ? "" : "Nobody above you met the rules. "}${money(payout)} is in your ${purse}, ${SHARE * 100}% of the ${money(terms.payout)} payout.`,
+      Tied: `${tied} of you met every rule with the same highest profit, so you share the ${money(terms.payout)} payout. ${money(payout)} is in your ${purse}.`,
       Lost: top ? `${nameOf(top)} passed with ${money(top.score, true)}.` : "Nobody met every rule, so nobody passed.",
     }[result])
     : line(false, "You ", el("strong", {}, money(mine, true)), `, ${other} `, el("strong", {}, money(theirs, true)), ". ",
-      { Won: `${theyMet ? "" : `${name} didn't meet the rules. `}${money(payout)} is in your wallet, ${SHARE * 100}% of the ${money(terms.payout)} payout.`, Tied: `You both met every rule with the same result, so your ${money(fee)} fee is back.`, Lost: met ? `You met every rule, and ${name} finished ahead.` : "" }[result]);
+      { Won: `${theyMet ? "" : `${name} didn't meet the rules. `}${money(payout)} is in your ${purse}, ${SHARE * 100}% of the ${money(terms.payout)} payout.`, Tied: `You both met every rule with the same result, so your ${money(fee)} fee is back.`, Lost: met ? `You met every rule, and ${name} finished ahead.` : "" }[result]);
   // The report: which rules were met.
   const report = left ? null : el("ul", { class: "report" }, ...[
     [rules.target, `${money(terms.target)} target`], ...(terms.loss === null ? [] : [[rules.loss, "Loss limit"]]), [rules.trades, `${terms.trades} ${terms.trades === 1 ? "trade" : "trades"}`], ...(met && theyMet ? [[result === "Won", group ? "Highest profit" : `Finished ahead of ${name}`]] : []),
@@ -624,20 +624,20 @@ function showResult({ result, left, broke, terms, mine, theirs, rules, met, top,
   const earned = points && pointsEarned(points, wearUnlocked);
 
   meetRival();
-  const afford = Wallet.read().balance >= fee;
+  const afford = (test ? Online.account.cash.balance : Wallet.read().balance) >= fee;
   const short = !high && !afford;
   const again = el("button", { type: "button", class: "button red again", ...(short ? { "data-short": "yes" } : {}), onclick: () => {
-    if (Online.on && !high && afford) { if (friend && left) { closeFinish(); openRoom(""); } else Remote.again(mode, { fee, size }); return; }
+    if (Online.on && !high && afford) { if (friend && left) { closeFinish(); openRoom(""); } else Remote.again(mode, { fee, size, test }); return; }
     if (friend && afford && Friend.host) { Friend.again(); return; } // starts once everyone has said yes
     closeFinish();
     if (high) openRoom("#larger"); // every larger fee is agreed again first
-    else if (!afford) location.href = "wallet.html";
+    else if (!afford) location.href = test ? "checkout.html" : "wallet.html";
     else if (friend) openRoom("");
     else enter({ fee, size });
-  } }, short ? "Add demo credits" : friend && left ? "Choose an evaluation" : "New evaluation");
-  if (!high && afford && !(friend && left)) again.append(el("small", {}, `${money(fee)} fee, ${money(terms.reward)} to your wallet if you pass`));
+  } }, short ? (test ? "Add test money" : "Add demo credits") : friend && left ? "Choose an evaluation" : "New evaluation");
+  if (!high && afford && !(friend && left)) again.append(el("small", {}, `${money(fee)} ${test ? "test " : ""}fee, ${money(terms.reward)} to your ${purse} if you pass`));
   const content = el("div", {}, score, report, everyone, record, earned?.box, el("div", { class: "finish-go" }, again, el("p", { class: "line small", id: "friend-news", role: "status" }), el("div", { class: "ways" },
-    high ? null : el("button", { type: "button", onclick: () => { Friend.end(); closeFinish(); openRoom(""); } }, "Change the evaluation"),
+    high ? null : el("button", { type: "button", onclick: () => { if (test) { location.href = "checkout.html"; return; } Friend.end(); closeFinish(); openRoom(""); } }, "Change the evaluation"),
     el("a", { href: "index.html#menu" }, "Menu"))));
 
   showOnly("result");

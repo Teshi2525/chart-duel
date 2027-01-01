@@ -87,7 +87,8 @@ const Remote = {
   at(place) {
     const before = this.place?.kind;
     this.place = place;
-    if (Online.account && place.balance !== Online.account.balance) Online.take({ balance: place.balance });
+    const { account } = Online;
+    if (account && (place.balance !== account.balance || place.cash?.balance !== account.cash?.balance)) Online.take({ balance: place.balance, cash: place.cash });
     this.route(before !== place.kind, before);
   },
   // fresh: whether to draw the page again even if you're nowhere in particular.
@@ -111,10 +112,25 @@ const Remote = {
   },
   // Nowhere in particular, so it's up to the address.
   home() {
+    const test = this.fromCheckout();
+    if (test) { this.test(test); return; }
     const code = location.hash.match(/^#friend=([a-z0-9]{6,40})$/)?.[1];
     if (code) this.visit(code);
     else if (location.hash === "#larger") Larger.open();
     else showOnly("lobby");
+  },
+  // An evaluation chosen in the private checkout (js/checkout.js), once.
+  fromCheckout() {
+    try {
+      const test = JSON.parse(sessionStorage.getItem("dualtrading-test"));
+      sessionStorage.removeItem("dualtrading-test");
+      return test;
+    } catch { return null; }
+  },
+  test({ fee, size, market }) {
+    const tell = (text) => { if (text) this.say("Your test evaluation", [el("p", { role: "status" }, text)], "Back to the test checkout", () => { location.href = "checkout.html"; }); };
+    tell("Getting it ready.");
+    this.go("wait", { fee, size, market, money: "cash" }, tell, market);
   },
   // Asks for something that moves you, and follows the answer. Anything that can
   // start an evaluation gives its market, so no fee is taken before this page has
@@ -152,15 +168,17 @@ const Remote = {
   // The same kind again, from the result.
   again(mode, terms) {
     closeFinish();
+    if (terms.test) { this.test({ ...terms, market: this.lastMarket }); return; }
     if (mode === "friends") this.go("rooms/again", {}, (text) => this.lobby(text));
     else this.buy(terms, mode === "people");
   },
-  waiting({ most: fee, size, market }) {
-    const bots = el("button", { type: "button", class: "button", onclick: async () => { if (await this.quit()) this.buy({ fee, size }, false); } }, "Use practice bots instead");
+  waiting({ most: fee, size, market, money: kind }) {
+    const test = kind === "cash";
+    const bots = test ? null : el("button", { type: "button", class: "button", onclick: async () => { if (await this.quit()) this.buy({ fee, size }, false); } }, "Use practice bots instead");
     this.say(size > 2 ? `Looking for ${size - 1} traders` : "Looking for a trader", [
-      el("p", { role: "status" }, `Waiting for ${size > 2 ? `${size - 1} other people who want` : "someone else who wants"} a ${money(fee)} evaluation on ${MARKETS[market].label}. It starts as soon as they're here, and your ${money(fee)} fee is taken then. Keep this page open.`),
+      el("p", { role: "status" }, `Waiting for ${size > 2 ? `${size - 1} other people who want` : "someone else who wants"} a ${money(fee)} evaluation on ${MARKETS[market].label}. It starts as soon as they're here, and your ${money(fee)} ${test ? "test " : ""}fee is taken then. Keep this page open.`),
       bots,
-    ], "Stop looking", async () => { if (await this.quit()) openRoom(""); });
+    ], "Stop looking", async () => { if (await this.quit()) { if (test) location.href = "checkout.html"; else openRoom(""); } });
   },
   // Opens the evaluation the server has started, or comes back to it.
   async begin(show) {
@@ -184,6 +202,7 @@ const Remote = {
     if (over()) return;
     if (match) cleanUp();
     const now = this.place.match;
+    this.lastMarket = now.market;
     start({ fee: now.fee, size: now.size, high: now.fee >= HIGH_FROM, marketId: now.market, starts: now.starts, online: now });
     document.title = "Your evaluation is open: DualTrading";
     this.sync(now);
@@ -280,12 +299,12 @@ const Remote = {
     this.done();
     Online.take(m.account);
     if (match?.id !== m.match) { this.missed(m.match); return; }
-    const { fee, size, high, mode } = match, { terms } = match.me;
+    const { fee, size, high, mode, test } = match, { terms } = match.me;
     const rows = [...m.traders].sort((a, b) => b.score - a.score || (a.you ? -1 : 1)).map((t) => ({ ...t, name: t.you ? "You" : t.name, gone: t.left }));
     const you = rows.find((r) => r.you), rivals = rows.filter((r) => !r.you), top = rivals.find((r) => r.met) ?? null;
     showResult({
       result: m.result, left: false, broke: m.broke, terms, mine: you.score, theirs: rivals[0].score, rules: m.rules, met: you.met, top, tied: rows.filter((r) => r.result === "Tied").length,
-      payout: m.payment, rival: rivals[0], rows, fee, size, high, friend: mode === "friends", mode, before, rating: m.account.rating, streak: m.account.streak, points: Pass.earned(from, from + m.gained),
+      payout: m.payment, rival: rivals[0], rows, fee, size, high, friend: mode === "friends", mode, test, before, rating: m.account.rating, streak: m.account.streak, points: Pass.earned(from, from + m.gained),
       how: m.how === "agreed" ? "You both agreed to end early." : match.end ? `The 60 minutes after ${match.end === "you" ? "you" : rivals[0].name} asked to end ran out.` : "",
     });
   },
@@ -294,15 +313,15 @@ const Remote = {
     this.done();
     Online.save();
     if (!match?.online) return;
-    const { fee, size, high, mode, me } = match;
-    showResult({ result: "Lost", left: true, broke: me.broke, terms: me.terms, mine: myScore(), theirs: theirScore(), rules: null, met: false, top: null, tied: 0, payout: 0, rival: match.rivals[0], rows: [], fee, size, high, friend: mode === "friends", mode, how: "", rating: null, points: null });
+    const { fee, size, high, mode, me, test } = match;
+    showResult({ result: "Lost", left: true, broke: me.broke, terms: me.terms, mine: myScore(), theirs: theirScore(), rules: null, met: false, top: null, tied: 0, payout: 0, rival: match.rivals[0], rows: [], fee, size, high, friend: mode === "friends", mode, test, how: "", rating: null, points: null });
   },
   calledOff() {
-    const fee = match?.online ? match.fee : 0;
+    const fee = match?.online ? match.fee : 0, purse = match?.test ? "test balance" : "wallet";
     if (match?.online) cleanUp();
     this.done();
     Online.refresh();
-    this.say("That evaluation was called off", [el("p", { role: "alert" }, `Live prices stopped or something went wrong, so nobody can be judged. Your ${fee ? `${money(fee)} ` : ""}fee is back in your wallet.`)], "Choose an evaluation", () => openRoom(""));
+    this.say("That evaluation was called off", [el("p", { role: "alert" }, `Live prices stopped or something went wrong, so nobody can be judged. Your ${fee ? `${money(fee)} ` : ""}fee is back in your ${purse}.`)], "Choose an evaluation", () => openRoom(""));
   },
   // It ended while this page was closed or cut off.
   async missed(id) {
@@ -317,7 +336,7 @@ const Remote = {
     try { past = (await Online.ask("history")).find((m) => m.id === id); } catch { /* the Wallet page has it */ }
     if (match || this.place.kind !== "none") return;
     this.say("Your evaluation has ended", [el("p", { role: "status" }, past
-      ? `${{ Won: "You passed", Lost: "You didn't pass", Tied: "You tied" }[past.result]} the ${money(past.fee)} evaluation, with a result of ${money(past.mine, true)}. ${past.change + past.fee > 0 ? `${money(past.change + past.fee)} is in your wallet.` : ""}`
+      ? `${{ Won: "You passed", Lost: "You didn't pass", Tied: "You tied" }[past.result]} the ${money(past.fee)} evaluation, with a result of ${money(past.mine, true)}. ${past.change + past.fee > 0 ? `${money(past.change + past.fee)} is in your ${past.money === "cash" ? "test balance" : "wallet"}.` : ""}`
       : "It finished while this page was away, was left in another tab, or was called off with your fee returned."),
     el("a", { class: "button", href: "wallet.html" }, "See it in your wallet")], "Choose an evaluation", () => openRoom(""));
   },

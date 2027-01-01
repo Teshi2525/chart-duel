@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { Accounts } from "./accounts.js";
 import { Arena } from "./arena.js";
+import { CASH, Cash } from "./cash.js";
+import { openFile } from "./file.js";
 import { start } from "./main.js";
 import { Match } from "./match.js";
 import { Bot, FEES, GROUPS, LiveMarket, RIVALS, Trader, evaluationFor, timingFor } from "./rules.js";
@@ -29,7 +31,7 @@ function fakeMarkets(now = MONDAY) {
 }
 // An arena with its own clock, and people with $1,000 each.
 function setUp(people = 2, now = MONDAY) {
-  const store = new Store(":memory:"), clock = { now }, markets = fakeMarkets(now);
+  const store = new Store(openFile(":memory:")), clock = { now }, markets = fakeMarkets(now);
   const arena = new Arena(store, { now: () => clock.now, markets });
   const users = [], heard = {};
   for (let i = 0; i < people; i++) {
@@ -394,7 +396,7 @@ describe("bringing people together", () => {
     assert.equal(arena.where(d).kind, "none");
   });
   test("closing the page loses a place in the queue, but not a match", () => {
-    const store = new Store(":memory:"), clock = { now: MONDAY }, arena = new Arena(store, { now: () => clock.now, markets: fakeMarkets() });
+    const store = new Store(openFile(":memory:")), clock = { now: MONDAY }, arena = new Arena(store, { now: () => clock.now, markets: fakeMarkets() });
     const id = Number(store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES ('A', 'a', 'none', 'none', 0)").lastInsertRowid);
     store.together(() => store.move(FIRM, id, 1000_00, "demo"));
     let close = arena.connect(id, () => {});
@@ -556,8 +558,9 @@ describe("friends again, and deleting an account", () => {
     const { account: { id }, recovery } = await accounts.create({ name: "Going Away", password: "long enough" });
     arena.practice(id, { fee: 20 });
     finish([...arena.matches][0], { [id]: [100, 3] });
-    await assert.rejects(accounts.remove(id, { password: "wrong one" }), /isn't right/);
-    await accounts.remove(id, { password: "long enough" });
+    await assert.rejects(accounts.confirm(id, { password: "wrong one" }), /isn't right/);
+    await accounts.confirm(id, { password: "long enough" });
+    accounts.remove(id);
     assert.ok(!JSON.stringify([store.all("SELECT * FROM users"), store.all("SELECT * FROM seats")]).includes("Going Away"));
     for (const name of ["Going Away", `Deleted ${id}`]) {
       await assert.rejects(accounts.logIn({ name, password: "long enough" }), /isn't right/);
@@ -567,6 +570,149 @@ describe("friends again, and deleting an account", () => {
     await assert.rejects(accounts.create({ name: "Deleted 99", password: "long enough" }), /isn't available/);
     assert.equal(accounts.leaderboard().length, 0);
     assert.deepEqual(store.audit(), []);
+  });
+});
+
+describe("the private section", () => {
+  const CODES = { mode: "test", code: "come on in", ownerCode: "the owner's own" };
+  // An arena with the section switched on, and everyone inside with $50 in it.
+  function inside(people = 2, each = 50) {
+    const s = setUp(people), cash = s.arena.cash = new Cash(s.store, CODES);
+    for (const user of s.users) {
+      cash.unlock(user, { code: CODES.code });
+      cash.agree(user, { adult: true, rules: true });
+      if (each) cash.pretend(user, { id: cash.deposit(user, { amount: each, coin: "BTC" }).payments[0].id });
+    }
+    const books = () => { cash.unlock(s.users[0], { code: CODES.ownerCode }); return cash.books(s.users[0]); };
+    return { ...s, cash, books, held: (user) => s.store.balance(user, "cash") / 100 };
+  }
+  test("there is no real money, and no way to switch it on", () => {
+    const { store } = setUp(0);
+    for (const mode of ["real", "live", "on", "TEST"]) assert.throws(() => new Cash(store, { mode }), /off or test/);
+    assert.throws(() => new Cash(store, { mode: "test", code: "short" }), /8 characters/);
+    assert.throws(() => new Cash(store, { mode: "test", code: "the same one", ownerCode: "the same one" }), /different/);
+    assert.equal(new Cash(store).mode, "off");
+  });
+  test("with wrong settings only this section is off", async (t) => {
+    const told = t.mock.method(console, "error", () => {}), s = await online({ cash: { ...CODES, mode: "real" } });
+    t.after(s.stop);
+    const { body: { token } } = await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } });
+    assert.equal((await s.ask("POST", "/api/cash/unlock", { token, body: { code: CODES.ownerCode } })).status, 403);
+    assert.match(told.mock.calls[0].arguments[0], /off or test/);
+  });
+  test("is closed without the code, the rules, or when switched off", () => {
+    const { store, users: [a], arena } = setUp(1), cash = arena.cash = new Cash(store, CODES);
+    refuses(() => cash.deposit(a, { amount: 10, coin: "BTC" }), /private/);
+    refuses(() => cash.agree(a, { adult: true, rules: true }), /private/);
+    for (const code of ["wrong", "", "come on i"]) refuses(() => cash.unlock(a, { code }), /isn't right/);
+    for (const code of [null, 5, undefined, {}]) refuses(() => cash.unlock(a, { code }), /Enter the code/);
+    refuses(() => new Cash(store, { mode: "test" }).unlock(a, { code: "" }), /isn't right/); // no code set: nobody gets in
+    assert.deepEqual(cash.show(a), { mode: "test", inside: false });
+    cash.unlock(a, { code: ` ${CODES.code} ` });
+    refuses(() => cash.deposit(a, { amount: 10, coin: "BTC" }), /rules/);
+    refuses(() => cash.agree(a, { adult: true }), /both/);
+    refuses(() => arena.wait(a, { fee: 5, money: "cash" }), /rules/);
+    cash.agree(a, { adult: true, rules: true });
+    assert.equal(cash.show(a).owner, false);
+    refuses(() => cash.books(a), /owner/);
+    refuses(() => cash.decide(a, { id: 1, sent: true }), /owner/);
+    cash.mode = "off";
+    refuses(() => cash.deposit(a, { amount: 10, coin: "BTC" }), /switched off/);
+    refuses(() => cash.unlock(a, { code: CODES.code }), /switched off/);
+  });
+  test("adding money: nothing counts until it's paid, and only once", () => {
+    const { cash, users: [a, b], held, store } = inside(2, 0);
+    for (const amount of [0, 4.99, -5, 5.001, "10", NaN, Infinity, null, 1e20]) assert.throws(() => cash.deposit(a, { amount, coin: "BTC" }), undefined, String(amount));
+    refuses(() => cash.deposit(a, { amount: 10, coin: "DOGE" }), /coins/);
+    const { id } = cash.deposit(a, { amount: 12.34, coin: "SOL" }).payments[0];
+    assert.equal(held(a), 0);
+    refuses(() => cash.pretend(b, { id }), /isn't waiting/);
+    refuses(() => cash.cancel(b, { id }), /isn't waiting/);
+    assert.equal(cash.pretend(a, { id }).balance, 12.34);
+    refuses(() => cash.pretend(a, { id }), /isn't waiting/);
+    refuses(() => cash.cancel(a, { id }), /isn't waiting/);
+    refuses(() => cash.deposit(a, { amount: 87.67, coin: "BTC" }), /\$87.66 more today/);
+    const other = cash.deposit(a, { amount: 87.66, coin: "BTC" }).payments[0];
+    refuses(() => cash.deposit(a, { amount: 5, coin: "BTC" }), /limit/);
+    assert.equal(cash.cancel(a, { id: other.id }).left, 87.66);
+    assert.equal(store.balance(a), 1000_00, "demo credits don't change");
+    assert.deepEqual(store.audit(), []);
+  });
+  test("taking money out: it leaves at once, and comes back if refused", () => {
+    const { cash, users: [a, b], held, books, store } = inside();
+    refuses(() => cash.withdraw(b, { amount: 50.01, coin: "BTC" }), /enough/);
+    assert.equal(cash.show(b).payments.length, 0, "a refused one leaves nothing behind");
+    assert.equal(cash.withdraw(b, { amount: 30, coin: "ETH" }).balance, 20);
+    refuses(() => cash.canClose(b), /withdrawal waiting/);
+    const { requests: [asked], leaving, off } = books();
+    assert.deepEqual([asked.amount, asked.coin, leaving, off], [30, "ETH", 30, 0]);
+    refuses(() => cash.decide(a, { id: asked.id, sent: "yes" }), /Say whether/);
+    assert.equal(cash.decide(a, { id: asked.id, sent: false }).leaving, 0);
+    assert.equal(held(b), 50);
+    refuses(() => cash.decide(a, { id: asked.id, sent: true }), /isn't waiting/);
+    cash.withdraw(b, { amount: 50, coin: "BTC" });
+    const after = cash.decide(a, { id: books().requests[0].id, sent: true });
+    assert.deepEqual([after.out, after.balances, after.off, after.wrong], [50, 50, 0, 0]);
+    assert.deepEqual(store.audit(), []);
+  });
+  test("an evaluation uses test money only, and every cent is accounted for", () => {
+    const { arena, cash, users: [a, b], held, finish, books, last, store, money } = inside();
+    refuses(() => arena.wait(a, { most: 150, least: 150, money: "cash" }), /up to \$100/);
+    refuses(() => arena.wait(a, { fee: 100, money: "cash" }), /enough test money/);
+    refuses(() => arena.wait(a, { fee: 20, money: "gold" }), /demo or cash/);
+    arena.wait(a, { fee: 20, money: "cash" });
+    assert.deepEqual(arena.openSeats(b), [{ fee: 20, size: 2, market: "nas", waiting: 1 }]);
+    assert.deepEqual(arena.openSeats(a), []);
+    arena.wait(b, { fee: 20, money: "cash" });
+    const { match } = arena.places.get(a);
+    assert.equal(arena.where(b).match.money, "cash");
+    assert.deepEqual([held(a), held(b), money(a), cash.show(a).held, books().held, books().off], [30, 30, 1000, 20, 40, 0]);
+    finish(match, { [a]: [150, 3], [b]: [10, 3] });
+    assert.deepEqual([held(a), held(b), money(a), money(b)], [68, 30, 1000, 1000]);
+    assert.deepEqual([last(a, "result").money, last(a, "result").payment, last(a, "result").account.cash.balance], ["cash", 38, 68]);
+    const now = books();
+    assert.deepEqual([now.added, now.balances, now.held, now.earned, now.off, now.evaluations], [100, 98, 0, 2, 0, 1]);
+    assert.deepEqual(store.audit(), []);
+  });
+  test("demo credits and test money are never matched with each other", () => {
+    const { arena, users: [a, b, c] } = inside(3);
+    arena.wait(a, { fee: 20, money: "cash" });
+    arena.wait(b, { fee: 20 });
+    assert.deepEqual([a, b].map((u) => arena.where(u).kind), ["wait", "wait"]);
+    arena.wait(c, { fee: 20, money: "cash" });
+    assert.deepEqual([a, b, c].map((u) => arena.where(u).kind), ["match", "wait", "match"]);
+  });
+  test("a match that's called off gives the test money back", (t) => {
+    t.mock.method(console, "error", () => {});
+    const { arena, users: [a, b], held, books, store } = inside();
+    for (const user of [a, b]) arena.wait(user, { fee: 50, money: "cash" });
+    assert.equal(held(a), 0);
+    arena.fail(arena.places.get(a).match, new Error("test"));
+    assert.deepEqual([held(a), held(b), books().off, books().held], [50, 50, 0, 0]);
+    assert.deepEqual(store.audit(), []);
+  });
+  test("over the internet: the codes, the password and the limits", async (t) => {
+    const s = await online({ cash: CODES });
+    t.after(s.stop);
+    const people = [];
+    for (const name of ["Teshi", "Kanin"]) people.push((await s.ask("POST", "/api/account", { body: { name, password: "correct horse" } })).body.token);
+    const [a, b] = people, post = (token, path, body = {}) => s.ask("POST", `/api/cash/${path}`, { token, body });
+    assert.equal((await s.ask("GET", "/api/cash")).status, 401);
+    assert.equal((await post(a, "deposit", { amount: 10, coin: "BTC" })).status, 403);
+    assert.equal((await post(a, "unlock", { code: CODES.ownerCode })).body.owner, true);
+    await post(a, "agree", { adult: true, rules: true });
+    const { body } = await post(a, "deposit", { amount: 10, coin: "BTC" });
+    assert.equal((await post(a, "pretend", { id: body.payments[0].id })).body.balance, 10);
+    assert.equal((await post(a, "withdraw", { amount: 10, coin: "BTC", password: "nope" })).status, 403);
+    assert.equal((await post(a, "withdraw", { amount: 10, coin: "BTC", password: "correct horse" })).body.balance, 0);
+    assert.equal((await s.ask("POST", "/api/account/delete", { token: a, body: { password: "correct horse" } })).status, 409);
+    assert.equal((await s.ask("GET", "/api/cash/books", { token: a })).body.leaving, 10);
+    assert.equal((await s.ask("GET", "/api/cash/books", { token: b })).status, 403);
+    const tries = [];
+    for (let i = 0; i < 11; i++) tries.push((await post(b, "unlock", { code: "guess" })).status);
+    assert.deepEqual([tries.slice(0, 9).every((n) => n === 403), tries.at(-1)], [true, 429]);
+    for (const secret of [CODES.code, CODES.ownerCode]) assert.ok(!JSON.stringify(s.store.all("SELECT * FROM users")).includes(secret));
+    assert.equal(CASH.DAILY, 100_00);
   });
 });
 
