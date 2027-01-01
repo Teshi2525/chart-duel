@@ -1,5 +1,5 @@
 export const S = {
-  user: null, rules: null, inst: null, candles: {}, prices: {}, dir: {}, lobby: null,
+  user: null, rules: null, inst: null, old: {}, down: false, candles: {}, prices: {}, dir: {}, lobby: null,
   rooms: new Map(), matches: new Map(), results: new Map(), // by id: seats you wait in, matches you play, results you haven't seen
   match: null, // the one on screen
   feed: 'main', skew: 0,
@@ -8,7 +8,9 @@ export const S = {
 try { Object.assign(S.slip, JSON.parse(localStorage.getItem('slip') ?? '{}')); } catch { /* use defaults */ }
 export const saveSlip = () => localStorage.setItem('slip', JSON.stringify(S.slip));
 export const serverNow = () => Date.now() + S.skew;
-export const fmtPrice = (sym, ticks) => (ticks * S.inst[sym].tick).toLocaleString('en-US', { minimumFractionDigits: S.inst[sym].decimals, maximumFractionDigits: S.inst[sym].decimals });
+/** The market a screen opens with. */
+export const HOME = 'NAS100';
+export const fmtPrice = (sym, ticks) => { const { tick, decimals: n } = S.inst[sym] ?? S.old[sym]; return (ticks * tick).toLocaleString('en-US', { minimumFractionDigits: n, maximumFractionDigits: n }); };
 
 /** Prices by source. A match on a friend's page has its own; everything else uses 'main'. */
 export const feeds = {};

@@ -1,5 +1,5 @@
 import { $, h, money, pnlText, tone, lengthText, clock, toast } from './dom.js';
-import { S, fmtPrice } from './state.js';
+import { S, HOME, fmtPrice } from './state.js';
 import { say } from './net.js';
 import { drawRace } from './chart.js';
 import { Chart } from './tvchart.js';
@@ -22,7 +22,7 @@ function clear() { chart?.destroy(); want = null; m = null; ui = null; chart = n
 
 export function onWatch(msg) {
   if (msg.id !== want) return;
-  const symbol = chart?.symbol ?? 'NQ';
+  const symbol = chart?.symbol ?? HOME;
   m = { ...msg, endsAt: performance.now() + msg.left, goAt: performance.now() + msg.goIn, pnls: msg.players.map((p) => p.pnl) };
   build(symbol);
 }
@@ -58,7 +58,7 @@ export function onWatchResult(r) {
 
 function build(symbol) {
   ui = { tabs: {}, rows: [] };
-  const price = h('div', { role: 'group', 'aria-label': 'Simulated price chart' });
+  const price = h('div', { role: 'group', 'aria-label': 'Price chart' });
   chart?.destroy();
   root.replaceChildren(
     h('div', { class: 'whead' },
@@ -69,7 +69,7 @@ function build(symbol) {
       h('div', { class: 'wmain' },
         h('div', { class: 'board' }, h('h2', {}, 'P&L race'), ui.race = h('canvas', { class: 'race', role: 'img', 'aria-label': 'P&L of each player so far' })),
         h('div', { class: 'board' },
-          h('div', { class: 'tabs' }, Object.keys(S.inst).map((s) => (ui.tabs[s] = h('button', { title: S.inst[s].name, onclick: () => pick(s) }, h('span', {}, s), h('span', { class: 'num px' }))))), price)),
+          h('div', { class: 'tabs' }, Object.keys(S.inst).map((s) => (ui.tabs[s] = h('button', { title: `${S.inst[s].name}, 1 contract is ${S.inst[s].unit}`, onclick: () => pick(s) }, h('span', {}, s), h('span', { class: 'num px' }))))), price)),
       h('div', { class: 'wside' },
         h('div', { class: 'panel' }, h('h2', {}, 'Standings'), ui.table = h('div', { class: 'stand' })),
         h('div', { class: 'panel' }, h('h2', {}, 'Trades'), h('p', { class: 'mute note' }, `Shown ${S.rules.watchDelayMs / 1000} seconds late, so nobody can tip off a player.`), ui.feed = h('ol', { class: 'feed' })))));

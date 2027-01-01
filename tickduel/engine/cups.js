@@ -27,6 +27,7 @@ export class Cups {
   }
   add(user, cup, now) {
     if (this.of(user.id)) throw new UserError('You are already in a cup. One at a time.');
+    this.arena.needPrices(now);
     this.arena.checkSeats(user.id);
     this.arena.store.hold(user.id, cup.entry, now);
     cup.players.push({ id: user.id, name: user.name, bot: !!user.bot, out: false, pnl: 0, place: null, games: [] });

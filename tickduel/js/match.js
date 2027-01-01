@@ -1,5 +1,5 @@
 import { $, h, money, pnlText, tone, lengthText, clock, toast } from './dom.js';
-import { S, fmtPrice, feeds, useFeed } from './state.js';
+import { S, HOME, fmtPrice, feeds, useFeed } from './state.js';
 import { say, friends } from './net.js';
 import { play } from './sound.js';
 import { burst, shake, fly, callout, confetti, countUp } from './fx.js';
@@ -68,7 +68,7 @@ function build() {
   const buy = h('button', { class: 'side buy', onclick: () => order(1) }, 'Buy', ui.ask = h('small'));
   const sell = h('button', { class: 'side sell', onclick: () => order(-1) }, 'Sell', ui.bid = h('small'));
   Object.assign(ui, { buy, sell });
-  const host = h('div', { role: 'group', 'aria-label': 'Simulated price chart' });
+  const host = h('div', { role: 'group', 'aria-label': 'Price chart' });
   chart?.destroy();
   root.replaceChildren(
     h('div', { class: 'ring' },
@@ -82,7 +82,7 @@ function build() {
       ui.board = h('div', { class: 'board' },
         h('div', { class: 'tabs' }, Object.keys(S.inst).map((s) => {
           const t = ui.tabs[s] = { px: h('span', { class: 'num px' }), held: h('span', { class: 'held num' }) };
-          return t.btn = h('button', { onclick: () => pick(s), title: S.inst[s].name }, h('span', {}, s, ' ', t.held), t.px);
+          return t.btn = h('button', { onclick: () => pick(s), title: `${S.inst[s].name}, 1 contract is ${S.inst[s].unit}` }, h('span', {}, s, ' ', t.held), t.px);
         })), host),
       h('div', { class: 'pad' },
         ui.pos = h('div', { class: 'pos' }),
@@ -93,7 +93,7 @@ function build() {
         h('p', { class: 'keys' }, h('kbd', {}, 'B'), ' buy  ', h('kbd', {}, 'S'), ' sell  ', h('kbd', {}, 'C'), ' close  ', h('kbd', {}, '1–5'), ' size'))));
   chart = new Chart(host);
   setQty(qty);
-  pick('NQ');
+  pick(HOME);
 }
 
 function pick(s) {
@@ -125,7 +125,7 @@ export function paint() {
   ui.ask.textContent = fmtPrice(sym, px + 1);
   ui.bid.textContent = fmtPrice(sym, px);
   const pos = view?.open[sym];
-  const locked = !S.match.live || view?.closedOut;
+  const locked = !S.match.live || S.down || view?.closedOut;
   ui.buy.disabled = ui.sell.disabled = locked;
   ui.close.disabled = locked || !pos;
   ui.pos.replaceChildren(...(view?.closedOut ? [h('b', { class: 'down' }, "You're closed out. Your $50,000 is gone for this match.")]
