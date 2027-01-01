@@ -92,3 +92,6 @@ select, .filters select { appearance: none; padding-right: 34px; background: #0a
 .slip .another { width: 100%; margin-top: 16px; padding: 13px; } .slip .seats-back { margin-bottom: 16px; }
 .wait + .wait { border-top: 1px solid #ffffff14; margin-top: 20px; padding-top: 20px; }
 .wait.small .radar { display: none; } .wait.small h2 { font-size: 1.9rem; }
+
+/* Seven lengths: rows of four, like the stakes */
+.seg:has([data-k^=minutes]) { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); }

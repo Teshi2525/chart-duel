@@ -9,7 +9,7 @@ export const SYMBOLS = Object.keys(INSTRUMENTS);
 
 export const RULES = {
   sizes: [2, 4, 6],
-  minutes: [5, 10, 15, 30, 60],
+  minutes: [0.5, 1, 5, 10, 15, 30, 60],
   practiceMinutes: [1, 5, 15],
   starts: ['now', 'tokyo', 'london', 'newyork'],
   minStake: 10_00,
