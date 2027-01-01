@@ -76,12 +76,13 @@ Every match is 120 seconds (`MATCH_SECONDS` in `js/market.js`). Each trader goes
 
 ## Friend matches
 
-`js/friends.js`, using PeerJS (`vendor/`, MIT license), which introduces the two browsers. The inviter's page picks the seed and starts the match. The pages then swap scores.
+`js/friends.js` for the match, and `js/relay.js` for the messages. Both pages connect out to two free public MQTT relays (EMQX and HiveMQ), and every message goes through both. Messages are encrypted with a key made from the invite code. The inviter's page picks the seed and starts the match. The pages then swap scores.
 
 - Show the stake and the pot, and get a yes from both people, before every match, including rematches
 - Treat everything the other page sends as untrusted: check it, and show it as plain text
 - Friend matches don't change the rating, so friends can't trade wins to climb
-- Some networks block direct connections. Say so plainly when it fails
+- Don't go back to direct connections (WebRTC or PeerJS) without a working TURN server. They fail between many networks, and PeerJS's own backup servers are gone
+- The relays are free, with no promise to stay up. Move to our own server when there is one
 
 ## DuelPass
 
@@ -135,7 +136,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/ui.js`: icons, buttons and pop-up menus
 - `js/desk.js`: a chart with its indicators and windows, shared by the trading screen and settings
 - `js/terminal.js`: the trading screen's toolbars, built on `desk.js`
-- `js/account.js`, `js/friends.js`: accounts, and playing a friend by link
+- `js/account.js`, `js/friends.js`, `js/relay.js`: accounts, playing a friend by link, and the messages between the two
 - `js/play.js`: lobby, match clock, pace, orders and result
 - `js/brackets.js`: your position on the chart, with the stop loss and take profit you can drag
 - `js/finish.js`: the win and lose screens

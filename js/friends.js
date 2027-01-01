@@ -1,17 +1,17 @@
-// Playing a friend by link. The two browsers connect straight to each other
-// (WebRTC). The free PeerJS service only introduces them. Whoever made the
+// Playing a friend by link. relay.js carries the messages. Whoever made the
 // invite starts the match and picks the chart's seed. After that each page runs
 // its own copy of the chart and tells the other its score.
 //
 // A browser can't be trusted with any of this, so it is for demo credits only.
 // Everything a friend's page sends is checked and shown as plain text.
 const Friend = {
-  PREFIX: "dualtrading-",
-  QUIET: 12000, // how long to wait for a final score
+  QUIET: 20000, // how long without any news in a match before it is off
+  PATIENCE: 75000, // the same, outside a match. A phone pauses a page while you are in another app
+  WAITING: "Waiting for your friend. Keep this page open, because the link stops working when you close it.",
   code: "", // the invite we made or opened
   host: false,
-  peer: null,
-  conn: null,
+  line: null,
+  conn: "", // the other page, once someone has answered
   name: "",
   stake: 0,
   theirs: 0, // their score so far
@@ -22,38 +22,27 @@ const Friend = {
 
   // ---------- Connecting ----------
 
-  library: null,
-  loadPeer() {
-    this.library ??= new Promise((done, fail) => {
-      const script = el("script", { src: "vendor/peerjs.min.js", onload: () => done(), onerror: () => { this.library = null; script.remove(); fail(new Error("The connection software didn't load. Check your internet and try again.")); } });
-      document.head.append(script);
-    });
-    return this.library;
+  send(message, options) { if (this.line && this.conn) this.line.send(message, this.conn, options); },
+  // Opens the line, unless the invite was dropped in the meantime.
+  async open(hear) {
+    const { code } = this;
+    const line = await Line.open(code, this.host, (message, from) => { if (this.line === line) hear(message, from); });
+    if (this.code !== code) { line.close(); return false; }
+    this.line = line;
+    clearInterval(this.watch);
+    this.watch = setInterval(() => this.look(), 2000);
+    return true;
   },
-  async openPeer(id) {
-    await this.loadPeer();
-    const peer = id ? new Peer(id) : new Peer();
-    try {
-      await new Promise((done, fail) => {
-        setTimeout(fail, 15000);
-        peer.once("open", done);
-        peer.once("error", fail);
-      });
-    } catch {
-      peer.destroy();
-      throw new Error("Couldn't connect. Check your internet and try again.");
-    }
-    peer.on("error", () => {}); // later trouble shows up as a closed connection
-    return peer;
+  // Lets the other page know we're here, and notices when it isn't.
+  look() {
+    const state = $("invite-state");
+    if (state) state.textContent = this.line.up ? this.WAITING : "This page can't reach the connection service. Check your internet, or turn off any VPN or blocker. It will keep trying.";
+    if (!this.conn) return;
+    this.send({ t: "here" }, { quick: true });
+    if (Date.now() - this.line.last[this.conn] > (match?.friend ? this.QUIET : this.PATIENCE)) this.lost();
   },
-  send(message, conn = this.conn) { if (conn?.open) conn.send(JSON.stringify(message)); },
-  // Reads a message from the other page, or null if it isn't one.
-  read(raw) {
-    try {
-      const message = typeof raw === "string" && raw.length < 500 ? JSON.parse(raw) : null;
-      return message && typeof message === "object" ? message : null;
-    } catch { return null; }
-  },
+  // What the other page is told if this one closes.
+  ifClosed() { if (this.line && this.conn) this.line.prepare({ t: "left", over: !match?.friend || match.over }, this.conn); },
   cleanName: (name) => (typeof name === "string" && !Profile.problem(name) ? name : "Your friend"),
   cleanStake: (stake) => Number.isInteger(stake) && stake >= 1 && stake <= Wallet.MOST,
 
@@ -61,33 +50,23 @@ const Friend = {
 
   async invite(stake) {
     this.end();
-    const code = this.code = [...crypto.getRandomValues(new Uint8Array(14))].map((n) => "abcdefghjkmnpqrstuvwxyz23456789"[n % 31]).join("");
+    this.code = [...crypto.getRandomValues(new Uint8Array(24))].map((n) => "abcdefghjkmnpqrstuvwxyz234567890"[n % 32]).join("");
     this.host = true;
     this.stake = stake;
-    this.say("Making your invite", [el("p", { role: "status" }, "One moment.")], "Cancel");
-    showOnly("friend-room");
-    let peer;
-    try { peer = await this.openPeer(this.PREFIX + code); } catch (error) { if (this.code === code) this.stop("No connection", error.message); return; }
-    if (this.code !== code) { peer.destroy(); return; }
-    this.peer = peer;
-    // The introduction service drops idle lines. Pick it up again while we wait.
-    peer.on("disconnected", () => setTimeout(() => { if (this.peer === peer && !peer.destroyed) peer.reconnect(); }, 1500));
-    peer.on("connection", (conn) => {
-      conn.on("data", (raw) => {
-        const message = this.read(raw);
-        if (!message || this.peer !== peer) return;
-        if (conn === this.conn) { this.hear(message); return; }
-        if (message.t === "ask") this.send({ t: "info", from: Profile.data.name, stake: this.stake, full: !!this.conn }, conn);
-        if (message.t === "sit") {
-          if (this.conn) { this.send({ t: "full" }, conn); return; }
-          this.conn = conn;
-          this.name = this.cleanName(message.name);
-          this.ready();
-        }
-      });
-      conn.on("close", () => { if (conn === this.conn) this.lost(); });
-    });
     this.waiting();
+    showOnly("friend-room");
+    await this.open((message, from) => {
+      if (from === this.conn) { this.hear(message); return; }
+      if (message.t === "here") this.line.send({ t: "here" }, from, { quick: true }); // still deciding
+      if (message.t === "ask") this.line.send({ t: "info", name: Profile.data.name, stake: this.stake, full: !!this.conn }, from);
+      if (message.t === "sit") {
+        if (this.conn) { this.line.send({ t: "full" }, from); return; }
+        this.conn = from;
+        this.name = this.cleanName(message.name);
+        this.ifClosed();
+        this.ready();
+      }
+    });
   },
   waiting() {
     const link = new URL(`play.html#friend=${this.code}`, location.href).href;
@@ -100,11 +79,9 @@ const Friend = {
     this.say("Invite a friend", [
       el("p", {}, `Send this link to one friend. You each put in ${money(this.stake)} in demo credits, and the winner takes ${money(this.stake * 2)}.`),
       el("div", { class: "invite-link" }, field, copy, share), copied,
-      el("p", { role: "status" }, "Waiting for your friend. Keep this page open, because the link stops working when you close it."),
-      this.privacy(),
+      el("p", { role: "status", id: "invite-state" }, "Getting the link ready."),
     ], "Cancel the invite");
   },
-  privacy: () => el("p", { class: "muted" }, "Your browsers connect directly, so you can each see the other's internet address. Only play people you know."),
   ready() {
     Sound.play("choose");
     document.title = `${this.name} is ready: DualTrading`;
@@ -122,24 +99,29 @@ const Friend = {
     this.host = false;
     this.say("Finding your friend", [el("p", { role: "status" }, "Connecting. This can take a few seconds.")], "Cancel");
     showOnly("friend-room");
-    const here = () => this.code === code;
-    let peer;
-    try { peer = await this.openPeer(); } catch (error) { if (here()) this.stop("No connection", error.message); return; }
-    if (!here()) { peer.destroy(); return; }
-    this.peer = peer;
-    const late = setTimeout(() => { if (here() && !this.stake) this.stop("Couldn't connect", "Some work, school and phone networks block this. Try another network, or ask your friend for a new link."); }, 20000);
-    peer.on("error", (error) => {
-      if (here() && !this.stake && error.type === "peer-unavailable") this.stop("That invite has closed", "Your friend may have closed the page. Ask them for a new link.");
-    });
-    const conn = this.conn = peer.connect(this.PREFIX + code, { reliable: true });
-    conn.on("open", () => this.send({ t: "ask" }));
-    conn.on("data", (raw) => { const message = this.read(raw); if (message && here() && this.conn === conn) this.hear(message); });
-    conn.on("close", () => { if (here() && this.conn === conn) { clearTimeout(late); this.lost(); } });
+    // Not a dead end: the inviter's page may be asleep while they're in another app.
+    setTimeout(() => {
+      if (this.code !== code || this.conn) return;
+      const up = this.line?.up;
+      this.say(up ? "Still looking for your friend" : "Trouble connecting", [el("p", { role: "status" }, up
+        ? "You're connected, but your friend's page isn't answering. Ask them to open their invite page and keep it on screen. This page will join by itself. If they closed it, you'll need a new link."
+        : "This page can't reach the connection service. Check your internet, or turn off any VPN or blocker. It will keep trying.")], "Cancel");
+    }, 12000);
+    if (await this.open((message, from) => {
+      if (!this.conn && message.t === "info") { this.conn = from; this.ifClosed(); }
+      if (from === this.conn) this.hear(message);
+    })) this.ask();
+  },
+  // Asks until someone answers.
+  ask() {
+    if (!this.line || this.conn || this.host) return;
+    this.line.send({ t: "ask" }, "", { quick: true });
+    setTimeout(() => this.ask(), 1500);
   },
   invited(message) {
     if (message.full) { this.stop("That match is taken", "Someone else has already joined it. Ask your friend for a new link."); return; }
     if (!this.cleanStake(message.stake)) { this.stop("That invite isn't valid", "Ask your friend for a new link."); return; }
-    this.name = this.cleanName(message.from);
+    this.name = this.cleanName(message.name);
     this.stake = message.stake;
     const left = Wallet.read().balance - this.stake;
     const title = `${this.name} wants to trade against you`;
@@ -154,7 +136,7 @@ const Friend = {
     } }, `Play for ${money(this.stake)}`);
     this.say(title, [
       el("p", {}, `You each put in ${money(this.stake)} in demo credits. The winner takes ${money(this.stake * 2)}. If you lose, you'd have ${money(left)} left.`),
-      el("p", {}, "Same hidden chart, 2 minutes, each at your own pace."), join, this.privacy(),
+      el("p", {}, "Same hidden chart, 2 minutes, each at your own pace."), join,
     ], "No thanks");
     join.focus();
   },
@@ -169,13 +151,14 @@ const Friend = {
     else if (message.t === "go" && !this.host && this.agreed && !match && Number.isInteger(message.seed)) this.play(message.seed);
     else if (message.t === "score" && playing && !this.final && score !== null) this.theirs = score;
     else if (message.t === "final" && playing && score !== null) { this.theirs = score; this.final = true; this.settle(); }
-    else if (message.t === "left" && playing) { this.end(); endMatch({ gone: true }); }
+    else if (message.t === "left" && playing && !message.over && !match.over) { this.end(); endMatch({ gone: true }); }
+    else if (message.t === "left" && !playing) this.lost();
     else if (message.t === "again" && !match) { this.yes.them = true; this.rematch(); }
     else if (message.t === "short" && !playing) this.stop("Not enough credits", `${this.name} doesn't have enough demo credits for this stake.`);
   },
   // Only the page that made the invite starts matches.
   begin() {
-    if (!this.conn?.open || match) return;
+    if (!this.conn || match) return;
     if (Wallet.read().balance < this.stake) { this.stop("Not enough credits", "You don't have enough demo credits for this stake. Add more on the Wallet page."); return; }
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     this.send({ t: "go", seed });
@@ -187,20 +170,22 @@ const Friend = {
     Object.assign(this, { theirs: 0, final: false, sent: 0, agreed: false, yes: { me: false, them: false } });
     Wallet.change(-this.stake);
     start({ stake: this.stake, seed: seed >>> 0, friend: { name: this.name } });
+    this.ifClosed();
   },
   score(mine) {
     if (Date.now() - this.sent < 500) return;
     this.sent = Date.now();
-    this.send({ t: "score", v: mine });
+    this.send({ t: "score", v: mine }, { quick: true });
   },
   finished(mine) {
     this.send({ t: "final", v: mine });
     this.settle();
+    this.ifClosed();
     const waited = match;
     setTimeout(() => { if (match && match === waited) this.lost(); }, this.QUIET);
   },
-  settle() { if (match?.over && this.final) endMatch(); },
-  leave() { if (match?.friend) { this.send({ t: "left" }); this.end(); } },
+  settle() { if (match?.over && this.final) { endMatch(); this.ifClosed(); } },
+  leave() { if (match?.friend) this.end(); },
 
   // ---------- Afterwards ----------
 
@@ -227,9 +212,10 @@ const Friend = {
   },
   // Closes the connection and forgets the invite.
   end() {
-    const { peer } = this;
-    Object.assign(this, { code: "", host: false, peer: null, conn: null, stake: 0, agreed: false, yes: { me: false, them: false } });
-    setTimeout(() => peer?.destroy(), 400); // lets the last message arrive
+    clearInterval(this.watch);
+    this.send({ t: "left", over: !match?.friend || match.over });
+    this.line?.close();
+    Object.assign(this, { code: "", host: false, line: null, conn: "", stake: 0, agreed: false, yes: { me: false, them: false } });
   },
 
   // ---------- The page ----------
@@ -253,4 +239,4 @@ $("invite").addEventListener("click", () => {
   if (Wallet.read().balance < stake) { $("lobby-error").textContent = "You don't have enough demo credits. Pick a smaller stake, or add more on the Wallet page."; return; }
   Friend.invite(stake);
 });
-addEventListener("pagehide", () => Friend.send({ t: "left" }));
+addEventListener("pagehide", () => Friend.line?.sayGoodbye());

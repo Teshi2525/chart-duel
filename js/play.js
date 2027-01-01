@@ -371,7 +371,7 @@ function showRoom() {
   if (match) return;
   closeFinish();
   HighStakes.close();
-  const code = location.hash.match(/^#friend=([a-z0-9]{6,20})$/)?.[1];
+  const code = location.hash.match(/^#friend=([a-z0-9]{6,40})$/)?.[1];
   if (!Account.open) { showOnly("sign-in"); SignIn.show(!!code); return; }
   if (code) Friend.visit(code);
   else if (location.hash === "#high-stakes") HighStakes.open();
