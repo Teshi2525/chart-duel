@@ -20,7 +20,7 @@ const drawSeats = () => { renderSlip(); renderFloor(); renderGames(); drawDock()
 
 const on = {
   hello(m) {
-    Object.assign(S, { rules: m.rules, inst: m.instruments, user: m.user });
+    Object.assign(S, { rules: m.rules, inst: m.instruments, old: m.retired ?? {}, user: m.user });
     setFeed('main', m);
     renderAccount(); renderTape(); renderSlip(); showPage(); loadPrefs();
   },
@@ -32,7 +32,12 @@ const on = {
     renderFloor(); renderGames(); renderCompete(); drawDock(); tickOpens();
   },
   feed(m) { setFeed(m.feed, m); },
-  px(m) { applyPrices(m); if ((m.feed ?? 'main') !== S.feed) return; if (S.match) paint(); else { renderTape(); paintWatch(); paintStudio(); } },
+  px(m) {
+    applyPrices(m);
+    if ((m.feed ?? 'main') !== S.feed) return;
+    if (!!m.down !== S.down) { S.down = !!m.down; toast(S.down ? 'Live prices are paused. Waiting for them to come back.' : 'Live prices are back.'); }
+    if (S.match) paint(); else { renderTape(); paintWatch(); paintStudio(); }
+  },
   user(m) { S.user = m.user; renderAccount(); },
   cup: onCup, prize: onPrize,
   /** Every seat you have, sent after each connect. Anything else this page still shows is over. */

@@ -13,6 +13,7 @@ export class Account {
     if (!Object.hasOwn(INSTRUMENTS, symbol)) throw new Error('Unknown symbol');
     if (side !== 1 && side !== -1) throw new Error('Choose buy or sell');
     if (!Number.isInteger(qty) || qty < 1 || qty > RULES.maxContracts * 2) throw new Error('Invalid size');
+    if (!Number.isInteger(last)) throw new Error('No price yet. Try again in a moment.');
     if (this.closedOut) throw new Error('Your account is closed out for this match');
     const pos = (this.positions[symbol] ??= { qty: 0, cash: 0, avg: 0 });
     const next = pos.qty + side * qty;

@@ -1,10 +1,10 @@
 import { fit, pnlText } from './dom.js';
-import { S } from './state.js';
+import { S, HOME } from './state.js';
 
 /** The big price line behind the headline. */
 export function drawHero(canvas) {
   const { ctx, w, h } = fit(canvas);
-  const list = S.candles.NQ?.slice(-180);
+  const list = S.candles[HOME]?.slice(-180);
   if (!list?.length || !w) return;
   const vals = list.map((c) => c[4]);
   const lo = Math.min(...vals), hi = Math.max(...vals);

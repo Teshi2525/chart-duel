@@ -1,9 +1,14 @@
 // Prices are whole numbers of ticks and money is whole cents, so P&L is always exact.
+// coin: its name at the price source (server/live.js). unit: what one contract stands for, so that tick * unit = tickCents.
 export const INSTRUMENTS = {
-  NQ: { name: 'Nasdaq 100', tick: 0.25, decimals: 2, tickCents: 500, start: 100000, vol: 3.2, depth: 14 },
-  ES: { name: 'S&P 500', tick: 0.25, decimals: 2, tickCents: 1250, start: 27200, vol: 1.1, depth: 32 },
-  GC: { name: 'Gold', tick: 0.1, decimals: 1, tickCents: 1000, start: 42000, vol: 1.5, depth: 6 },
-  CL: { name: 'Crude oil', tick: 0.01, decimals: 2, tickCents: 1000, start: 7000, vol: 1.1, depth: 9 },
+  NAS100: { name: 'Nasdaq 100', tick: 0.5, decimals: 1, tickCents: 1000, coin: 'xyz:XYZ100', unit: '$20 a point' },
+  BTC: { name: 'Bitcoin', tick: 0.5, decimals: 1, tickCents: 250, coin: 'BTC', unit: '5 BTC' },
+  ETH: { name: 'Ethereum', tick: 0.05, decimals: 2, tickCents: 750, coin: 'ETH', unit: '150 ETH' },
+  SOL: { name: 'Solana', tick: 0.001, decimals: 3, tickCents: 400, coin: 'SOL', unit: '4,000 SOL' },
+};
+/** Markets from before live prices. Only needed to show old trades. */
+export const RETIRED = {
+  NQ: { tick: 0.25, decimals: 2 }, ES: { tick: 0.25, decimals: 2 }, GC: { tick: 0.1, decimals: 1 }, CL: { tick: 0.01, decimals: 2 },
 };
 export const SYMBOLS = Object.keys(INSTRUMENTS);
 

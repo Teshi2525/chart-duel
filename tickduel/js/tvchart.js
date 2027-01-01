@@ -1,6 +1,6 @@
 import { createChart, createTextWatermark, CandlestickSeries, BarSeries, LineSeries, AreaSeries, BaselineSeries, HistogramSeries } from '../vendor/lightweight-charts.js';
 import { h, pnlText, toast } from './dom.js';
-import { S, fmtPrice, serverNow } from './state.js';
+import { S, HOME, fmtPrice, serverNow } from './state.js';
 import { P, BUILT_IN, templates, onPrefs, indOf, addInd, setInd, removeInd, setPref, applyTemplate, keepLook, lookOf, rgba } from './prefs.js';
 import { TOOLS, GROUPS, paint, touches, dashOf } from './tools.js';
 import { popup, closePopup, swatch, svg, contextMenu } from './popup.js';
@@ -29,7 +29,7 @@ const clear = 'rgba(0,0,0,0)';
 /** A chart in the player's own TradingView look, with drawing tools. Prices come in as ticks. */
 export class Chart {
   constructor(host) {
-    this.fills = []; this.symbol = 'NQ'; this.tool = null; this.picked = null; this.making = null; this.drag = null; this.hover = null;
+    this.fills = []; this.symbol = HOME; this.tool = null; this.picked = null; this.making = null; this.drag = null; this.hover = null;
     this.past = []; this.future = []; this.drawings = []; this.extra = [];
     this.build(host);
     this.api = createChart(this.el, { autoSize: true, handleScroll: { vertTouchDrag: false } });
@@ -37,7 +37,7 @@ export class Chart {
     this.off = onPrefs(() => this.restyle());
     this.keys = (e) => this.onKey(e);
     addEventListener('keydown', this.keys);
-    this.show('NQ');
+    this.show(HOME);
   }
 
   destroy() { this.off(); removeEventListener('keydown', this.keys); closePopup(); closeDialog(); clearTimeout(this.hold); this.api.remove(); this.root.remove(); this.dead = true; }
@@ -239,7 +239,7 @@ export class Chart {
     this.ohlc = P.ohlcOn ? cells.map((c) => c[1]) : null;
     this.indVals = []; this.ownRows = [];
     this.legend.replaceChildren(
-      h('div', { class: `tv-row${this.sel === 'main' ? ' sel' : ''}`, 'data-key': 'main' }, P.nameOn && h('b', {}, `${S.inst[this.symbol].name} · ${SPANS.find(([s]) => s === this.span())[1]}`), h('em', {}, 'Simulated'), P.ohlcOn && h('span', { class: 'num tv-ohlc' }, cells),
+      h('div', { class: `tv-row${this.sel === 'main' ? ' sel' : ''}`, 'data-key': 'main' }, P.nameOn && h('b', {}, `${S.inst[this.symbol].name} · ${SPANS.find(([s]) => s === this.span())[1]}`), h('em', {}, 'Live'), P.ohlcOn && h('span', { class: 'num tv-ohlc' }, cells),
         h('span', { class: 'tv-acts' }, mini('gear', 'Symbol settings', () => openSettings('Symbol')))),
       ...(P.indOn ? P.inds.map((ind) => this.inPane(ind, h('div', { class: `tv-row num${this.sel === ind.id ? ' sel' : ''}${ind.hide ? ' off' : ''}`, 'data-key': ind.id }, h('i', {}, indTitle(ind)),
         this.lines.filter((l) => l.key === ind.id && ind.st[l.plot.k].on).map((l) => { const v = h('span', { title: l.plot.label }); this.indVals.push([l, v]); return v; }),

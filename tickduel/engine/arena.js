@@ -9,6 +9,7 @@ import { UserError } from './store.js';
 import { Cups } from './cups.js';
 
 const FEED = 40; // trades a new spectator gets to see
+const DOWN_MAX_MS = 20_000; // how long a match waits for lost prices before everyone gets their stake back
 const LOG_MAX = 2000; // trades kept per player and match
 const key = (r) => [r.size, r.minutes, r.stake, r.start, r.startsAt].join('|');
 
@@ -34,7 +35,11 @@ export class Arena extends EventEmitter {
   stand(userId, game) { const set = this.seats.get(userId); set?.delete(game); if (set && !set.size) this.seats.delete(userId); }
   checkSeats(userId) { if (this.mine(userId).length + (this.cups.of(userId) ? 1 : 0) >= RULES.maxSeats) throw new UserError(`You can be in ${RULES.maxSeats} games at once. Finish or leave one first.`); }
 
+  /** Nothing starts and no order fills on old prices. */
+  needPrices(now) { if (this.market.ok && !this.market.ok(now)) throw new UserError('Live prices are paused. Try again in a moment.'); }
+
   join(user, cfg, now = Date.now()) {
+    if (cfg?.start === 'now' || cfg?.roomId !== undefined) this.needPrices(now);
     this.checkSeats(user.id);
     const own = this.mine(user.id);
     let room;
@@ -93,6 +98,7 @@ export class Arena extends EventEmitter {
   }
 
   practice(user, minutes, now = Date.now()) {
+    this.needPrices(now);
     this.checkSeats(user.id);
     if (!RULES.practiceMinutes.includes(minutes)) throw new UserError('Pick a practice length');
     this.begin({ minutes, stake: 0, practice: true }, [{ id: user.id, name: user.name }, { id: 0, name: 'Practice bot', bot: true }], now);
@@ -144,6 +150,7 @@ export class Arena extends EventEmitter {
     if (!match) throw new UserError('You are not in a match');
     if (!match.live) throw new UserError('Wait for the bell');
     if (now >= match.endsAt) throw new UserError('The match is over');
+    this.needPrices(now);
     return { match, player: match.players.find((p) => p.id === userId) };
   }
 
@@ -219,7 +226,35 @@ export class Arena extends EventEmitter {
     };
   }
 
+  /** Without prices everything stands still. If they stay away, or a match should have ended meanwhile, nobody wins or loses. */
+  waitForPrices(now) {
+    if (!this.market.ok || this.market.ok(now)) { this.downSince = null; return false; }
+    this.downSince ??= now;
+    for (const match of [...this.matches.values()]) if (this.matches.has(match.id) && (now >= match.endsAt || now - this.downSince > DOWN_MAX_MS)) this.cancel(match);
+    return true;
+  }
+  /** Ends a match, or the whole cup it belongs to, as if it was never played. */
+  cancel(match) {
+    const cup = match.cup && this.cups.all.get(match.cup.id);
+    const all = cup ? [...this.matches.values()].filter((m) => m.cup?.id === cup.id) : [match];
+    const reason = `Live prices were lost, so the ${cup ? 'cup' : 'match'} was cancelled.${match.practice ? '' : ' Your stake was returned.'}`;
+    if (cup) { this.cups.all.delete(cup.id); for (const p of cup.players) if (!p.bot) this.store.release(p.id, cup.entry); }
+    for (const m of all) {
+      this.matches.delete(m.id);
+      for (const p of m.players) {
+        if (p.bot) continue;
+        this.stand(p.id, m);
+        if (m.stake) this.store.release(p.id, m.stake);
+        this.emit('user', p.id, { t: 'left', id: m.id, reason });
+      }
+      this.emit('end', m.id, { t: 'watchGone', id: m.id });
+    }
+    if (cup) for (const p of cup.players) this.cups.tell(p.id, cup, 'left');
+    this.emit('lobby');
+  }
+
   tick(now = Date.now()) {
+    if (this.waitForPrices(now)) return;
     this.startScheduled(now);
     this.cups.tick(now);
     const prices = this.market.prices;

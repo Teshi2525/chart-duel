@@ -11,6 +11,6 @@ export function botTurn(player, prices, now) {
     if (Math.random() < 0.55) player.account.flatten(open[0], prices[open[0]]);
     return;
   }
-  const symbol = Math.random() < 0.6 ? 'NQ' : pick(SYMBOLS);
+  const symbol = Math.random() < 0.6 ? 'NAS100' : pick(SYMBOLS);
   player.account.order(symbol, pick([1, -1]), 1 + Math.floor(Math.random() * 3), prices[symbol]);
 }

@@ -1,14 +1,15 @@
 /** The browser-only version: the match engine runs on this page instead of on a server, and bots take the other seats. Same exports as public/js/net.js. */
-import { INSTRUMENTS, RULES } from '../engine/instruments.js';
+import { INSTRUMENTS, RETIRED, RULES } from '../engine/instruments.js';
 import { Arena } from '../engine/arena.js';
-import { Market, STEP_MS } from '../engine/market.js';
+import { STEP_MS, TestMarket } from '../engine/market.js';
+import { LiveMarket } from '../engine/live.js';
 import { Store, UserError } from '../engine/store.js';
 import { makeFriends } from './online.js';
 
 export const LOCAL = true;
 try { localStorage.setItem('dualtrading-version', 'tickduel'); } catch { /* storage is blocked */ } // the site opens the version you used last
 
-const store = new Store(), market = new Market(), arena = new Arena({ store, market });
+const store = new Store(), market = globalThis.TICKDUEL_TEST ? new TestMarket() : new LiveMarket(), arena = new Arena({ store, market });
 let handler = () => {}, watching = null, lobbyDirty = false;
 // Copied, so the page and the engine never change each other's lists.
 const send = (msg) => handler(structuredClone(msg));
@@ -30,7 +31,7 @@ function sendLobby() {
 }
 function hello() {
   const id = me();
-  send({ t: 'hello', rules: RULES, instruments: INSTRUMENTS, candles: market.snapshot(), user: id ? store.user(id) : null, now: Date.now() });
+  send({ t: 'hello', rules: RULES, instruments: INSTRUMENTS, retired: RETIRED, candles: market.snapshot(), user: id ? store.user(id) : null, now: Date.now() });
   sendLobby();
   send(arena.current(id));
 }
@@ -97,13 +98,12 @@ let at = Date.now(), n = 0;
 function payWeek() { for (const w of store.settleWeek()) { send({ t: 'prize', place: w.place, amount: w.amount }); sendUser(); } }
 function tick() {
   const now = Date.now();
-  let steps = Math.floor((now - at) / STEP_MS);
-  // Browsers slow down pages in the background. Catch the market up first, then start the page again from where it is now.
-  const behind = steps > 20;
-  if (steps > 720 * 20) { at = now - 720 * 5000; steps = 720 * 20; }
-  for (; steps > 0; steps--) { at += STEP_MS; market.step(at); if (!behind) { const px = { t: 'px', at, p: market.prices, v: market.volumes }; send(px); friends.cast(px); } }
-  if (behind) { hello(); friends.resync(); }
-  runBots(now);
+  // Browsers slow down pages in the background. After a gap the page starts again from where the market is now.
+  const behind = now - at > 20 * STEP_MS, down = !market.ok(now);
+  at = now;
+  market.step(now);
+  if (behind) { hello(); friends.resync(); } else { const px = { t: 'px', at, p: market.prices, v: market.volumes, down }; send(px); friends.cast(px); }
+  if (!down) runBots(now);
   arena.tick(now);
   const match = watching && arena.matches.get(watching);
   if (match) send(arena.watchState(match, now));
@@ -114,7 +114,8 @@ function tick() {
 let started = false;
 export function connect(onMessage) {
   handler = onMessage ?? handler;
-  setTimeout(() => { hello(); if (!started) { started = true; setInterval(tick, STEP_MS); payWeek(); setInterval(payWeek, 60_000); friends.resume(); } });
+  market.start();
+  setTimeout(() => market.whenReady(() => { hello(); if (!started) { started = true; at = Date.now(); setInterval(tick, STEP_MS); payWeek(); setInterval(payWeek, 60_000); friends.resume(); } }));
 }
 export function reconnect() { connect(); }
 
