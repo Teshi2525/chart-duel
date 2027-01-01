@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trade: DualTrading</title>
   <script src="js/pass.js?v=a1b6f90d"></script>
-  <script src="js/look.js?v=acbc8a09"></script>
+  <script src="js/look.js?v=0cdee63d"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Michroma&family=Mochiy+Pop+One&family=Pirata+One&display=swap&text=YouWinTryAgain%20It%27sTie">
   <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <link rel="stylesheet" href="css/terminal.css?v=cc994f84">
+  <link rel="stylesheet" href="css/terminal.css?v=abbdfb78">
   <link rel="stylesheet" href="css/pages.css?v=2bf60d56">
   <link rel="stylesheet" href="css/finish.css?v=73ea05bf">
   <script src="js/site.js?v=453910f1" defer></script>
@@ -24,21 +24,22 @@
   <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
           integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
           crossorigin="anonymous" defer></script>
-  <script src="js/market.js?v=9c8c73b3" defer></script>
+  <script src="js/market.js?v=0fa570a4" defer></script>
+  <script src="js/live.js?v=230eaf96" defer></script>
   <script src="js/ta.js?v=504d27f4" defer></script>
-  <script src="js/chart.js?v=b6754226" defer></script>
+  <script src="js/chart.js?v=23ac7f36" defer></script>
   <script src="js/indicators.js?v=263e93ba" defer></script>
   <script src="js/drawings.js?v=467aa011" defer></script>
   <script src="js/ui.js?v=12d4b25e" defer></script>
   <script src="js/desk.js?v=0bed1799" defer></script>
-  <script src="js/terminal.js?v=6390f3a5" defer></script>
+  <script src="js/terminal.js?v=1135d73f" defer></script>
   <script src="js/brackets.js?v=7252fdfe" defer></script>
   <script src="js/finish.js?v=b610b65d" defer></script>
-  <script src="js/play.js?v=7944c745" defer></script>
+  <script src="js/play.js?v=de5f572d" defer></script>
   <script src="js/account.js?v=a66fcd2f" defer></script>
-  <script src="js/larger.js?v=8198b4c2" defer></script>
+  <script src="js/larger.js?v=45fabf1c" defer></script>
   <script src="js/relay.js?v=99b4db7c" defer></script>
-  <script src="js/friends.js?v=6cf300d3" defer></script>
+  <script src="js/friends.js?v=d5d30afe" defer></script>
 </head>
 <body data-page="play">
   <div id="page-scene" aria-hidden="true"></div>
@@ -58,8 +59,13 @@
           <div class="choices" id="fees"></div>
         </fieldset>
         <fieldset>
-          <legend>Traders <small class="muted">counting you, all on the same chart</small></legend>
+          <legend>Traders <small class="muted">counting you, all on the same live market</small></legend>
           <div class="choices" id="sizes"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Market <small class="muted">real prices, as they happen</small></legend>
+          <div class="choices" id="markets"></div>
+          <p class="muted live-line"></p>
         </fieldset>
         <section class="panel brief" aria-labelledby="brief-title">
           <h2 id="brief-title">To pass</h2>
@@ -69,7 +75,7 @@
             <div><dt>Most you can lose</dt><dd data-rule="loss"></dd></div>
             <div><dt>Each point, per contract</dt><dd data-rule="point"></dd></div>
             <div><dt>Trades</dt><dd data-rule="trades"></dd></div>
-            <div><dt>Time</dt><dd>2 minutes</dd></div>
+            <div><dt>Time</dt><dd data-rule="time"></dd></div>
             <div><dt>Paid to your wallet if you pass</dt><dd data-rule="reward"></dd></div>
           </dl>
           <p><span id="who-passes"></span> <a href="rules.html">All the rules</a></p>
@@ -86,7 +92,8 @@
 
     <section id="high-room" hidden>
       <h1>Larger evaluations</h1>
-      <p class="lead">Evaluations with a fee over $100. Choose the size you want, and the smallest you'd take. You're matched with a trader on the largest one that suits you both. To pass, reach the profit target in at least 1 trade. If you both do, the higher profit passes. There's no loss limit.</p>
+      <p class="lead">Evaluations with a fee over $100. Choose the size you want, and the smallest you'd take. You're matched with a trader on the largest one that suits you both. To pass, reach the profit target in at least 1 trade. If you both do, the higher profit passes. There's no loss limit, and you can't see each other's balance until it's over.</p>
+      <p id="high-hours"></p>
       <div class="high-room">
         <div>
           <form id="high-form" novalidate>
@@ -109,6 +116,11 @@
                 <label><input type="radio" name="flexible" value="yes" checked>Yes, a smaller one is fine</label>
               </div>
               <p class="amount-row" id="high-least-row"><label for="high-least">Down to</label> <span class="amount small">$<input type="number" id="high-least" min="101" step="1" inputmode="numeric"></span></p>
+            </fieldset>
+            <fieldset>
+              <legend>Market</legend>
+              <div class="choices" id="high-markets"></div>
+              <p class="muted live-line"></p>
             </fieldset>
             <p id="high-summary" aria-live="polite"></p>
             <p><span id="high-error" class="error" role="alert"></span> <a id="high-wallet" href="wallet.html" hidden>Add demo credits</a></p>
@@ -141,7 +153,7 @@
           <div><dt>Loss limit</dt><dd data-rule="loss"></dd></div>
           <div><dt>Each point, per contract</dt><dd data-rule="point"></dd></div>
           <div><dt>Trades</dt><dd data-rule="trades"></dd></div>
-          <div><dt>Time</dt><dd>2 minutes</dd></div>
+          <div><dt>Time</dt><dd data-rule="time"></dd></div>
         </dl>
         <p class="button-row">
           <button type="button" class="button red" id="deal-yes">Buy and start</button>
@@ -157,6 +169,7 @@
         <strong id="clock" class="number">0:00</strong>
         <div id="bot-score"><span class="label" id="rival-name">Practice bot</span> <strong id="their-pnl" class="number">$0</strong></div>
         <button type="button" class="text-button" id="match-sound"></button>
+        <button type="button" class="text-button" id="end-early" hidden>End early</button>
         <button type="button" class="text-button" id="leave">Leave</button>
       </div>
       <details id="group" hidden>
@@ -169,13 +182,23 @@
         <li id="goal-trades"></li>
         <li id="goal-loss"></li>
       </ul>
+      <div id="end-bar" role="status" hidden><span id="end-news"></span> <button type="button" class="text-button strong" id="end-accept">Accept and end</button></div>
+      <p id="feed-news" role="status" hidden>Waiting for live prices. You can't trade until they're back.</p>
+      <dialog id="end-ask" class="deal" aria-labelledby="end-title">
+        <h2 id="end-title"></h2>
+        <p id="end-text"></p>
+        <p class="button-row">
+          <button type="button" class="button red" id="end-yes"></button>
+          <button type="button" class="button secondary" id="end-no"></button>
+        </p>
+      </dialog>
       <div class="top-bar"></div>
       <div class="workspace">
         <div class="tool-rail" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical"></div>
         <div class="chart-area">
           <div id="chart"></div>
           <div class="chart-overlay">
-            <p class="chart-title">Mystery NQ chart <span id="chart-badge">Practice</span></p>
+            <p class="chart-title"><b id="chart-name"></b> <span id="chart-badge">Practice</span></p>
             <div class="order-row">
               <button type="button" class="order sell" id="sell" title="Sell (S)">Sell<small>Market</small></button>
               <input type="number" id="quantity" min="1" max="10" step="1" value="1" aria-label="Contracts" title="Contracts">

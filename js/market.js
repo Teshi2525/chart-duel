@@ -1,7 +1,8 @@
-// The game itself, with no buttons or drawing: a made-up NQ-style market,
-// each trader's score, and the practice bot.
+// The rules, with no buttons or drawing: fees, times, each trader's score and
+// the practice bot. Also the made-up market used by the practice chart and the
+// previews. Evaluations use real prices instead, from live.js.
 const POINT_VALUE = 20;  // dollars per point for one NQ contract, on the free chart
-const TICK_MS = 400;     // each tick is one second of market time, so a live market runs 2.5x faster
+const TICK_MS = 400;     // on the made-up market, each tick is one second, so it runs 2.5x faster
 const MAX_POSITION = 10; // most contracts a trader can hold
 
 // An evaluation is bought for a fee, and the fee sets its size. size: how many
@@ -13,20 +14,66 @@ const HIGH_FROM = 101; // the smallest larger evaluation, which has its own rule
 const SHARE = 0.95; // the trader's part of the payout. The firm keeps the rest
 const GROUPS = [2, 4, 6, 10]; // how many traders can take one together
 const cents = (amount) => Math.round(amount * 100) / 100;
-function evaluationFor(fee, size = 2) {
+// The markets to trade. "coin" is the name Hyperliquid uses. "swing" is how far
+// the price usually moves during an evaluation, in points, on weekdays and on
+// weekends. It was measured in December 2026 and sets what a point is worth.
+const MARKETS = {
+  nas: { label: "NAS100", coin: "xyz:XYZ100", swing: { short: [10, 9], medium: [40, 50], day: [200, 140] } },
+  btc: { label: "Bitcoin", coin: "BTC", swing: { short: [55, 70], medium: [190, 350], day: [850, 900] } },
+};
+const lengthOf = (fee) => (fee >= HIGH_FROM ? "day" : fee >= 50 ? "medium" : "short");
+// market and weekend only change what a point is worth.
+function evaluationFor(fee, size = 2, { market = "nas", weekend = false } = {}) {
   const larger = fee >= HIGH_FROM;
   const account = fee * 100, target = cents(account * 0.05), payout = cents(target * 0.2 * size);
   return {
     account, target, payout,
     loss: larger ? null : cents(account * 0.04), // losing more stops their trading until the timer ends. null: no limit
     trades: larger ? 1 : 3, // the fewest they can make
-    point: account / 1000, // dollars per point for one contract, so every size is equally hard
+    // Dollars per point for one contract. The usual move with 2 contracts is
+    // worth the profit target, so every size, market and length is equally hard.
+    point: Math.max(0.01, cents(target / 2 / MARKETS[market].swing[lengthOf(fee)][Number(weekend)])),
     reward: cents(payout * SHARE), // what reaches the wallet
   };
 }
-const MATCH_SECONDS = 120; // every match
-// Live: the market runs by itself. Candle by candle: it waits until you ask for
-// the next one. The clock runs either way, and you can switch during a match.
+
+// ---------- How long an evaluation lasts ----------
+// Everything goes by the clock in New York.
+
+const SECONDS = { short: [120, 300], medium: [1200, 3600] }; // on weekdays and on weekends
+const OPENS = 9 * 60 + 30, CLOSES = [15 * 60 + 50, 16 * 60]; // larger evaluations, in minutes after midnight
+const LAST_START = 60 * 60000; // none start in the last hour
+const END_WAIT = 60 * 60000; // how long the others have once someone asks to end a larger one
+
+const newYorkClock = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", weekday: "short", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" });
+function newYork(time) {
+  const part = Object.fromEntries(newYorkClock.formatToParts(time).map(({ type, value }) => [type, value]));
+  const [year, month, day, hour, minute, second] = ["year", "month", "day", "hour", "minute", "second"].map((key) => Number(part[key]));
+  return { year, month, day, hour, minute, weekend: ["Sat", "Sun"].includes(part.weekday), asUTC: Date.UTC(year, month - 1, day, hour, minute, second) };
+}
+// The moment New York's clock shows this many minutes after midnight, on the
+// same day as time or some days later.
+function newYorkTime(time, minutes, days = 0) {
+  const { year, month, day } = newYork(time), wanted = Date.UTC(year, month - 1, day + days, 0, minutes);
+  const near = wanted + 5 * 3600000;
+  return wanted + (near - newYork(near).asUTC);
+}
+// When an evaluation bought now would end. A larger one runs until the end of
+// the session. Outside it, open is false and opens says when the next one is.
+function timingFor(fee, now) {
+  const length = lengthOf(fee), { weekend } = newYork(now);
+  if (length !== "day") { const seconds = SECONDS[length][Number(weekend)]; return { length, weekend, open: true, seconds, ends: now + seconds * 1000 }; }
+  const opens = newYorkTime(now, OPENS), ends = newYorkTime(now, CLOSES[Number(weekend)]);
+  return { length, weekend, open: now >= opens && now <= ends - LAST_START, seconds: Math.max(1, Math.round((ends - now) / 1000)), ends, opens: now < opens ? opens : newYorkTime(now, OPENS, 1) };
+}
+
+// The largest fee that suits two traders, or null if none does.
+function agreedFee(a, b) {
+  const fee = Math.min(a.most, b.most);
+  return fee >= Math.max(a.least, b.least) ? fee : null;
+}
+// For the practice chart. Live: the market runs by itself. Candle by candle: it
+// waits until you ask for the next one.
 const PACES = { live: "Live", candle: "Candle by candle" };
 
 const TIMEFRAMES = [
@@ -36,8 +83,7 @@ const TIMEFRAMES = [
 ];
 const MAX_BARS = 1500;
 
-// The same seed always gives the same chart. In the real game, a server
-// would choose the chart and send both players each price as it happens.
+// The same seed always gives the same numbers.
 function seededRandom(seed) {
   let state = seed >>> 0;
   return () => {
@@ -64,8 +110,9 @@ function mergeBar(list, size, bar) {
 }
 
 class Market {
+  // seed: a number, or a function giving random numbers, which the server uses.
   constructor(seed) {
-    this.random = seededRandom(seed);
+    this.random = typeof seed === "function" ? seed : seededRandom(seed);
     this.anchor = this.price = 15000 + Math.round(this.random() * 8000);
     this.activity = 1;
     this.trend = 0;
@@ -175,49 +222,39 @@ class Trader {
   met(price) { return Object.values(this.rules(price)).every(Boolean); }
 }
 
-// The chart's prices, worked out once and shared by all the bots.
-class Feed {
-  constructor(seed) {
-    this.market = new Market(seed);
-    this.prices = this.market.seconds.slice(-60).map((bar) => bar.close);
-    this.before = this.prices.length - 1;
-  }
-  // The price after this many ticks. Below zero is before the start.
-  at(ticks) {
-    while (this.prices.length <= this.before + ticks) this.prices.push(this.market.tick().close);
-    return this.prices[this.before + ticks];
-  }
-}
-
-// Goes through the same chart as you at its own pace. The same seed and number
-// always make the same trades, so every friend in a group sees the same bot.
+// Trades the live market. Its choices come from the seed, its number and the
+// time, so every friend in a group sees the same bot, even after losing the
+// connection for a while.
 class Bot extends Trader {
-  constructor(feed, seed, number, terms) {
+  // starts and seconds: when the evaluation began and how long it lasts.
+  constructor(market, seed, number, terms, { starts, seconds }) {
     super(terms);
-    this.feed = feed;
-    this.random = seededRandom((seed ^ Math.imul(number + 1, 0x9e3779b1)) >>> 0);
-    this.speed = 1 + this.random() * 2;
-    this.ticks = 0;
+    this.market = market;
+    this.seed = seed ^ Math.imul(number + 1, 0x9e3779b1);
+    this.at = Math.ceil(starts / 1000); // the last second it has traded
+    this.price = market.closeAt(this.at);
+    this.chance = 24 / seconds; // about 24 decisions, however long it lasts
+    this.look = Math.max(10, Math.round(seconds * 0.13)); // how far back it looks, in seconds
+    this.locked = false; // whether it has asked to end, so it can't trade
   }
-  get price() { return this.feed.at(this.ticks); }
   get score() { return this.total(this.price); }
   get passed() { return this.met(this.price); }
-  // Catches up with the match clock, given the time since the start.
-  run(elapsed) {
-    for (const due = Math.floor((elapsed / TICK_MS) * this.speed); this.ticks < due;) {
-      this.ticks++;
-      if (!this.broke && !this.checkLimit(this.price)) this.think();
+  // Catches up to this moment, second by second.
+  run(now) {
+    for (const until = Math.floor(now / 1000); this.at < until;) {
+      this.at++;
+      this.price = this.market.closeAt(this.at);
+      if (!this.broke && !this.locked && !this.checkLimit(this.price)) this.think();
     }
   }
-  // Roughly every six seconds: usually follow the recent move, sometimes not.
+  // Usually follows the recent move, sometimes not.
   think() {
-    const { random, price } = this;
-    if (random() > 1 / 30) return;
-    const past = this.feed.at(this.ticks - 39);
-    const direction = Math.sign(price - past);
+    const random = seededRandom(this.seed ^ Math.imul(this.at, 0x85ebca6b));
+    if (random() > this.chance) return;
+    const direction = Math.sign(this.price - this.market.closeAt(this.at - this.look));
     const roll = random();
     const size = 1 + Math.floor(random() * 3);
     const target = roll < 0.5 ? direction * size : roll < 0.75 ? -direction * size : 0;
-    this.trade(target - this.position, price);
+    this.trade(target - this.position, this.price);
   }
 }

@@ -1,6 +1,6 @@
 # DualTrading
 
-Trading evaluations on a hidden NQ-style chart, where two traders are judged on the same chart by the same rules. This is a practice version with demo credits and no real money.
+Trading evaluations on live NAS100 and Bitcoin prices, where two traders are judged on the same market by the same rules. This is a practice version with demo credits and no real money.
 
 ## Set up (once)
 

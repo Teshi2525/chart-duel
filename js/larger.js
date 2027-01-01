@@ -2,11 +2,6 @@
 // want and the smallest they'd take, and both get the same evaluation.
 // Runs after play.js and uses its start(), showOnly() and $().
 
-// The largest fee that suits both traders, or null if none does.
-function agreedFee(a, b) {
-  const fee = Math.min(a.most, b.most);
-  return fee >= Math.max(a.least, b.least) ? fee : null;
-}
 const offerText = ({ least, most }) => (least === most ? `${money(most)} only` : `${money(least)} to ${money(most)}`);
 
 const Larger = {
@@ -53,10 +48,13 @@ const Larger = {
 
   show() {
     const mine = this.offer();
-    const { balance } = Wallet.read();
+    const { balance } = Wallet.read(), { open, opens, ends } = timingFor(HIGH_FROM, Live.now());
+    $("high-hours").textContent = open ? `Today's session is open. Any evaluation you start now runs until ${clockTime(ends)} New York time.`
+      : `These run from 9:30 AM to 3:50 PM on weekdays and to 4:00 PM on weekends, New York time. None start in the last hour. The next session opens ${newYork(opens).day === newYork(Live.now()).day ? "today" : "tomorrow"} at ${clockTime(opens)}.`;
+    this.wasOpen = open;
     $("high-error").textContent = mine.error ?? "";
     $("high-wallet").hidden = !mine.poor;
-    $("high-post").disabled = !!mine.error;
+    $("high-post").disabled = !!mine.error || !open;
     $("high-summary").textContent = mine.error ? "" : mine.least === mine.most
       ? `You'll only be matched on a ${money(mine.most)} evaluation.`
       : `You'll be matched on an evaluation from ${money(mine.least)} to ${money(mine.most)}.`;
@@ -84,7 +82,7 @@ const Larger = {
       button.className = `button ${meets ? "" : "secondary"}`;
       button.textContent = `Buy for ${money(fee)}`;
       button.setAttribute("aria-label", `Buy the ${money(fee)} evaluation with ${theirs.rival.name}`);
-      button.disabled = !!mine.error || short;
+      button.disabled = !!mine.error || short || !open;
       button.addEventListener("click", () => this.ask(theirs, fee));
       row.append(who, range, button);
       return row;
@@ -123,6 +121,7 @@ const Larger = {
 
   ask(theirs, fee) {
     if (this.timer) this.unpost();
+    if (!timingFor(fee, Live.now()).open) { this.show(); return; }
     this.deal = { rival: theirs.rival, fee };
     $("deal-title").textContent = `${money(fee)} evaluation with ${theirs.rival.name} (bot)`;
     $("deal-fee").textContent = money(fee);
@@ -131,20 +130,29 @@ const Larger = {
     Sound.play("choose");
     $("deal").showModal();
   },
-  accept() {
-    const { deal } = this;
+  async accept() {
+    const { deal } = this, id = Layout.data.market;
     $("deal").close();
     if (!deal || match || !chartReady("high-error")) return;
+    const ready = await Live.ready(id);
+    if (match) return;
+    this.show();
+    if (!timingFor(deal.fee, Live.now()).open) return; // the session closed while the window was open
+    if (!ready) { $("high-error").textContent = "Live prices aren't coming through. Check your internet connection and try again. You haven't been charged."; return; }
+    if (!(await Running.claim())) { $("high-error").textContent = "You already have an evaluation open in another tab. Finish that one first."; return; }
+    if (match) return;
     // Credits may have been spent in another tab since the window opened.
-    if (Wallet.read().balance < deal.fee) { this.show(); return; }
+    if (Wallet.read().balance < deal.fee) { Running.release(); this.show(); return; }
     rival = deal.rival;
     Wallet.change(-deal.fee);
-    start({ fee: deal.fee, high: true });
+    start({ fee: deal.fee, high: true, marketId: id });
   },
 
   open() {
     this.fill();
     this.show();
+    clearInterval(this.hours);
+    this.hours = setInterval(() => { if (!match && !$("high-room").hidden && !this.timer && timingFor(HIGH_FROM, Live.now()).open !== this.wasOpen) this.show(); }, 5000);
     showOnly("high-room");
   },
   close() {
