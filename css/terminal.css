@@ -317,8 +317,12 @@ input[type="color"] { width: 2.2rem; height: 1.8rem; padding: 2px; border: 1px s
   .score-bar strong { font-size: 1rem; }
   #goals { flex-wrap: wrap; justify-content: space-between; gap: .1rem .8rem; padding-inline: .5rem; font-size: .74rem; }
 }
-/* The smallest phones, so Close isn't cut off */
+/* The smallest phones, so Close and Leave aren't cut off */
 @media (max-width: 22rem) {
+  .score-bar { gap: .3rem; padding-inline: .4rem; }
+  .score-bar .text-button { padding-inline: .3rem; font-size: .72rem; }
+  .score-bar strong { font-size: .82rem; }
+  .score-bar #clock { font-size: 1.15rem; }
   .order-row { gap: .3rem; }
   .order-row .order { min-width: 0; padding-inline: .55rem; }
   .order-row #quantity { width: 2.6rem; }

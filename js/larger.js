@@ -1,7 +1,6 @@
 // Larger evaluations: any whole fee over $100. Each trader gives the size they
 // want and the smallest they'd take, and both get the same evaluation.
 // Runs after play.js and uses its start(), showOnly() and $().
-const HIGH_FROM = 101;
 
 // The largest fee that suits both traders, or null if none does.
 function agreedFee(a, b) {

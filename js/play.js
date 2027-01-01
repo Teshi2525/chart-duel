@@ -11,7 +11,7 @@ $("fees").insertAdjacentHTML("beforeend", '<a href="#larger">Over $100</a>');
 // Writes an evaluation's numbers into the spots for them inside a box.
 function fillTerms(box, fee, size = 2) {
   const { account, target, loss, trades, point, payout, reward } = evaluationFor(fee, size);
-  const words = { account: money(account), target: `${money(target)} (5%)`, loss: money(loss), trades: `At least ${trades}`, point: money(point), reward: `${money(reward)} (${SHARE * 100}% of ${money(payout)})` };
+  const words = { account: money(account), target: `${money(target)} (5%)`, loss: loss === null ? "None" : money(loss), trades: `At least ${trades}`, point: money(point), reward: `${money(reward)} (${SHARE * 100}% of ${money(payout)})` };
   for (const spot of box.querySelectorAll("[data-rule]")) spot.textContent = words[spot.dataset.rule];
 }
 const groupSize = () => Number(new FormData($("lobby-form")).get("size"));
@@ -286,12 +286,13 @@ $("group").addEventListener("toggle", () => { if (match?.rivals.length) showGrou
 // Where you stand on each rule.
 function showGoals() {
   const { me, market } = match, { terms } = me, { target, trades } = me.rules(market.price);
-  const room = cents(Math.max(0, terms.loss + myScore()));
+  const limited = terms.loss !== null, room = limited ? cents(Math.max(0, terms.loss + myScore())) : 0;
+  $("goal-loss").hidden = !limited;
   for (const [id, text, done, close] of [
     ["goal-account", `Account ${money(cents(terms.account + myScore()))}`],
     ["goal-target", `Target ${money(terms.target)}`, target],
     ["goal-trades", `Trades ${Math.min(terms.trades, me.trades + (me.position ? 1 : 0))} of ${terms.trades}`, trades],
-    ["goal-loss", me.broke ? "Loss limit passed" : `${money(room)} to loss limit`, false, room < terms.loss * 0.3],
+    ["goal-loss", me.broke ? "Loss limit passed" : `${money(room)} to loss limit`, false, limited && room < terms.loss * 0.3],
   ]) {
     $(id).textContent = text;
     $(id).className = done ? "done" : close ? "close" : "";
@@ -427,7 +428,7 @@ function endMatch({ left = false } = {}) {
       { Won: `${theyMet ? "" : `${name} didn't meet the rules. `}${money(payout)} is in your wallet, ${SHARE * 100}% of the ${money(terms.payout)} payout.`, Tied: `You both met every rule with the same result, so your ${money(fee)} fee is back.`, Lost: met ? `You met every rule, and ${name} finished ahead.` : "" }[result]);
   // The report: which rules were met.
   const report = left ? null : el("ul", { class: "report" }, ...[
-    [rules.target, `${money(terms.target)} target`], [rules.loss, "Loss limit"], [rules.trades, `${terms.trades} trades`], ...(met && theyMet ? [[result === "Won", group ? "Highest profit" : `Finished ahead of ${name}`]] : []),
+    [rules.target, `${money(terms.target)} target`], ...(terms.loss === null ? [] : [[rules.loss, "Loss limit"]]), [rules.trades, `${terms.trades} ${terms.trades === 1 ? "trade" : "trades"}`], ...(met && theyMet ? [[result === "Won", group ? "Highest profit" : `Finished ahead of ${name}`]] : []),
   ].map(([good, text]) => el("li", { class: good ? "good" : "bad" }, el("span", { class: "visually-hidden" }, good ? "Met: " : "Not met: "), text)));
   const everyone = group ? el("details", { class: "everyone" }, el("summary", {}, "Everyone's results"), el("ol", {}, ...rankingRows(rows))) : null;
   const moved = rating - before;

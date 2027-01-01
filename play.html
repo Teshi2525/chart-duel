@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Michroma&family=Mochiy+Pop+One&family=Pirata+One&display=swap&text=YouWinTryAgain%20It%27sTie">
   <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <link rel="stylesheet" href="css/terminal.css?v=28b68ca6">
+  <link rel="stylesheet" href="css/terminal.css?v=cc994f84">
   <link rel="stylesheet" href="css/pages.css?v=f3c035c8">
   <link rel="stylesheet" href="css/finish.css?v=73ea05bf">
   <script src="js/site.js?v=453910f1" defer></script>
@@ -24,7 +24,7 @@
   <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
           integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
           crossorigin="anonymous" defer></script>
-  <script src="js/market.js?v=963c48c3" defer></script>
+  <script src="js/market.js?v=9c8c73b3" defer></script>
   <script src="js/ta.js?v=504d27f4" defer></script>
   <script src="js/chart.js?v=b6754226" defer></script>
   <script src="js/indicators.js?v=263e93ba" defer></script>
@@ -34,9 +34,9 @@
   <script src="js/terminal.js?v=6390f3a5" defer></script>
   <script src="js/brackets.js?v=7252fdfe" defer></script>
   <script src="js/finish.js?v=b610b65d" defer></script>
-  <script src="js/play.js?v=6a175e30" defer></script>
+  <script src="js/play.js?v=7944c745" defer></script>
   <script src="js/account.js?v=a66fcd2f" defer></script>
-  <script src="js/larger.js?v=92aefef1" defer></script>
+  <script src="js/larger.js?v=8198b4c2" defer></script>
   <script src="js/relay.js?v=99b4db7c" defer></script>
   <script src="js/friends.js?v=6cf300d3" defer></script>
 </head>
@@ -86,7 +86,7 @@
 
     <section id="high-room" hidden>
       <h1>Larger evaluations</h1>
-      <p class="lead">Evaluations with a fee over $100. Choose the size you want, and the smallest you'd take. You're matched with a trader on the largest one that suits you both. The rules for passing are the same.</p>
+      <p class="lead">Evaluations with a fee over $100. Choose the size you want, and the smallest you'd take. You're matched with a trader on the largest one that suits you both. To pass, reach the profit target in at least 1 trade. If you both do, the higher profit passes. There's no loss limit.</p>
       <div class="high-room">
         <div>
           <form id="high-form" novalidate>
@@ -138,7 +138,7 @@
           <div><dt>Left in your wallet after the fee</dt><dd id="deal-left"></dd></div>
           <div><dt>Simulated account</dt><dd data-rule="account"></dd></div>
           <div><dt>Profit target</dt><dd data-rule="target"></dd></div>
-          <div><dt>Most you can lose</dt><dd data-rule="loss"></dd></div>
+          <div><dt>Loss limit</dt><dd data-rule="loss"></dd></div>
           <div><dt>Each point, per contract</dt><dd data-rule="point"></dd></div>
           <div><dt>Trades</dt><dd data-rule="trades"></dd></div>
           <div><dt>Time</dt><dd>2 minutes</dd></div>

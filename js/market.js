@@ -9,15 +9,17 @@ const MAX_POSITION = 10; // most contracts a trader can hold
 // all the rules below, and finishing ahead of the other trader if they met them
 // too. The payout is a share of the profit target, and is known before it starts.
 const FEES = [5, 10, 20, 25, 50, 100];
+const HIGH_FROM = 101; // the smallest larger evaluation, which has its own rules
 const SHARE = 0.95; // the trader's part of the payout. The firm keeps the rest
 const GROUPS = [2, 4, 6, 10]; // how many traders can take one together
 const cents = (amount) => Math.round(amount * 100) / 100;
 function evaluationFor(fee, size = 2) {
+  const larger = fee >= HIGH_FROM;
   const account = fee * 100, target = cents(account * 0.05), payout = cents(target * 0.2 * size);
   return {
     account, target, payout,
-    loss: cents(account * 0.04), // losing more stops their trading until the timer ends
-    trades: 3, // the fewest they can make
+    loss: larger ? null : cents(account * 0.04), // losing more stops their trading until the timer ends. null: no limit
+    trades: larger ? 1 : 3, // the fewest they can make
     point: account / 1000, // dollars per point for one contract, so every size is equally hard
     reward: cents(payout * SHARE), // what reaches the wallet
   };
@@ -161,7 +163,7 @@ class Trader {
   // Stops the trader for good if they have lost more than the limit. Call on
   // every tick. Returns true the moment it happens.
   checkLimit(price) {
-    if (this.broke || this.total(price) >= -this.terms.loss) return false;
+    if (this.broke || this.terms.loss === null || this.total(price) >= -this.terms.loss) return false;
     this.flatten(price);
     this.broke = true;
     return true;
