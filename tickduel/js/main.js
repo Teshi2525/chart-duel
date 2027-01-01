@@ -8,6 +8,7 @@ import { onMatch, onGo, onState, onFill, onEmote, onResult, paint, frame, dropMa
 import { showPage } from './nav.js';
 import { drawDock, tickDock } from './dock.js';
 import { renderGames, tickGames } from './games.js';
+import { renderCompete, tickCompete, onCup, onPrize } from './compete.js';
 import { onWatch, onWatchState, onWatchResult, onWatchGone, paintWatch, watchFrame } from './watch.js';
 import { drawHero } from './chart.js';
 import { studioFrame, paintStudio } from './studio.js';
@@ -25,13 +26,15 @@ const on = {
   },
   lobby(m) {
     S.lobby = m;
+    S.lobbyAt = performance.now();
     const sig = m.wins[0] ? `${m.wins[0].ended}${m.wins[0].name}` : '';
     if (sig !== wins) { wins = sig; renderLeaders(); }
-    renderFloor(); renderGames(); tickOpens();
+    renderFloor(); renderGames(); renderCompete(); drawDock(); tickOpens();
   },
   feed(m) { setFeed(m.feed, m); },
   px(m) { applyPrices(m); if ((m.feed ?? 'main') !== S.feed) return; if (S.match) paint(); else { renderTape(); paintWatch(); paintStudio(); } },
   user(m) { S.user = m.user; renderAccount(); },
+  cup: onCup, prize: onPrize,
   /** Every seat you have, sent after each connect. Anything else this page still shows is over. */
   seats(m) {
     const gone = [...S.matches.values()].filter((x) => x.feed === 'main' && !m.matches.some((y) => y.id === x.id));
@@ -67,7 +70,7 @@ function drawSound() {
 sound.onclick = () => { toggleSound(); drawSound(); };
 drawSound();
 renderAccount();
-setInterval(() => { tickOpens(); tickGames(); tickDock(); }, 500);
+setInterval(() => { tickOpens(); tickGames(); tickDock(); tickCompete(); }, 500);
 
 let heroAt = 0;
 (function loop(t) {

@@ -100,7 +100,7 @@ function liveCard(m) {
   const names = m.players.map((p) => p.name).join(' against ');
   const open = h('a', { class: 'btn', href: `#/watch/${m.id}` });
   const el = h('article', { class: 'gcard' },
-    h('header', {}, h('div', {}, h('b', {}, `${money(m.stake)} ${duel ? '1v1' : `with ${m.players.length} players`}`), h('small', {}, `${lengthText(m.minutes)}, winner gets ${money(prizeOf(m.stake, m.players.length))}`)), time),
+    h('header', {}, h('div', {}, h('b', {}, m.cup ? `${money(m.cup.entry)} cup` : `${money(m.stake)} ${duel ? '1v1' : `with ${m.players.length} players`}`), h('small', {}, `${lengthText(m.minutes)}, ${m.cup ? m.cup.label.toLowerCase() : `winner gets ${money(prizeOf(m.stake, m.players.length))}`}`)), time),
     list, duel && h('div', { class: 'tug', 'aria-hidden': 'true' }, bar),
     h('footer', {}, eyes, open));
   return {

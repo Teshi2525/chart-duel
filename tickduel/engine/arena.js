@@ -6,6 +6,7 @@ import { nextOpen } from './schedule.js';
 import { settle } from './settle.js';
 import { botTurn } from './bot.js';
 import { UserError } from './store.js';
+import { Cups } from './cups.js';
 
 const FEED = 40; // trades a new spectator gets to see
 const key = (r) => [r.size, r.minutes, r.stake, r.start, r.startsAt].join('|');
@@ -18,13 +19,14 @@ export class Arena extends EventEmitter {
     this.market = market;
     this.rooms = new Map();
     this.matches = new Map();
+    this.cups = new Cups(this);
     this.seats = new Map(); // userId -> Set of the rooms and matches this person is in
   }
 
   mine(userId) { return [...this.seats.get(userId) ?? []]; }
   sit(userId, game) { if (!this.seats.has(userId)) this.seats.set(userId, new Set()); this.seats.get(userId).add(game); }
   stand(userId, game) { const set = this.seats.get(userId); set?.delete(game); if (set && !set.size) this.seats.delete(userId); }
-  checkSeats(userId) { if (this.mine(userId).length >= RULES.maxSeats) throw new UserError(`You can be in ${RULES.maxSeats} games at once. Finish or leave one first.`); }
+  checkSeats(userId) { if (this.mine(userId).length + (this.cups.of(userId) ? 1 : 0) >= RULES.maxSeats) throw new UserError(`You can be in ${RULES.maxSeats} games at once. Finish or leave one first.`); }
 
   join(user, cfg, now = Date.now()) {
     this.checkSeats(user.id);
@@ -67,7 +69,11 @@ export class Arena extends EventEmitter {
     this.tellRoom(room);
     this.emit('lobby');
   }
-  leaveAll(userId) { for (const g of this.mine(userId)) if (this.rooms.has(g.id)) this.leave(userId, g.id); }
+  /** Gives up every seat that hasn't started. With keepBooked, seats at a market open stay: those can be days away. */
+  leaveAll(userId, { keepBooked = false } = {}) {
+    for (const g of this.mine(userId)) if (this.rooms.has(g.id) && !(keepBooked && g.startsAt !== null)) this.leave(userId, g.id);
+    if (this.cups.of(userId)?.state === 'open') this.cups.leave(userId);
+  }
 
   practice(user, minutes, now = Date.now()) {
     this.checkSeats(user.id);
@@ -79,7 +85,7 @@ export class Arena extends EventEmitter {
     this.rooms.delete(cfg.id);
     const goAt = now + RULES.countdownMs;
     const match = {
-      id: randomUUID(), minutes: cfg.minutes, stake: cfg.stake, practice: !!cfg.practice, live: false,
+      id: randomUUID(), minutes: cfg.minutes, stake: cfg.stake, practice: !!cfg.practice, cup: cfg.cup ?? null, live: false,
       start: cfg.start ?? 'now', group: cfg.group, pending: [], shown: [], fresh: [],
       goAt, endsAt: goAt + cfg.minutes * 60_000, nextSample: goAt,
       players: players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, account: new Account(), curve: [], emoteAt: 0 })),
@@ -100,7 +106,7 @@ export class Arena extends EventEmitter {
     const pot = match.stake * match.players.length;
     return {
       t: 'match', id: match.id, minutes: match.minutes, stake: match.stake, pot,
-      prize: pot - Math.round(pot * RULES.feeRate), practice: match.practice,
+      prize: pot - Math.round(pot * RULES.feeRate), practice: match.practice, cup: match.cup,
       goIn: match.goAt - now, endsIn: match.endsAt - now,
       you: match.players.findIndex((p) => p.id === userId),
       players: match.players.map((p) => ({ name: p.name, bot: p.bot })),
@@ -177,7 +183,7 @@ export class Arena extends EventEmitter {
     if (!match || match.practice) return null;
     const pot = match.stake * match.players.length;
     return {
-      t: 'watch', id, minutes: match.minutes, stake: match.stake, pot, prize: pot - Math.round(pot * RULES.feeRate), live: match.live,
+      t: 'watch', id, minutes: match.minutes, stake: match.stake, pot, prize: pot - Math.round(pot * RULES.feeRate), cup: match.cup, live: match.live,
       goIn: match.goAt - now, left: match.endsAt - now, feed: match.shown,
       players: match.players.map((p) => ({ name: p.name, pnl: p.account.pnl(this.market.prices), curve: p.curve })),
     };
@@ -192,6 +198,7 @@ export class Arena extends EventEmitter {
 
   tick(now = Date.now()) {
     this.startScheduled(now);
+    this.cups.tick(now);
     const prices = this.market.prices;
     for (const match of [...this.matches.values()]) {
       if (!match.live) {
@@ -259,7 +266,14 @@ export class Arena extends EventEmitter {
       p.payout = out.payouts.get(p.id);
       p.won = out.winners.includes(p.id);
     }
-    if (!match.practice) {
+    let cup = null;
+    if (match.cup) {
+      // Someone has to go through, so the order of the ranking decides even a dead tie.
+      cup = this.cups.finish(match, ranked, now);
+      ranked.forEach((p, i) => Object.assign(p, { place: i + 1, won: i === 0, payout: cup.prizes?.[i] ?? 0 }));
+      out.refunded = false;
+      out.winners = [ranked[0].id];
+    } else if (!match.practice) {
       this.store.settleMatch({ id: match.id, ended: now, stake: match.stake, minutes: match.minutes, pot: out.pot, fee: out.fee, refunded: out.refunded }, match.players);
     }
     this.matches.delete(match.id);
@@ -267,13 +281,13 @@ export class Arena extends EventEmitter {
     for (const p of match.players) {
       if (p.bot) continue;
       this.emit('user', p.id, {
-        t: 'result', id: match.id, practice: match.practice, stake: match.stake, minutes: match.minutes, size: match.players.length,
+        t: 'result', id: match.id, practice: match.practice, cup, stake: match.stake, minutes: match.minutes, size: match.players.length,
         pot: out.pot, fee: out.fee, refunded: out.refunded, split: out.winners.length > 1, you: match.players.indexOf(p),
         players: match.players.map((q) => ({ name: q.name, bot: q.bot, pnl: q.pnl, trades: q.trades, place: q.place, payout: q.payout, won: q.won, curve: q.curve })),
       });
     }
     this.emit('end', match.id, {
-      t: 'watchResult', id: match.id, refunded: out.refunded, split: out.winners.length > 1,
+      t: 'watchResult', id: match.id, cup, refunded: out.refunded, split: out.winners.length > 1,
       players: match.players.map((q) => ({ pnl: q.pnl, trades: q.trades, place: q.place, payout: q.payout, won: q.won })),
     });
     this.emit('lobby');
@@ -292,9 +306,10 @@ export class Arena extends EventEmitter {
     return {
       rooms: [...this.rooms.values()].map((r) => this.roomView(r)),
       live: [...this.matches.values()].filter((m) => !m.practice).map((m) => ({
-        id: m.id, stake: m.stake, minutes: m.minutes, start: m.start, live: m.live, left: m.endsAt - now,
+        id: m.id, stake: m.stake, cup: m.cup, minutes: m.minutes, start: m.start, live: m.live, left: m.endsAt - now,
         players: m.players.map((p) => ({ name: p.name, pnl: p.account.pnl(prices) })),
       })),
+      cups: this.cups.view(now),
       opens: Object.fromEntries(RULES.starts.filter((s) => s !== 'now').map((s) => [s, nextOpen(s, now)])),
     };
   }
