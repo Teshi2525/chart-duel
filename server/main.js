@@ -60,7 +60,7 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
   // Anyone can use these. Each gets { body, address }.
   const open = {
     "GET /api/health": () => ({ ok: true, prices: Object.values(arena.markets).every((m) => m.ok(arena.now())) }),
-    "GET /api/leaderboard": () => accounts.leaderboard(),
+    "GET /api/leaderboard": ({ token }) => accounts.leaderboard(token ? accounts.who(token) : null),
     "POST /api/account": ({ body, address }) => { limits.check(`new ${address}`, 10, 60 * MINUTE); return accounts.create(body); },
     "POST /api/login": async ({ body, address }) => { const fine = guess(address, body.name); const result = await accounts.logIn(body); fine(); return result; },
     "POST /api/recover": async ({ body, address }) => { const fine = guess(address, body.name); const result = await accounts.recover(body); fine(); return result; },
@@ -71,8 +71,15 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
     "GET /api/account": ({ user }) => accounts.show(user),
     "POST /api/logout": ({ token }) => { accounts.logOut(token); return { ok: true }; },
     "POST /api/password": async ({ user, body, address }) => { const fine = guess(address, `#${user}`); const result = await accounts.changePassword(user, body); fine(); return result; },
+    "POST /api/account/delete": async ({ user, body, address }) => {
+      if (arena.places.has(user)) throw new Problem("Finish or leave your evaluation first.", 409);
+      const fine = guess(address, `#${user}`), result = await accounts.remove(user, body);
+      fine();
+      return result;
+    },
     "POST /api/name": ({ user, body }) => accounts.rename(user, body),
     "POST /api/hide": ({ user, body }) => accounts.hide(user, body),
+    "POST /api/badges": ({ user, body }) => accounts.badges(user, body),
     "GET /api/wallet": ({ user }) => accounts.wallet(user),
     "POST /api/wallet/demo": ({ user, body }) => accounts.addDemo(user, body),
     "GET /api/history": ({ user }) => accounts.history(user),
@@ -82,6 +89,7 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
     "POST /api/rooms": ({ user, body }) => arena.openRoom(user, body),
     "GET /api/rooms": ({ url }) => arena.showRoom(arena.findRoom(url.searchParams.get("code"))),
     "POST /api/rooms/join": ({ user, body }) => arena.joinRoom(user, body),
+    "POST /api/rooms/again": ({ user }) => arena.again(user),
     "POST /api/rooms/start": ({ user }) => arena.startRoom(user),
     "POST /api/leave": ({ user }) => { arena.leave(user); return { ok: true }; },
     "POST /api/match/order": trade((player, body) => player.order(body.side, body.quantity)),
@@ -103,7 +111,7 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
     streams.add(response);
     // Shows the connection is alive, and ends it soon after someone logs out.
     const beat = setInterval(() => {
-      try { accounts.who(token); send({ t: "here" }); } catch { response.destroy(); }
+      try { accounts.who(token); send({ t: "here", now: arena.now() }); } catch { response.destroy(); }
     }, 15000);
     response.on("close", () => { clearInterval(beat); streams.delete(response); close(); });
   }
@@ -161,7 +169,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const { PORT, HOST, DATABASE, ORIGINS, TRUST_PROXY } = process.env;
   const running = await start({
     port: Number(PORT) || 8787, host: HOST || "127.0.0.1", file: DATABASE || undefined, proxy: TRUST_PROXY === "1",
-    origins: (ORIGINS || "https://teshi2525.github.io,http://localhost:8124").split(",").map((o) => o.trim()),
+    origins: (ORIGINS || "https://teshi2525.github.io,http://localhost:8124,http://127.0.0.1:8124").split(",").map((o) => o.trim()),
   });
   console.log(`DualTrading server on port ${running.port}`);
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => running.stop().then(() => process.exit(0)));

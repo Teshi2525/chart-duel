@@ -145,6 +145,7 @@ addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   // The theme may have been changed since this page was drawn.
   const drawn = Look.data.theme;
+  Online.load();
   Pass.load();
   Profile.load();
   Account.load();
@@ -153,6 +154,12 @@ addEventListener("pageshow", (event) => {
   menu.classList.remove("going");
   painting.speed = 0.13;
   Wallet.show();
+  piggy?.set(Wallet.read().balance);
+  fillRecords();
+  fillProfile();
+  Online.refresh();
+});
+addEventListener("account", () => {
   piggy?.set(Wallet.read().balance);
   fillRecords();
   fillProfile();

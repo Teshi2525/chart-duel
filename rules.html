@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rules: DualTrading</title>
-  <script src="js/pass.js?v=a1b6f90d"></script>
-  <script src="js/look.js?v=0cdee63d" data-open></script>
+  <script src="js/online.js?v=2c9e19d5"></script>
+  <script src="js/pass.js?v=fce8cc84"></script>
+  <script src="js/look.js?v=163e4cd6" data-open></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
+  <link rel="stylesheet" href="css/styles.css?v=1d9d1439">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <script src="js/site.js?v=453910f1" defer></script>
+  <script src="js/site.js?v=3b9242d8" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
 </head>
 <body data-page="rules">
@@ -95,7 +96,8 @@
     <h2>Fair for every trader</h2>
     <ul>
       <li>You all trade the same live market, with the same rules, the same fee and the same time.</li>
-      <li>Prices arrive as they happen, so nobody can look ahead, and nobody moves faster than anyone else.</li>
+      <li class="online-only">Prices arrive as they happen, so nobody can look ahead. Every order fills at our server's price at the moment it arrives, the same for everyone.</li>
+      <li class="offline-only">Prices arrive as they happen, so nobody can look ahead, and nobody moves faster than anyone else.</li>
       <li>You can hold up to 10 contracts, long or short. Set how many each click trades in the box between Sell and Buy.</li>
       <li>Buying while short, or selling while long, reduces your position first.</li>
       <li>Every timeframe shows the same market.</li>
@@ -118,7 +120,8 @@
       <li>You can start an evaluation of $100 or less at any time, day or night.</li>
       <li>One over $100 can start any time in the session, except the last hour, and runs until the session ends.</li>
       <li>US market holidays count as normal days.</li>
-      <li>Against practice bots, you can close the page and come back. The clock keeps running, and your stop loss, take profit and loss limit still work on what you missed. With friends, keep the page open.</li>
+      <li class="online-only">You can close the page and come back. The clock keeps running, and your stop loss, take profit and loss limit still work while you're away.</li>
+      <li class="offline-only">Against practice bots, you can close the page and come back. The clock keeps running, and your stop loss, take profit and loss limit still work on what you missed. With friends, keep the page open.</li>
     </ul>
 
     <h2 id="markets">The markets</h2>
@@ -131,11 +134,11 @@
 
     <h2>Inviting friends</h2>
     <ul>
-      <li>Pick an evaluation of $100 or less on the Trade page and press Invite. Send the link to one friend, or to as many as your group has spots for, and keep the page open.</li>
+      <li>Pick an evaluation of $100 or less on the Trade page and press Invite. Send the link to one friend, or to as many as your group has spots for, and keep the page open<span class="online-only"> until you start. The link works for 30 minutes</span>.</li>
       <li>You all start and finish at the same moment on the same live market, and see each other's score as it changes.</li>
       <li>You each pay the fee for your own evaluation, and the same rules decide who passes.</li>
       <li>In a group, you can start before every spot is taken. Practice bots fill the rest, and can pass like anyone else.</li>
-      <li>If a friend leaves early, everyone else keeps trading, and the one who left can't pass. If you lose the connection to everyone, the evaluation is off and your fee comes back.</li>
+      <li>If a friend leaves early, everyone else keeps trading, and the one who left can't pass. <span class="offline-only">If you lose the connection to everyone, the evaluation is off and your fee comes back.</span><span class="online-only">Losing the connection isn't leaving: you can come back while the clock runs.</span></li>
       <li>Evaluations with a friend earn DualPoints and count as passes, but don't change your rating.</li>
     </ul>
 
@@ -196,14 +199,15 @@
     <h2>Your account, name and badges</h2>
     <ul>
       <li>You need an account to trade. Your username is the name other traders see.</li>
-      <li>Your account is kept in this browser only. It can't be used on another device, and a forgotten password can't be reset.</li>
+      <li class="online-only">Your account works on any device. Keep the recovery code you were given, because it's the only way back in if you forget your password.</li>
+      <li class="offline-only">Your account is kept in this browser only. It can't be used on another device, and a forgotten password can't be reset.</li>
       <li>You can change your name 3 times. After that it's permanent.</li>
       <li>You can wear up to 3 badges.</li>
       <li>You can hide your name, and the leaderboard will show you as Anonymous.</li>
     </ul>
 
     <h2>Practice mode</h2>
-    <p>Unless you invite a friend, the other trader is a bot with a made-up name and rating. The prices are real and the credits are pretend. The practice chart with no timer uses made-up prices. Results here don't predict results in a real market.</p>
+    <p><span class="offline-only">Unless you invite a friend, the other trader is a bot with a made-up name and rating.</span><span class="online-only">You're compared with real people unless you choose practice bots, which are always marked "bot". Against real people, the evaluation starts when enough traders want the same one.</span> The prices are real and the credits are pretend. The practice chart with no timer uses made-up prices. Results here don't predict results in a real market.</p>
   </main>
 
   <div id="site-footer"></div>

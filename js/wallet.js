@@ -18,16 +18,21 @@ function showMethod() {
 methods.addEventListener("change", showMethod);
 showMethod(); // the browser may bring back an earlier choice
 
-document.getElementById("pour").addEventListener("click", (event) => {
-  const amount = Number(event.target.dataset.amount);
-  if (!amount) return;
+let pouring = false;
+document.getElementById("pour").addEventListener("click", async (event) => {
+  const amount = Number(event.target.dataset.amount), message = document.getElementById("pour-message");
+  if (!amount || pouring) return;
   Sound.wake();
   const before = Wallet.read().balance;
-  const now = Wallet.change(amount);
-  pig.pour(now, 3 + Math.round(amount / 60));
-  document.getElementById("pour-message").textContent = now === before
-    ? `Your piggy bank is full. It holds up to ${money(Wallet.MOST)}.` : `Added ${money(now - before)} in demo credits.`;
-  if (now > before) showPoints(Pass.deposited());
+  pouring = true;
+  try {
+    const earned = await Wallet.deposit(amount), now = Wallet.read().balance;
+    pig.pour(now, 3 + Math.round(amount / 60));
+    message.textContent = now === before
+      ? `Your piggy bank is full. It holds up to ${money(Wallet.MOST)}.` : `Added ${money(now - before)} in demo credits.`;
+    if (now > before) showPoints(earned);
+  } catch (error) { message.textContent = error.message; }
+  pouring = false;
 });
 
 // The first deposit each day earns DualPoints.
@@ -38,8 +43,11 @@ function showPoints(earned) {
   line.innerHTML = `+${earned.gained} DualPoints.${names.length ? ` You unlocked ${names.join(" and ")}.` : ""} <a href="duelpass.html">See your DuelPass</a>`;
 }
 
-function showHistory() {
-  const { history } = Wallet.read();
+async function showHistory() {
+  let { history } = Wallet.read();
+  if (Online.on && Online.account) {
+    try { history = (await Online.ask("history")).map((m) => ({ ...m, friend: !m.bot })); } catch { return; }
+  }
   document.getElementById("no-history").hidden = history.length > 0;
   document.getElementById("history-box").hidden = history.length === 0;
   document.getElementById("history").replaceChildren(...history.map((m) => {
@@ -66,3 +74,16 @@ reset.addEventListener("click", () => {
   showHistory();
 });
 showHistory();
+
+// With a server the wallet belongs to an account, so it needs you to log in.
+function showWho() {
+  const out = Online.on && !Online.account;
+  document.getElementById("log-in-first").hidden = !out;
+  methods.hidden = out;
+  document.getElementById("add-demo").hidden = out || methods.elements.method.value !== "demo";
+}
+addEventListener("account", () => {
+  if (!pouring) pig.set(Wallet.read().balance);
+  showWho();
+});
+showWho();

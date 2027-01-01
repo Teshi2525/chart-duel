@@ -33,6 +33,8 @@ function fillTerms(box, fee, size = 2) {
   const words = { account: money(account), target: `${money(target)} (5%)`, loss: loss === null ? "None" : money(loss), trades: `At least ${trades}`, point: money(point), time: lastsFor(fee), reward: `${money(reward)} (${SHARE * 100}% of ${money(payout)})` };
   for (const spot of box.querySelectorAll("[data-rule]")) spot.textContent = words[spot.dataset.rule];
 }
+// Whether you want real people, which needs a server, or practice bots.
+const withPeople = () => Online.on && new FormData($("lobby-form")).get("with") === "people";
 const groupSize = () => Number(new FormData($("lobby-form")).get("size"));
 // What the chosen evaluation costs and takes, before anyone buys it.
 function showTerms() {
@@ -41,7 +43,7 @@ function showTerms() {
   fillTerms($("lobby-form"), fee, size);
   $("invite").textContent = group ? "Invite friends" : "Invite a friend";
   $("who-passes").textContent = group ? "If more than one of you meets all of these, the highest profit passes." : "If the other trader meets all of these too, the higher profit passes.";
-  $("buy-evaluation").textContent = `Buy for ${money(fee)} and start`;
+  $("buy-evaluation").textContent = withPeople() ? `Find ${group ? "traders" : "a trader"}, ${money(fee)} fee` : `Buy for ${money(fee)} and start`;
 }
 addChoices("sizes", "size", GROUPS, 2, (n) => (n === 2 ? "1 on 1" : `${n} traders`));
 $("fees").addEventListener("change", showTerms);
@@ -89,6 +91,10 @@ function meetRival() {
 function showRivals() {
   const { rating } = Wallet.read().stats, size = groupSize();
   others = [rival, ...RIVALS.filter((r) => r !== rival).sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating))].slice(0, size - 1);
+  if (withPeople()) {
+    $("rival-line").textContent = `You'll be compared with ${size > 2 ? `${size - 1} other people` : "another person"} on the same live market. Your rating is ${rating}. The fee is only taken when ${size > 2 ? "everyone is" : "they're"} here, and the credits are pretend.`;
+    return;
+  }
   if (size > 2) {
     $("rival-line").textContent = `You'll be compared with ${size - 1} other traders on the same live market: ${others.map((r) => r.name).join(", ")}. This is practice, so they're bots and the credits are pretend.`;
     return;
@@ -97,6 +103,8 @@ function showRivals() {
 }
 meetRival();
 $("sizes").addEventListener("change", () => { showTerms(); showRivals(); });
+$("with").addEventListener("change", () => { showTerms(); showRivals(); });
+addEventListener("account", showRivals);
 restKoi();
 
 const setups = Presets.all();
@@ -123,6 +131,7 @@ $("free-chart").addEventListener("click", () => { if (chartReady()) start({ free
 
 // Charges the fee and starts, or says why it can't.
 async function enter(terms) {
+  if (Online.on) { Remote.buy(terms); return; }
   const problem = (text) => { showOnly("lobby"); $("lobby-error").textContent = text; };
   const id = Layout.data.market;
   if (!Live.markets[id].ok(Live.now())) {
@@ -141,16 +150,17 @@ async function enter(terms) {
 // free: a made-up market with no clock, no other traders, no fee and no rules.
 // friends: the people connected by friends.js. Bots fill the spots that are
 // left, and are the same on every friend's page. saved: an evaluation that was
-// already running, from Running.
-function start({ fee = 0, size = 2, high = false, free = false, friends = null, marketId = "nas", starts = Live.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], saved = null }) {
+// already running, from Running. online: one run by the server, as it describes it.
+function start({ fee = 0, size = 2, high = false, free = false, friends = null, marketId = "nas", starts = Live.now(), seed = crypto.getRandomValues(new Uint32Array(1))[0], saved = null, online = null }) {
   closeFinish();
-  const timing = free ? null : timingFor(fee, starts), ends = saved?.ends ?? timing?.ends ?? Infinity;
-  const terms = free ? null : evaluationFor(fee, size, { market: marketId, weekend: timing.weekend });
+  const timing = free ? null : timingFor(fee, starts), ends = (online ?? saved)?.ends ?? timing?.ends ?? Infinity;
+  const terms = free ? null : online?.terms ?? evaluationFor(fee, size, { market: marketId, weekend: timing.weekend });
   const market = free ? new Market(seed) : Live.markets[marketId];
   match = {
     market, marketId, fee, high, free, size, seed, friend: !!friends, me: new Trader(terms), starts, ends,
-    rivals: free ? [] : lineUp({ size, high, friends, seed, terms, market, saved, clock: { starts, seconds: timing.seconds } }),
-    last: market.price, // the last live price inside the evaluation
+    online: !!online, id: online?.id, mode: online?.mode,
+    rivals: free ? [] : online ? Remote.rivals(online.traders) : lineUp({ size, high, friends, seed, terms, market, saved, clock: { starts, seconds: timing.seconds } }),
+    last: online?.you.price ?? market.price, // the last live price inside the evaluation
     get price() { return free ? market.price : this.last; },
     pace: Layout.data.pace, liveFrom: Date.now(), liveTicks: 0, // on the practice chart: when it last began, and how far it has come since
     toForm: 0, // how much of the candle you asked for is still to come
@@ -165,9 +175,10 @@ function start({ fee = 0, size = 2, high = false, free = false, friends = null, 
   match.terminal = new Terminal($("match"), market);
   match.brackets = new Brackets(match.terminal.view, $("match").querySelector(".chart-area"), {
     trader: match.me, market: match, flatten: (price) => match.me.flatten(price), closed: bracketClosed, placed: hideHint,
+    moved: () => { if (match.online) Remote.levels(); },
   });
   if (saved) { match.brackets.changed(); Object.assign(match.brackets, saved.levels); }
-  if (!free) { match.listener = { price: livePrice, gap: replay, mended: () => match.terminal.redraw() }; market.listeners.add(match.listener); }
+  if (!free) { match.listener = { price: livePrice, gap: online ? null : replay, mended: () => match.terminal.redraw() }; market.listeners.add(match.listener); }
   $("match").querySelector(".pace-bar").hidden = !free;
   showPace();
   Finish.prepare(Look.data.theme);
@@ -196,7 +207,7 @@ const Running = {
   saved: 0,
   TRADER: ["position", "average", "banked", "trades", "broke"],
   save() {
-    if (!match || match.free || match.friend) return;
+    if (!match || match.free || match.friend || match.online) return;
     this.saved = Date.now();
     const keep = (trader, ...more) => Object.fromEntries([...this.TRADER, ...more].map((key) => [key, trader[key]]));
     const { fee, size, high, marketId, seed, starts, ends, end, brackets } = match;
@@ -289,10 +300,13 @@ $("match-sound").addEventListener("click", () => {
   matchMusic();
 });
 
+const timeNow = () => (match?.online ? Remote.now() : Live.now());
+
 // Keeps everything up with the clock. Browsers slow down background tabs, so
 // this goes by the real time, not by how often it runs.
 function step() {
   if (match.over) return;
+  if (match.online) { Remote.step(); return; }
   if (match.free) {
     if (match.pace !== "live") return;
     const now = Date.now();
@@ -306,7 +320,7 @@ function step() {
     advance(due);
     return;
   }
-  const now = Live.now(), { market } = match, ok = market.ok(now);
+  const now = timeNow(), { market } = match, ok = market.ok(now);
   // Bots stay a second behind, so late prices reach them in the right place.
   if (ok || now < match.ends) for (const { bot } of match.rivals) if (bot && ok) bot.run(Math.min(now - 1000, match.ends));
   $("feed-news").hidden = ok;
@@ -325,9 +339,11 @@ function livePrice(bar) {
   const { terminal, brackets, me } = match;
   terminal.tick(bar);
   if (match.over || bar.time * 1000 >= match.ends) return;
-  match.last = bar.close;
-  brackets.check();
-  if (me.checkLimit(match.price)) overLimit();
+  if (!match.online) { // the server does this with its own price
+    match.last = bar.close;
+    brackets.check();
+    if (me.checkLimit(match.price)) overLimit();
+  }
   if (bar.time !== match.drawn) { match.drawn = bar.time; terminal.indicators.tick(); }
 }
 // Plays back minutes that were missed, so stops, targets and the loss limit
@@ -422,7 +438,7 @@ function updateScores() {
   }
   if (match.size > 2 && !match.free) showGroup();
   if (!match.free) showGoals();
-  const seconds = Math.max(0, Math.ceil((match.ends - Live.now()) / 1000));
+  const seconds = Math.max(0, Math.ceil((match.ends - timeNow()) / 1000));
   $("clock").textContent = match.free ? "No timer" : clockText(seconds);
   $("clock").classList.toggle("ending", !match.free && seconds <= 10);
 }
@@ -476,7 +492,8 @@ $("quantity").addEventListener("change", (event) => {
 function order(side) {
   if (!match || match.over || match.me.broke || match.end === "you") return;
   // Never trade on an old price.
-  if (!match.free && (!match.market.ok(Live.now()) || Live.now() >= match.ends)) return;
+  if (!match.free && (!match.market.ok(Live.now()) || timeNow() >= match.ends)) return;
+  if (match.online) { if (match.ok && match.begun && !match.locked) Remote.order(side); return; }
   const { me } = match;
   const before = me.position;
   if (side) me.trade(side * clampQuantity($("quantity").value), match.price);
@@ -504,13 +521,13 @@ function updatePosition(news = "") {
   // Shown with the first trade of each match, until a level has been set.
   $("order-hint").hidden = !position || !!match.hinted;
   if (position && !match.hinted) setTimeout(hideHint, 7000);
-  $("position").textContent = match.end === "you" ? "You asked to end, so your balance is final and you can't trade." : match.me.broke ? `You lost more than ${money(match.me.terms.loss)}, so you can't trade any more in this evaluation. Results come when the timer ends.` : news || (position
+  $("position").textContent = match.end === "you" ? "You asked to end, so your balance is final and you can't trade." : match.me.broke ? `You lost more than ${money(match.me.terms.loss)}, so you can't trade any more in this evaluation. Results come when the timer ends.` : news || (match.online && !match.begun ? "Starting in a moment" : position
     ? `${position > 0 ? "Long" : "Short"} ${size} contract${size > 1 ? "s" : ""}${size === MAX_POSITION ? " (the most allowed)" : ""}`
     : "No open trade");
-  const stopped = match.me.broke || match.end === "you";
+  const stopped = match.me.broke || match.end === "you" || match.over || (match.online && (!match.ok || !match.begun || match.locked));
   $("buy").disabled = stopped || position >= MAX_POSITION;
   $("sell").disabled = stopped || position <= -MAX_POSITION;
-  $("close").disabled = !position;
+  $("close").disabled = !position || (match.online && stopped);
   $("next-candle").disabled = false;
 }
 
@@ -550,19 +567,19 @@ function closeFinish() {
 
 // left: you left early.
 function endMatch({ left = false } = {}) {
-  const { fee, size, high, friend, me, how } = match, group = size > 2;
+  const { fee, size, high, friend, me, how } = match;
   const { terms } = me, mine = myScore(), theirs = theirScore(), rules = me.rules(match.price), rows = ranking().map((r) => ({ name: r.name, you: r.you, bot: r.bot, gone: r.gone, score: r.score }));
   // The final scores, kept as they are now.
   const rivals = match.rivals.map((r) => ({ name: r.name, bot: !!r.bot, rating: r.rating, score: r.score, met: r.met }));
   const met = !left && me.met(match.price);
   // Only traders who met every rule can stop you passing.
-  const passers = rivals.filter((r) => r.met), theyMet = passers.length > 0;
+  const passers = rivals.filter((r) => r.met);
   const top = passers.reduce((best, r) => (!best || r.score > best.score ? r : best), null);
-  const result = !met ? "Lost" : !theyMet || mine > top.score ? "Won" : mine < top.score ? "Lost" : "Tied";
+  const result = !met ? "Lost" : !top || mine > top.score ? "Won" : mine < top.score ? "Lost" : "Tied";
   // Traders with the same highest profit share the whole payout.
   const tied = 1 + passers.filter((r) => r.score === mine).length;
   const payout = { Won: terms.reward, Tied: cents(terms.payout / tied), Lost: 0 }[result];
-  const { name, bot } = rivals[0];
+  const { name } = rivals[0];
   if (!friend) Running.clear();
   if (payout) Wallet.change(payout);
   const before = Wallet.read().stats.rating;
@@ -574,6 +591,12 @@ function endMatch({ left = false } = {}) {
   Wallet.record({ result, ahead, size, rival: name, rating: average(rivals.map((r) => r.rating ?? 1000)), friend, fee, account: terms.account, mine, theirs, change: payout - fee });
   const { rating, streak } = Wallet.read().stats;
   const points = left ? null : Pass.finished(result === "Won");
+  showResult({ result, left, broke: me.broke, terms, mine, theirs, rules, met, top, tied, payout, rival: rivals[0], rows, fee, size, high, friend, how, before, rating, streak, points });
+}
+
+// The win or lose screen. top is the best of the others who met the rules.
+function showResult({ result, left, broke, terms, mine, theirs, rules, met, top, tied, payout, rival: { name, bot }, rows, fee, size, high, friend, mode, how, before, rating, streak, points }) {
+  const group = size > 2, theyMet = !!top;
   const photo = left || !Look.moving ? null : photograph(match.terminal);
   cleanUp();
   Sound.play({ Won: "win", Lost: "lose", Tied: "choose" }[result]);
@@ -582,7 +605,7 @@ function endMatch({ left = false } = {}) {
   const other = `${name}${bot ? " (bot)" : ""}`;
   const place = `You finished ${ordinal(rows.findIndex((r) => r.you) + 1)} of ${size} on profit. `;
   const score = left ? line(false, "You left early, so this evaluation isn't passed.")
-    : me.broke ? line(false, `You lost more than the ${money(terms.loss)} limit, so this evaluation isn't passed.`)
+    : broke ? line(false, `You lost more than the ${money(terms.loss)} limit, so this evaluation isn't passed.`)
     : group ? line(false, "You ", el("strong", {}, money(mine, true)), ". ", place, {
       Won: `${rows[0].you ? "" : "Nobody above you met the rules. "}${money(payout)} is in your wallet, ${SHARE * 100}% of the ${money(terms.payout)} payout.`,
       Tied: `${tied} of you met every rule with the same highest profit, so you share the ${money(terms.payout)} payout. ${money(payout)} is in your wallet.`,
@@ -597,13 +620,14 @@ function endMatch({ left = false } = {}) {
   const everyone = group ? el("details", { class: "everyone" }, el("summary", {}, "Everyone's results"), el("ol", {}, ...rankingRows(rows))) : null;
   const moved = rating - before;
   const record = line(true, [how, result === "Won" && streak > 1 ? `${streak} passed in a row.` : "",
-    friend ? "" : `Rating ${rating} (${moved > 0 ? "+" : ""}${moved}).`].filter(Boolean).join(" "));
+    friend || rating === null ? "" : `Rating ${rating} (${moved > 0 ? "+" : ""}${moved}).`].filter(Boolean).join(" "));
   const earned = points && pointsEarned(points, wearUnlocked);
 
   meetRival();
   const afford = Wallet.read().balance >= fee;
   const short = !high && !afford;
   const again = el("button", { type: "button", class: "button red again", ...(short ? { "data-short": "yes" } : {}), onclick: () => {
+    if (Online.on && !high && afford) { if (friend && left) { closeFinish(); openRoom(""); } else Remote.again(mode, { fee, size }); return; }
     if (friend && afford && Friend.host) { Friend.again(); return; } // starts once everyone has said yes
     closeFinish();
     if (high) openRoom("#larger"); // every larger fee is agreed again first
@@ -647,7 +671,7 @@ const Ending = {
   ask(step) {
     if (!match?.high || match.over) return;
     this.step = step;
-    const limit = clockTime(Math.min(Live.now() + END_WAIT, match.ends)), other = match.rivals[0].name;
+    const limit = clockTime(Math.min(timeNow() + END_WAIT, match.ends)), other = match.rivals[0].name;
     const [title, text, yes] = {
       sure: ["Ask to end this evaluation?", `You won't be able to trade again in it. Your open trade closes at the price at that moment, and your balance stays as it is. ${other} then has until ${limit} to keep trading, or can accept and end it sooner.`, "Continue"],
       certain: ["Are you sure?", `Your balance will be final at about ${money(myScore(), true)}. You can't undo this.`, "Yes, stop trading and ask to end"],
@@ -661,10 +685,11 @@ const Ending = {
     $("end-no").focus(); // so a second press of Enter can't confirm by accident
   },
   yes() {
-    const now = Live.now();
+    const now = timeNow();
     if (this.step === "sure") { this.ask("certain"); return; }
-    if (!match?.high || match.over || now >= match.ends || !match.market.ok(now)) { $("end-ask").close(); return; }
     $("end-ask").close();
+    if (!match?.high || match.over || now >= match.ends || !match.market.ok(Live.now())) return;
+    if (match.online) { Remote.end(this.step); return; }
     match.me.flatten(match.price);
     match.brackets.changed();
     if (this.step === "accept") { if (match.end === "them") this.agreed(); return; }
@@ -725,6 +750,7 @@ function showRoom() {
   if (Account.open) Live.start();
   const code = location.hash.match(/^#friend=([a-z0-9]{6,40})$/)?.[1];
   if (!Account.open) { showOnly("sign-in"); SignIn.show(!!code); return; }
+  if (Online.on) { Remote.open(); return; }
   if (Running.read()) { Running.resume(); return; }
   if (code) Friend.visit(code);
   else if (location.hash === "#larger") Larger.open();
@@ -734,8 +760,9 @@ addEventListener("hashchange", showRoom);
 document.addEventListener("DOMContentLoaded", showRoom); // once every script has run
 
 $("leave").addEventListener("click", () => {
-  if (match.free) { cleanUp(); showOnly("lobby"); return; }
+  if (match.free) { cleanUp(); if (Online.on) showRoom(); else showOnly("lobby"); return; }
   const button = $("leave");
+  if (button.dataset.sure && match.online) { Remote.leave(); return; }
   if (button.dataset.sure) { Friend.leave(); endMatch({ left: true }); return; }
   // Ask for a second click, because the fee isn't returned.
   button.dataset.sure = "yes";

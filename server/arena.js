@@ -2,7 +2,7 @@
 // happening. Someone is only ever in one place: waiting for others, deciding on
 // an offer, in a friend's room, or in a match.
 import { randomBytes } from "node:crypto";
-import { FEES, GROUPS, HIGH_FROM, MARKETS, Problem, agreedFee, evaluationFor, newYork, timingFor } from "./rules.js";
+import { FEES, GROUPS, HIGH_FROM, MARKETS, Problem, RIVALS, agreedFee, evaluationFor, newYork, timingFor } from "./rules.js";
 import { Match } from "./match.js";
 
 const OFFER = 20000; // how long both traders have to agree to an exact size
@@ -22,6 +22,7 @@ export class Arena {
     this.waits = []; // people looking for others, longest first
     this.offers = new Set();
     this.rooms = new Map(); // by code
+    this.groups = new Map(); // the friends each person last played with, so they can go again
     this.matches = new Set();
     this.pages = new Map(); // each person's open connections
     this.gone = new Map(); // when someone's last connection closed
@@ -37,7 +38,7 @@ export class Arena {
     if (pages.size >= 5) throw new Problem("DualTrading is open in too many tabs.", 429);
     pages.add(send);
     this.gone.delete(user);
-    send({ t: "place", ...this.where(user) });
+    send({ t: "place", now: this.now(), ...this.where(user) });
     return () => {
       pages.delete(send);
       if (pages.size) return;
@@ -46,8 +47,10 @@ export class Arena {
     };
   }
   tell(user, message) { for (const send of this.pages.get(user) ?? []) send(message); }
-  tellPlace(user) { this.tell(user, { t: "place", ...this.where(user) }); }
-  where(user) {
+  tellPlace(user) { this.tell(user, { t: "place", now: this.now(), ...this.where(user) }); }
+  // Where they are, and what's in their wallet, since starting takes the fee.
+  where(user) { return { ...this.spot(user), balance: this.store.balance(user) / 100 }; }
+  spot(user) {
     const place = this.places.get(user);
     if (!place) return { kind: "none" };
     if (place.kind === "match") return { kind: "match", match: place.match.show(user) };
@@ -76,11 +79,13 @@ export class Arena {
   }
 
   // Against practice bots, straight away.
-  practice(user, { fee, size = 2, market = "nas" }) {
+  practice(user, { fee, size = 2, market = "nas", bots = null }) {
     this.free(user);
     const larger = Number.isInteger(fee) && fee >= HIGH_FROM && fee <= HIGHEST && size === 2;
     if (!larger) this.fixedFee(fee);
-    this.start({ mode: "practice", fee, size: this.size(size), market: this.market(market), users: [user] });
+    this.size(size);
+    if (bots && !(Array.isArray(bots) && bots.length === size - 1 && new Set(bots).size === bots.length && bots.every((name) => RIVALS.some((r) => r.name === name)))) throw new Problem("Those aren't practice bots.");
+    this.start({ mode: "practice", fee, size, market: this.market(market), users: [user], bots });
     return this.where(user);
   }
 
@@ -164,8 +169,8 @@ export class Arena {
     if (!room) throw new Problem("That invite has ended. Ask your friend for a new one.", 404);
     return room;
   }
-  showRoom(room) {
-    return { code: room.code, fee: room.fee, size: room.size, market: room.market, terms: this.terms(room.fee, room.size, room.market), host: this.person(room.host).name, names: [room.host, ...room.guests].map((id) => this.person(id).name) };
+  showRoom(room, user = null) {
+    return { code: room.code, mine: room.host === user, fee: room.fee, size: room.size, market: room.market, terms: this.terms(room.fee, room.size, room.market), host: this.person(room.host).name, names: [room.host, ...room.guests].map((id) => this.person(id).name) };
   }
   // fee is what the page showed them, so nobody agrees to a different one.
   joinRoom(user, { code, fee }) {
@@ -192,7 +197,20 @@ export class Arena {
     this.canStart(room.fee, room.market);
     this.closeRoom(room, false);
     this.start({ mode: "friends", fee: room.fee, size: room.size, market: room.market, users });
+    const group = { users, fee: room.fee, size: room.size, market: room.market, code: "" };
+    for (const id of users) this.groups.set(id, group);
     return this.where(user);
+  }
+  // Another evaluation with the same friends. The first to ask makes the invite,
+  // and the others land in it. The fee is the one they've all just paid.
+  again(user) {
+    const group = this.groups.get(user);
+    if (!group) throw new Problem("Make a new invite for your friends.", 409);
+    const room = this.rooms.get(group.code);
+    if (room) return this.joinRoom(user, { code: room.code, fee: room.fee });
+    const place = this.openRoom(user, group);
+    group.code = place.room.code;
+    return place;
   }
   closeRoom(room, tell = true) {
     this.rooms.delete(room.code);
@@ -201,7 +219,7 @@ export class Arena {
 
   // ---------- Matches ----------
 
-  start({ mode, fee, size, market, users }) {
+  start({ mode, fee, size, market, users, bots: names = null }) {
     this.canStart(fee, market);
     const people = users.map((id) => this.person(id));
     const poor = people.filter((p) => p.balance < fee * 100);
@@ -210,7 +228,7 @@ export class Arena {
       for (const id of users) this.tellPlace(id);
       throw new Problem("Someone no longer had enough demo credits. Nobody was charged.", 409);
     }
-    const bots = Match.botsFor(people, size);
+    const bots = Match.botsFor(people, size, names);
     const now = this.now();
     const id = this.store.openMatch({ mode, fee: fee * 100, size, started: now, players: people, bots: bots.map((b) => b.name) });
     const match = new Match({ id, mode, fee, size, users: people, bots, market: this.markets[market], now: this.now(), ...this.timing });
@@ -223,7 +241,11 @@ export class Arena {
     if (place?.kind !== "match") throw new Problem("You aren't in an evaluation.", 409);
     return place.match;
   }
-  act(user, work) { return this.playing(user).act(user, this.now(), work); }
+  act(user, work) {
+    const you = this.playing(user).act(user, this.now(), work);
+    this.tell(user, { t: "you", you }); // their other tabs
+    return you;
+  }
   // Asks to end a larger evaluation early, or accepts when the other has asked.
   askToEnd(user) { return this.ends(user, (match, player) => match.askToEnd(player, this.now())); }
   accept(user) { return this.ends(user, (match, player) => match.accept(player, this.now())); }
@@ -235,7 +257,7 @@ export class Arena {
   }
   tellEnding(match) {
     match.told = match.end;
-    for (const { user } of match.playing) this.tell(user.id, { t: "ending", ...match.ending(user.id) });
+    for (const player of match.playing) this.tell(player.user.id, { t: "ending", ...match.ending(player.user.id), state: player.state() });
   }
   tellPrice(match, bar) { for (const { user } of match.playing) this.tell(user.id, { t: "price", price: bar.close, time: bar.time }); }
   // Tells traders when a stop, a target or the loss limit has closed their trade.
@@ -253,7 +275,9 @@ export class Arena {
     for (const seat of seats) {
       if (seat.id === null || seat.left) continue;
       this.places.delete(seat.id);
-      this.tell(seat.id, { t: "result", match: match.id, how: match.how, result: seat.result, payment: seat.payment / 100, balance: this.store.balance(seat.id) / 100, rating: seat.rating,
+      const { balance, rating, points, played, passed, streak, best_streak: bestStreak } = this.store.get("SELECT balance, rating, points, played, passed, streak, best_streak FROM users WHERE id = ?", seat.id);
+      this.tell(seat.id, { t: "result", match: match.id, how: match.how, result: seat.result, payment: seat.payment / 100, rules: seat.rules, broke: seat.broke, gained: seat.points,
+        account: { balance: balance / 100, rating, points, played, passed, streak, bestStreak },
         traders: seats.map((s) => ({ name: s.name, bot: s.id === null, you: s === seat, score: s.score / 100, met: s.met, left: s.left, result: s.result })) });
     }
   }

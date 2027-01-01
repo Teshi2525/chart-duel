@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trade: DualTrading</title>
-  <script src="js/pass.js?v=a1b6f90d"></script>
-  <script src="js/look.js?v=0cdee63d"></script>
+  <script src="js/online.js?v=2c9e19d5"></script>
+  <script src="js/pass.js?v=fce8cc84"></script>
+  <script src="js/look.js?v=163e4cd6"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Michroma&family=Mochiy+Pop+One&family=Pirata+One&display=swap&text=YouWinTryAgain%20It%27sTie">
-  <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
+  <link rel="stylesheet" href="css/styles.css?v=1d9d1439">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
   <link rel="stylesheet" href="css/terminal.css?v=abbdfb78">
   <link rel="stylesheet" href="css/pages.css?v=2bf60d56">
   <link rel="stylesheet" href="css/finish.css?v=73ea05bf">
-  <script src="js/site.js?v=453910f1" defer></script>
+  <script src="js/site.js?v=3b9242d8" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
@@ -33,13 +34,14 @@
   <script src="js/ui.js?v=12d4b25e" defer></script>
   <script src="js/desk.js?v=0bed1799" defer></script>
   <script src="js/terminal.js?v=1135d73f" defer></script>
-  <script src="js/brackets.js?v=7252fdfe" defer></script>
+  <script src="js/brackets.js?v=7eec6950" defer></script>
   <script src="js/finish.js?v=b610b65d" defer></script>
-  <script src="js/play.js?v=de5f572d" defer></script>
-  <script src="js/account.js?v=a66fcd2f" defer></script>
-  <script src="js/larger.js?v=45fabf1c" defer></script>
+  <script src="js/play.js?v=ceb226c4" defer></script>
+  <script src="js/account.js?v=e502fb17" defer></script>
+  <script src="js/larger.js?v=c3644920" defer></script>
   <script src="js/relay.js?v=99b4db7c" defer></script>
-  <script src="js/friends.js?v=d5d30afe" defer></script>
+  <script src="js/friends.js?v=2a81ce0c" defer></script>
+  <script src="js/remote.js?v=6f825361" defer></script>
 </head>
 <body data-page="play">
   <div id="page-scene" aria-hidden="true"></div>
@@ -61,6 +63,13 @@
         <fieldset>
           <legend>Traders <small class="muted">counting you, all on the same live market</small></legend>
           <div class="choices" id="sizes"></div>
+        </fieldset>
+        <fieldset id="with" class="online-only">
+          <legend>Compared with</legend>
+          <div class="choices">
+            <label><input type="radio" name="with" value="people" checked>Real people</label>
+            <label><input type="radio" name="with" value="bots">Practice bots</label>
+          </div>
         </fieldset>
         <fieldset>
           <legend>Market <small class="muted">real prices, as they happen</small></legend>
@@ -139,7 +148,7 @@
         <section class="panel tables" aria-labelledby="high-waiting">
           <h2 id="high-waiting">Traders waiting</h2>
           <ul id="high-list"></ul>
-          <p class="muted">Everyone here is a practice bot, and the credits are pretend.</p>
+          <p class="muted">Everyone here is a practice bot, and the credits are pretend.<span class="online-only"> To be compared with a real person, press Find a trader.</span></p>
         </section>
       </div>
       <dialog id="deal" class="deal" aria-labelledby="deal-title">
@@ -155,6 +164,7 @@
           <div><dt>Trades</dt><dd data-rule="trades"></dd></div>
           <div><dt>Time</dt><dd data-rule="time"></dd></div>
         </dl>
+        <p id="deal-news" role="status"></p>
         <p class="button-row">
           <button type="button" class="button red" id="deal-yes">Buy and start</button>
           <button type="button" class="button secondary" id="deal-no">Not this one</button>

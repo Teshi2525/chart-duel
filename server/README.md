@@ -1,6 +1,6 @@
 # The DualTrading server
 
-It keeps the accounts, balances and results, follows the live prices, and decides who passes. Demo credits only. **The website doesn't use it yet.**
+It keeps the accounts, balances and results, follows the live prices, and decides who passes. Demo credits only. The website can use it, and is switched off until it's hosted.
 
 ## Run it on your own computer
 
@@ -16,6 +16,8 @@ It runs at `http://127.0.0.1:8787`, and only your computer can reach it. It need
 node --test server/test.js
 ```
 
+To try the whole site with it, also run `python3 -m http.server 8124` in the main folder, then open `http://localhost:8124/play.html?server=http://127.0.0.1:8787`. Use another browser, or a private window, as a second person.
+
 ## Settings
 
 Set these as environment variables where it's hosted.
@@ -25,7 +27,7 @@ Set these as environment variables where it's hosted.
 | `PORT` | The port to use | `8787` |
 | `HOST` | `0.0.0.0` lets other computers reach it | `127.0.0.1`, this computer only |
 | `DATABASE` | Where to keep the database file | `server/data/dualtrading.db` |
-| `ORIGINS` | The websites allowed to use it, with commas between | The live site, and the preview on port 8124 |
+| `ORIGINS` | The websites allowed to use it, with commas between | The live site, and a local copy on port 8124 |
 | `TRUST_PROXY` | Set to `1` only if the host puts its own proxy in front, or people could dodge the login limits | Off |
 
 ## Hosting it
@@ -36,6 +38,8 @@ GitHub Pages can't run it. It needs a host that:
 - has a disk that survives restarts. Without one, every account and balance is lost
 - gives it an `https` address. Passwords must never travel without it
 - makes backups of the database
+
+Once it's running, open `/api/health` at its address. When that says `"ok":true`, put the address in `SERVER` in `js/online.js`, run `python3 tools/stamp.py`, and try it before merging. Everyone is asked to agree to the terms again and makes a new account.
 
 The whole repository has to be there, because the server reads the rules from `js/market.js` and the prices from `js/live.js`.
 
@@ -62,8 +66,7 @@ Never put a private key or recovery phrase in this project.
 
 ## Still to do
 
-- Connect the website to it
+- Host it
 - **Faster prices.** Everyone trades at the server's price, so nobody can look ahead. But someone with a quicker connection to the exchange can see a move a fraction of a second before the server does. Before real money, fill each order at the first price that arrives after it
-- Let people delete their account
 - Names only go through a short filter. People need a way to report one
 - Backups, and something that warns us when it stops

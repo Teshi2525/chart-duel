@@ -17,8 +17,9 @@ const toTick = (price) => Math.round(price / TICK) * TICK;
 class Brackets {
   // trader and market are the match's own. closed(reason, amount) is called
   // after a stop or target has closed the position, and placed() when you move one.
-  constructor(view, area, { trader, market, flatten, closed, placed = () => {}, theme = Look.data.theme }) {
-    Object.assign(this, { view, area, trader, market, flatten, closed, placed });
+  // moved() is called whenever you change a level, so the server can be told.
+  constructor(view, area, { trader, market, flatten, closed, placed = () => {}, moved = () => {}, theme = Look.data.theme }) {
+    Object.assign(this, { view, area, trader, market, flatten, closed, placed, moved });
     this.stop = this.target = this.trail = this.drag = null;
     this.side = 0;
     this.stopper = new AbortController();
@@ -99,11 +100,8 @@ class Brackets {
   // one. A target fills at its own price.
   check() {
     if (!this.side) return;
+    this.follow();
     const { price } = this.market, { side } = this;
-    if (this.trail !== null && this.stop !== null) {
-      const follow = toTick(price - side * this.trail);
-      if ((follow - this.stop) * side > 0) this.stop = follow;
-    }
     const stopped = this.stop !== null && (price - this.stop) * side <= 0;
     const reached = this.target !== null && (price - this.target) * side >= 0;
     if (!stopped && !reached) return;
@@ -113,13 +111,21 @@ class Brackets {
     this.closed(stopped ? "stop" : "target", amount);
   }
 
+  // Brings a trailing stop along behind the price.
+  follow() {
+    if (this.trail === null || this.stop === null) return;
+    const follow = toTick(this.market.price - this.side * this.trail);
+    if ((follow - this.stop) * this.side > 0) this.stop = follow;
+  }
+
   set(kind, level) {
     this[kind] = this.allowed(kind, level);
     this.placed();
     // While trailing, moving the stop changes how far behind it follows.
     if (kind === "stop" && this.trail !== null) this.trail = Math.abs(this.market.price - this.stop);
+    this.moved();
   }
-  clear(kind) { this[kind] = null; if (kind === "stop") this.trail = null; }
+  clear(kind) { this[kind] = null; if (kind === "stop") this.trail = null; this.moved(); }
   // A starting place, a little way off on the screen in use.
   place(kind) {
     const far = Math.abs(this.view.priceAt(0) - this.view.priceAt(this.view.height)) * 0.1;
@@ -128,9 +134,16 @@ class Brackets {
     this.parts[kind].node.hidden = false;
     this.parts[kind].tag.focus({ preventScroll: true });
   }
-  breakEven() { if (this.canBreakEven) this.stop = this.trader.average; }
+  breakEven() {
+    if (!this.canBreakEven) return;
+    this.stop = this.trader.average;
+    this.moved();
+  }
   get canBreakEven() { return (this.market.price - this.trader.average) * this.side > 0; }
-  toggleTrail() { this.trail = this.trail === null ? Math.abs(this.market.price - this.stop) : null; }
+  toggleTrail() {
+    this.trail = this.trail === null ? Math.abs(this.market.price - this.stop) : null;
+    this.moved();
+  }
   nudge(event, kind) {
     const way = { ArrowUp: 1, ArrowDown: -1 }[event.key];
     if (event.target !== event.currentTarget) return;

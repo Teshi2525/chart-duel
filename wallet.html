@@ -4,20 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wallet: DualTrading</title>
-  <script src="js/pass.js?v=a1b6f90d"></script>
-  <script src="js/look.js?v=0cdee63d"></script>
+  <script src="js/online.js?v=2c9e19d5"></script>
+  <script src="js/pass.js?v=fce8cc84"></script>
+  <script src="js/look.js?v=163e4cd6"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
+  <link rel="stylesheet" href="css/styles.css?v=1d9d1439">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
   <link rel="stylesheet" href="css/pages.css?v=2bf60d56">
-  <script src="js/site.js?v=453910f1" defer></script>
+  <script src="js/site.js?v=3b9242d8" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
   <script src="js/piggy.js?v=1900acb5" defer></script>
-  <script src="js/wallet.js?v=1f935e42" defer></script>
+  <script src="js/wallet.js?v=ab5d603e" defer></script>
 </head>
 <body data-page="wallet">
   <div id="page-scene" aria-hidden="true"></div>
@@ -27,6 +28,7 @@
     <div>
       <h1>Piggy bank</h1>
       <p class="lead">Drop in demo credits whenever you like. They're free, they're pretend, and they can't be withdrawn.</p>
+      <p id="log-in-first" hidden><a class="button red" href="play.html">Log in to use your wallet</a></p>
       <form id="methods">
         <fieldset>
           <legend>Add with</legend>
@@ -66,8 +68,8 @@
           <tbody id="history"></tbody>
         </table>
       </div>
-      <p><button type="button" class="button secondary" id="reset">Start over with $1,000</button></p>
-      <p class="muted">Starting over also clears your evaluations, passes, streaks and rating. Your DualPoints, themes and badges stay.</p>
+      <p class="offline-only"><button type="button" class="button secondary" id="reset">Start over with $1,000</button></p>
+      <p class="muted offline-only">Starting over also clears your evaluations, passes, streaks and rating. Your DualPoints, themes and badges stay.</p>
     </section>
   </main>
 
