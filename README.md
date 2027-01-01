@@ -25,6 +25,13 @@ A 1v1 trading game on a hidden NQ-style chart. This is a practice version with d
 
 Open `index.html` in your browser. You need to be online for the chart and fonts to load.
 
+## Two versions
+
+The site holds two versions side by side. Each has a switch to the other, and the address opens the one you used last. New visitors see TickDuel first; to change that, edit `FIRST` in `js/version.js`.
+
+- **DualTrading**: every file outside the `tickduel` folder.
+- **TickDuel**: the `tickduel` folder. It runs in the browser only, so the opponents are bots and play money is saved on that device. Matches between real people need TickDuel's own server, which GitHub Pages can't run. It can't be opened as a file: run `python3 -m http.server` in this folder, then open http://localhost:8000.
+
 ## Make a change
 
 Tell Claude Code what you want, for example:
