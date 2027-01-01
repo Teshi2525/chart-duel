@@ -6,7 +6,7 @@ The repository and web address still use the old working name, `chart-duel`. Ren
 
 A site where two traders put in equal stakes and trade the same hidden NQ chart against a timer. The better profit and loss wins both stakes. Each stake level has its own server, so players only meet others at that level. Above $100 there are no levels: two traders agree on any amount in the high stakes room.
 
-**Today:** a practice version. One player against a named bot, a computer-generated chart, and demo credits saved in the browser.
+**Today:** a practice version. One player against a named bot, a computer-generated chart, and demo credits, DualPoints and a name saved in the browser.
 
 **Planned:** real opponents, accounts, real historical NQ charts, and a wallet with deposits and withdrawals.
 
@@ -18,17 +18,21 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 - Card and bank details belong with the payment provider. Never collect or store them here.
 - Real NQ data needs a license that allows showing it to users.
 - Do not add a deposit or withdrawal form that looks real but isn't.
+- Rewards for depositing, and screens that push someone who just lost to play again, are areas gambling rules often cover. Include the DuelPass and the lose screen in that legal advice.
+- Candle by candle matches have no clock. Against a real person, give each candle a time limit.
+- Names need checking on the server: taken names, rude names, and the limit of 3 changes.
 
 ## Pages
 
 | Page | File | Purpose |
 |---|---|---|
-| Entrance and menu | `index.html` | The koi opening, then the menu. `index.html#menu` skips the opening |
-| Play | `play.html` | Pick a stake, length and preset, trade, see the result. Also a free chart with no timer. `play.html#high-stakes` is the high stakes room |
+| Entrance and menu | `index.html` | The koi opening, then the menu, with your profile at the bottom right. `index.html#menu` skips the opening |
+| Play | `play.html` | Pick a stake, pace, length and preset, trade, then the win or lose screen. Also a free chart with no timer. `play.html#high-stakes` is the high stakes room |
+| DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
 | Wallet | `wallet.html` | The piggy bank, adding demo credits, recent matches |
 | Payment method | `payment.html` | Says payments aren't connected. No card or bank fields |
-| Leaderboard | `leaderboard.html` | Your records and standing among the practice bots |
+| Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
 | Rules | `rules.html` | Match rules, scoring and rating |
 | Terms and Conditions | `terms.html` | What people agree to by entering, and privacy |
 
@@ -41,7 +45,7 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 - Respect the device's reduced motion setting
 - Rivals are bots with made-up ratings. Always label them as bots, and never show invented people or results as real
 - Every page must work on a phone
-- The chart never shows a date or a price. Price labels are blank, indicators on the price show no values, and drawings show points, not prices
+- The chart never shows a date or a price. Price labels are blank, indicators on the price show no values, and drawings, stops and targets show points or dollars, not prices
 - The trading screen is laid out like TradingView and stays dark around the chart. The default background is the astronaut in space. Icons are our own (`ICONS` in `js/terminal.js`): don't copy TradingView's icons or logo
 - Plain HTML, CSS and JavaScript. No build step
 - Charts use TradingView Lightweight Charts 5.0.9 (Apache 2.0). Keep the TradingView credit in the footer. Changing version means updating the `integrity` value in `play.html` and `settings.html`
@@ -49,13 +53,27 @@ A site where two traders put in equal stakes and trade the same hidden NQ chart 
 
 ## Themes
 
-A theme changes the menu picture, colors, chart background, music and sound effects. There are six: Yin Yang, Deep space, Red samurai, Wall Street, Anime nights and High seas.
+A theme changes the menu picture, colors, chart background, music, sound effects, stop and target labels, and the win and lose screens. There are six: Yin Yang, High seas, Deep space, Anime nights, Wall Street and Red samurai. Everyone starts with Yin Yang, and the rest unlock in the DuelPass in that order.
 
-To add one, give it the same id in each of these: `THEMES` in `js/look.js`, its colors in `css/themes.css`, `SCENES` in `js/scenes.js`, `SCORES`, `EFFECTS` and `EFFECT_LEVELS` in `js/music.js`, and `THEMES` in `js/chart.js`. It also needs `art/<id>.webp` and `art/thumb-<id>.webp`.
+To add one, give it the same id in each of these: `THEMES` in `js/look.js`, its colors in `css/themes.css`, `SCENES` in `js/scenes.js`, `SCORES`, `EFFECTS` and `EFFECT_LEVELS` in `js/music.js`, and `THEMES` in `js/chart.js`. It also needs a tier in `js/pass.js`, a win and a lose scene in `FINISHES` in `js/finish.js` with styles in `css/finish.css`, a mark in `MARKS` in `js/brackets.js` with styles in `css/terminal.css`, and `art/<id>.webp` and `art/thumb-<id>.webp`.
 
 **Keep every theme original.** No names, characters, logos, flags, costumes or music from a film, show, game or book, and no real person's name or face. Wall Street is an invented banker, High seas has its own flag, and the banknotes are our own design. The anime characters are adults, and stay fully clothed and non-sexual.
 
 The pictures are drawn by the Python files in `art/source`, which need numpy, scipy, Pillow and Google Chrome. Run one, then `export.py`.
+
+## DuelPass
+
+Tiers, points and badges are in `js/pass.js`. Finishing a match earns 5 DP, winning 10 more, the first deposit each day 50, and a first withdrawal 20 (`Pass.withdrew()`, unused because there are no withdrawals). The whole pass is 1,000 DP.
+
+- Themes and badges only. Never sell DP, and never let it change the odds of a match
+- Deposits count once a day because demo credits are free. Otherwise one person could finish the pass in a minute
+- The preview on `duelpass.html` must never change someone's saved chart. It uses its own `Layout.data` and only saves through `wearTheme`
+- The menu in the preview is the real `index.html?preview=<theme>` in a frame, so menu changes show up there by themselves
+- Keep badge names friendly. No slurs, including slang ones
+
+## Win and lose screens
+
+`js/finish.js` breaks up a picture of the chart that was just traded, in the theme's own way, in time with its win or lose sound. "Play again" is the main button and starts the same match again at once. Its stake is always written on it. High stakes goes back to the room instead, so the amount is agreed again. Changing the match and the menu stay small, but never hide them. With reduced motion, the finished picture appears straight away.
 
 ## High stakes
 
@@ -78,8 +96,10 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `css/styles.css`: shared styles
 - `css/themes.css`: each theme's colors, and how the painted scenes move
 - `css/home.css`, `css/settings.css`, `css/pages.css`: entrance and menu, settings, and the other pages
-- `css/terminal.css`: the trading screen
+- `css/terminal.css`: the trading screen, and the stop and target labels
+- `css/finish.css`, `css/duelpass.css`: the win and lose screens, and the DuelPass page
 - `js/site.js`: header, footer, demo wallet, records, rating and rivals, used by every page
+- `js/pass.js`: DualPoints, tiers, badges and your profile. Runs in the head of every page, before `look.js`
 - `js/look.js`: the chosen theme, your own chart picture, and agreeing to the terms. Runs in the head of every page
 - `js/scenes.js`: the painted backgrounds and what drifts through them
 - `js/sound.js`, `js/music.js`: the sound switch, choir and drum; every theme's music and effects
@@ -93,9 +113,12 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/ui.js`: icons, buttons and pop-up menus
 - `js/desk.js`: a chart with its indicators and windows, shared by the trading screen and settings
 - `js/terminal.js`: the trading screen's toolbars, built on `desk.js`
-- `js/play.js`: lobby, match clock, orders and result
+- `js/play.js`: lobby, match clock, candle by candle, orders and result
+- `js/brackets.js`: your position on the chart, with the stop loss and take profit you can drag
+- `js/finish.js`: the win and lose screens
+- `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu
 - `js/highstakes.js`: the high stakes room, offers and agreeing on a stake
-- `js/settings.js`, `js/wallet.js`, `js/payment.js`, `js/leaderboard.js`: one page each
+- `js/settings.js`, `js/wallet.js`, `js/payment.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
 
 Scripts share one global scope, so two files on the same page can't use the same top-level name. Saved data keeps its old `chart-duel-` names so nobody loses their credits or setup.
 

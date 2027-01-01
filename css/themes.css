@@ -5,7 +5,7 @@
    --ink-2   panels               --seal-text   words on top of --seal
    --ink-3   quiet lines          --seal-light  small colored words
    --paper   words                --metal       fine lines, numbers, the cup */
-:root {
+:root, [data-theme="ink"] {
   --ink: #0d0b0a; --ink-2: #181310; --ink-3: #3a3029;
   --paper: #efe7d8; --paper-dim: #b3a793;
   --seal: #b3301d; --seal-text: #fff6ea; --seal-light: #ff8a70;

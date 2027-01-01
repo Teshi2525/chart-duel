@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Rules: DualTrading</title>
+  <script src="js/pass.js"></script>
   <script src="js/look.js" data-open></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,7 +27,23 @@
       <li>Both see the same chart. The date and price are hidden so nobody can recognize it.</li>
       <li>You can hold up to 10 contracts, long or short. Set how many each click trades in the box between Sell and Buy.</li>
       <li>Buying while short, or selling while long, reduces your position first.</li>
-      <li>The market runs five times faster than real time. Every timeframe shows the same market.</li>
+      <li>Every timeframe shows the same market.</li>
+    </ul>
+
+    <h2>Pace</h2>
+    <ul>
+      <li>Live: the market runs by itself for 1, 3 or 5 minutes, five times faster than real time.</li>
+      <li>Candle by candle: nothing moves until you press Next candle, or the right arrow key. Each press plays one 1-minute candle. The match ends after 20, 40 or 60 of them.</li>
+    </ul>
+
+    <h2>Stop loss and take profit</h2>
+    <ul>
+      <li>When you're in a trade, drag SL or TP off your position's line to place them. You can also drag the line itself. Drag a level to move it, or press ✕ to remove it.</li>
+      <li>The labels show what you'd make or lose there, in dollars and points. They never show the price.</li>
+      <li>Drag the stop to your entry and it clicks into place at break even. The BE button does the same once you're in profit.</li>
+      <li>Trail makes the stop follow the price at the same distance. It only ever moves in your favor.</li>
+      <li>A stop closes the trade at the price at that moment, which can be slightly worse than your level. A take profit closes at your level.</li>
+      <li>Both close the whole position. Closing or reversing it clears them.</li>
     </ul>
 
     <h2>High stakes</h2>
@@ -41,7 +58,7 @@
     <ul>
       <li>Each point is worth $20 per contract, the same as NQ futures. This score decides the winner. It is never added to or taken from your wallet.</li>
       <li>There are no fees or spread in practice mode.</li>
-      <li>When the timer ends, open trades close at the last price.</li>
+      <li>When the match ends, open trades close at the last price.</li>
       <li>The higher profit and loss wins the pot. A tie returns both stakes.</li>
       <li>Leaving during a match forfeits your stake.</li>
     </ul>
@@ -51,6 +68,21 @@
       <li>You start at 1000. Winning raises your rating and losing lowers it.</li>
       <li>Beating a higher-rated rival is worth more.</li>
       <li>A streak is wins in a row. A loss ends it, and a tie doesn't.</li>
+    </ul>
+
+    <h2>DuelPass</h2>
+    <ul>
+      <li>Finishing a match earns 5 DualPoints (DP), and winning it earns 10 more. Leaving early earns none.</li>
+      <li>Adding demo credits to your wallet earns 50 DP, the first time each day.</li>
+      <li>A first withdrawal will earn 20 DP once withdrawals exist. Right now they don't.</li>
+      <li>DP unlocks themes and badges in the <a href="duelpass.html">DuelPass</a>. It can't be bought, and it gives no advantage in a match.</li>
+    </ul>
+
+    <h2>Your name and badges</h2>
+    <ul>
+      <li>You can change your name 3 times. After that it's permanent.</li>
+      <li>You can wear up to 3 badges.</li>
+      <li>You can hide your name, and the leaderboard will show you as Anonymous.</li>
     </ul>
 
     <h2>Practice mode</h2>

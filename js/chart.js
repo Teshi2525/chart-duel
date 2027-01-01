@@ -15,7 +15,17 @@ const THEMES = {
   light: { label: "Plain light", bg: "#ffffff", up: "#089981", down: "#e0293b", edge: null, ink: "#1b1f2a", text: "#444b5a", grid: "#eceff4" },
 };
 // The backgrounds to offer. "My picture" appears once there is one.
-const backgrounds = () => Object.entries(THEMES).filter(([id]) => id !== "picture" || Look.picture());
+const backgrounds = () => Object.entries(THEMES).filter(([id]) => canUse(id) && (id !== "picture" || Look.picture()));
+// A theme's picture comes with the theme. The astronaut and the koi are free.
+function canUse(id) { return ["space", "ink", "picture", "grey", "dark", "light"].includes(id) || Pass.hasTheme(id); }
+// Switches the whole site to an unlocked theme, chart background included.
+function wearTheme(id) {
+  Look.data.theme = id;
+  Look.save();
+  Layout.data.theme = Look.THEMES[id].chart;
+  Layout.data.colors = {};
+  Layout.save();
+}
 const CHART_TYPES = { candles: "Candles", bars: "Bars", line: "Line", area: "Area" };
 
 const EMOJI = ["🚀", "🔥", "💰", "🎯", "⚠️", "❌", "✅", "⬆️", "⬇️", "😂", "😱", "🐂", "🐻", "👀", "⭐", "💎"];
@@ -31,7 +41,7 @@ const Layout = {
       color: null, width: 2, dashed: false, magnet: false, stay: false, allTimeframes: true,
       fib: [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1], ratio: 2, emoji: "🚀",
     },
-    stake: 10, minutes: 3,
+    stake: 10, pace: "live", minutes: 3, candles: 40,
   }),
   data: null,
   load() {
@@ -46,7 +56,7 @@ const Layout = {
     const isHex = (c) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
     if (TIMEFRAMES.some(([name]) => name === saved.timeframe)) d.timeframe = saved.timeframe;
     if (CHART_TYPES[saved.type]) d.type = saved.type;
-    if (Object.hasOwn(THEMES, saved.theme)) d.theme = saved.theme;
+    if (Object.hasOwn(THEMES, saved.theme) && canUse(saved.theme)) d.theme = saved.theme;
     // Plain grey was the default in version 1. Anyone still on it moves to the new one.
     if (saved.version !== this.VERSION && saved.theme === "grey" && !Object.keys(saved.colors ?? {}).length) d.theme = "space";
     for (const key of ["bg", "up", "down"]) if (isHex(saved.colors?.[key])) d.colors[key] = saved.colors[key];
@@ -55,6 +65,8 @@ const Layout = {
     if (Array.isArray(saved.indicators)) d.indicators = saved.indicators;
     if (STAKES.includes(saved.stake)) d.stake = saved.stake;
     if (LENGTHS.includes(saved.minutes)) d.minutes = saved.minutes;
+    if (CANDLES.includes(saved.candles)) d.candles = saved.candles;
+    if (Object.hasOwn(PACES, saved.pace)) d.pace = saved.pace;
     const t = saved.tools, own = d.tools;
     if (t && typeof t === "object") {
       if (Array.isArray(t.favorites)) own.favorites = [...new Set(t.favorites)].filter((id) => Object.hasOwn(TOOLS, id));
@@ -116,8 +128,6 @@ class ChartView {
   constructor(box, market) {
     this.box = box;
     this.market = market;
-    this.entryLine = null;
-    this.trader = null;
     this.chart = LightweightCharts.createChart(box, {
       autoSize: true,
       // The price scale stays for dragging to stretch the chart, but its
@@ -181,26 +191,15 @@ class ChartView {
     const old = this.series;
     this.series = this.chart.addSeries(kind, { ...common, ...style }, 0);
     this.series.setSeriesOrder?.(0);
-    this.entryLine = null;
     if (old) this.chart.removeSeries(old);
     // Fill it only now. With both series holding data, the chart library can
     // lose track of the bars and squash them against the edge.
     this.series.setData(this.bars.map((b) => this.point(b)));
-    this.showPosition(this.trader);
   }
 
   addTick(second) {
     mergeBar(this.bars, this.size, second);
     this.series.update(this.point(this.bars[this.bars.length - 1]));
-  }
-
-  showPosition(trader) {
-    this.trader = trader;
-    if (this.entryLine) this.series.removePriceLine(this.entryLine);
-    this.entryLine = trader?.position ? this.series.createPriceLine({
-      price: trader.average, color: trader.position > 0 ? "#2f55ff" : "#f5334f", lineWidth: 2,
-      lineStyle: LightweightCharts.LineStyle.Solid, axisLabelVisible: false,
-    }) : null;
   }
 
   resetView() {

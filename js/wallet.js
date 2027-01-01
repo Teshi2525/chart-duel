@@ -10,7 +10,16 @@ document.getElementById("pour").addEventListener("click", (event) => {
   pig.pour(now, 3 + Math.round(amount / 60));
   document.getElementById("pour-message").textContent = now === before
     ? `Your piggy bank is full. It holds up to ${money(Wallet.MOST)}.` : `Added ${money(now - before)} in demo credits.`;
+  if (now > before) showPoints(Pass.deposited());
 });
+
+// The first deposit each day earns DualPoints.
+function showPoints(earned) {
+  const line = document.getElementById("pour-points");
+  if (!earned) { line.textContent = "You've had today's DualPoints for adding credits. They come back tomorrow."; return; }
+  const names = earned.unlocked.map((tier) => (tier.theme ? `the ${Look.THEMES[tier.theme].label} theme` : `the ${BADGES[tier.badge].name} badge`));
+  line.innerHTML = `+${earned.gained} DualPoints.${names.length ? ` You unlocked ${names.join(" and ")}.` : ""} <a href="duelpass.html">See your DuelPass</a>`;
+}
 
 function showHistory() {
   const { history } = Wallet.read();

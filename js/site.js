@@ -3,6 +3,7 @@
 const PAGES = [
   { id: "home", label: "Menu", href: "index.html#menu" },
   { id: "play", label: "Play", href: "play.html" },
+  { id: "duelpass", label: "DuelPass", href: "duelpass.html" },
   { id: "settings", label: "Settings", href: "settings.html" },
   { id: "leaderboard", label: "Leaderboard", href: "leaderboard.html" },
   { id: "rules", label: "Rules", href: "rules.html" },
@@ -89,7 +90,7 @@ function addToStats(stats, match) {
 }
 function standings() {
   const { rating } = Wallet.read().stats;
-  return [...RIVALS, { name: "You", rating, you: true }]
+  return [...RIVALS, { name: Profile.shown, rating, you: true }]
     .sort((a, b) => b.rating - a.rating || (a.you ? -1 : 1))
     .map((row, i) => ({ ...row, place: i + 1 }));
 }

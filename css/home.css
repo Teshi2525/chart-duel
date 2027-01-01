@@ -49,7 +49,7 @@ body.night { background: var(--ink); }
   flex: none;
   display: grid;
   grid-template-columns: minmax(0, 24rem) minmax(0, 1fr) auto;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto 1fr auto auto;
   gap: 1rem 2rem;
   min-height: 100vh;
   padding: 2.2rem clamp(1.4rem, 4.6vw, 5rem) 1.6rem;
@@ -58,12 +58,12 @@ body.night { background: var(--ink); }
 #menu.going { opacity: 0; }
 .menu-brand { justify-self: start; font: 2.5rem/1 var(--brush); text-decoration: none; }
 
-.options { grid-area: 2 / 1 / 3 / 2; align-self: center; display: grid; padding-block: 1.5rem; }
+.options { grid-area: 2 / 1 / 4 / 2; align-self: center; display: grid; padding-block: 1.5rem; }
 .option { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: .95rem .2rem 1.05rem; font-family: var(--serif); text-decoration: none; }
 .option span { font-size: 1.5rem; font-weight: 500; line-height: 1.3; transition: translate .4s cubic-bezier(.2, .8, .3, 1), color .3s; }
 .option small { color: var(--metal); font: 1.05rem/1.3 "Alegreya Sans", sans-serif; font-variant-numeric: lining-nums tabular-nums; }
 .option.play { padding-block: 0 1.1rem; }
-.option.play span { font-size: clamp(3.9rem, 6.2vw, 5.8rem); line-height: 1.1; letter-spacing: -.03em; }
+.option.play span { white-space: nowrap; font-size: clamp(3.9rem, 6.2vw, 5.7rem); line-height: 1.1; letter-spacing: -.03em; }
 /* A fine line under each, which a brighter one runs along when you point at it */
 .option::before, .option::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line); transform-origin: left; }
 .option::after { background: linear-gradient(90deg, var(--metal), rgb(from var(--metal) r g b / 0)); height: 2px; transform: scaleX(0); transition: transform .6s cubic-bezier(.2, .8, .3, 1); }
@@ -72,19 +72,22 @@ body.night { background: var(--ink); }
 .option:focus-visible { outline: none; }
 
 /* Everything glides in once, one after another */
-.menu-brand, .option, .bank, .honors, .small-print { opacity: 0; translate: 0 1.1rem; transition: opacity .9s var(--wait, .1s), translate 1.1s var(--wait, .1s) cubic-bezier(.2, .8, .3, 1); }
-.shown :is(.menu-brand, .option, .bank, .honors, .small-print) { opacity: 1; translate: 0 0; }
+.menu-brand, .option, .bank, .corner, .small-print { opacity: 0; translate: 0 1.1rem; transition: opacity .9s var(--wait, .1s), translate 1.1s var(--wait, .1s) cubic-bezier(.2, .8, .3, 1); }
+.shown :is(.menu-brand, .option, .bank, .corner, .small-print) { opacity: 1; translate: 0 0; }
 .option:nth-child(2) { --wait: .2s; }
 .option:nth-child(3) { --wait: .28s; }
 .option:nth-child(4) { --wait: .36s; }
 .option:nth-child(5) { --wait: .44s; }
+.option:nth-child(6) { --wait: .5s; }
+.option:nth-child(7) { --wait: .56s; }
 .bank { --wait: .4s; }
-.honors { --wait: .55s; }
+.corner { --wait: .55s; }
 
 .bank { grid-area: 1 / 3 / 3 / 4; justify-self: end; width: clamp(11rem, 16vw, 15rem); }
 .bank p { margin: .5rem 0 0; text-align: center; color: var(--paper-dim); font-size: 1rem; }
 
-.honors { grid-area: 3 / 3; justify-self: end; display: grid; grid-template-columns: 7.6rem 12rem; gap: 1.5rem; align-items: center; padding: 1.4rem 1.6rem; }
+.corner { grid-area: 3 / 3 / 5 / 4; align-self: end; justify-self: end; display: grid; gap: .9rem; }
+.honors { display: grid; grid-template-columns: 7.6rem 12rem; gap: 1.5rem; align-items: center; padding: 1.4rem 1.6rem; }
 .trophy { text-align: center; text-decoration: none; }
 .trophy svg { display: block; width: 100%; overflow: visible; transition: scale .4s; }
 .trophy:hover svg { scale: 1.05; }
@@ -108,7 +111,50 @@ body.night { background: var(--ink); }
 .board .you .place { color: inherit; }
 .board p { margin: .6rem 0 0; color: var(--paper-dim); font-size: .95rem; line-height: 1.3; }
 
-.small-print { grid-area: 3 / 1 / 4 / 3; align-self: end; margin: 0 0 0 6.5rem; color: var(--paper-dim); font-size: .95rem; }
+/* Your profile banner, and the hub it opens over the menu */
+.profile-banner { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .1rem 1rem; padding: .8rem 1.2rem .85rem; border: 1px solid var(--line); border-radius: 2px; background: linear-gradient(90deg, rgb(from var(--ink) r g b / .93) 30%, rgb(from var(--ink) r g b / .3)), var(--picture) 50% 34% / cover; text-align: left; transition: border-color .25s; }
+.profile-banner:hover { border-color: var(--metal); }
+.profile-name { font: 500 1.35rem/1.25 var(--serif); overflow-wrap: anywhere; }
+.profile-badges { grid-row: 1 / 3; grid-column: 2; display: flex; gap: .35rem; }
+.profile-badges .badge { width: 2.5rem; }
+.profile-banner small { color: var(--metal); font-size: 1rem; line-height: 1.3; }
+.hub { position: fixed; inset: auto clamp(1.4rem, 4.6vw, 5rem) 1.6rem auto; width: min(27rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); margin: 0; padding: 1.3rem 1.6rem 1.6rem; overflow-y: auto; border: 1px solid var(--metal); border-radius: 2px; background: var(--ink-2); color: var(--paper); animation: hub-up .45s cubic-bezier(.2, .8, .3, 1); }
+.hub::backdrop { background: rgb(0 0 0 / .28); }
+@keyframes hub-up { from { opacity: 0; transform: translateY(2.5rem); } }
+.hub p { margin: .3rem 0 0; }
+.hub-head { display: flex; align-items: center; justify-content: space-between; }
+.hub-head h2 { margin: 0; }
+.hub .icon-button { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; margin-right: -.6rem; padding: 0; border: 0; background: none; color: var(--paper-dim); }
+.hub .icon-button:hover { color: var(--paper); }
+.hub .icon-svg { width: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.hub-label { display: flex; align-items: baseline; justify-content: space-between; margin: 1.1rem 0 .5rem; font: 500 1.2rem/1.3 var(--serif); }
+.hub-label h3 { margin: 0; font-size: 1.2rem; }
+.hub-label .muted { font: 1rem/1.3 "Alegreya Sans", sans-serif; }
+.hub-name { display: flex; gap: .7rem; }
+.hub-name input { flex: 1; min-width: 0; font-size: 1.15rem; }
+.hub-name .button { white-space: nowrap; padding-inline: 1.1rem; }
+.hub .message:empty { min-height: 0; }
+.hub-badges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.hub-badges button { display: grid; justify-items: center; align-content: start; gap: .25rem; padding: .6rem .2rem .5rem; border: 1px solid transparent; border-radius: 2px; background: none; }
+.hub-badges .badge { width: 2.9rem; }
+.hub-badges strong { font: 500 .88rem/1.2 "Alegreya Sans", sans-serif; text-wrap: balance; }
+.hub-badges :is(strong, small) { font-variant-numeric: lining-nums; }
+.hub-badges small { color: var(--paper-dim); font-size: .88rem; line-height: 1.1; }
+.hub-badges button:hover:not(:disabled) { border-color: var(--line); }
+.hub-badges [aria-pressed="true"] { border-color: var(--metal); background: rgb(from var(--metal) r g b / .13); }
+.hub-badges :disabled { cursor: default; color: var(--paper-dim); }
+.hub-badges :disabled .badge { filter: grayscale(.85) brightness(.5); }
+.slider { display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; margin: 1.2rem 0 1.3rem; padding-top: 1rem; border-top: 1px solid var(--line); cursor: pointer; }
+.slider :is(strong, small) { display: block; }
+.slider strong { font: 500 1.2rem/1.3 var(--serif); }
+.slider small { color: var(--paper-dim); font-size: 1rem; line-height: 1.3; }
+.slider input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 3.3rem; height: 1.75rem; margin: 0; border: 1px solid var(--ink-3); border-radius: 2rem; background: var(--ink); transition: background .25s, border-color .25s; cursor: pointer; }
+.slider input::after { content: ""; position: absolute; left: .2rem; top: 50%; width: 1.2rem; height: 1.2rem; margin-top: -.6rem; border-radius: 50%; background: var(--paper-dim); transition: translate .25s cubic-bezier(.2, .8, .3, 1), background .25s; }
+.slider input:checked { border-color: var(--metal); background: var(--metal); }
+.slider input:checked::after { translate: 1.5rem 0; background: var(--ink); }
+.board .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.small-print { grid-area: 4 / 1 / 5 / 3; align-self: end; margin: 0 0 0 6.5rem; color: var(--paper-dim); font-size: .95rem; }
 #sound-toggle { position: fixed; z-index: 30; left: clamp(1.4rem, 4.6vw, 5rem); bottom: 1.45rem; padding: .15rem 0; border: 0; background: none; color: #14110f; font-size: .95rem; text-decoration: underline; text-decoration-color: rgb(from currentColor r g b / .4); text-underline-offset: .25em; }
 .night #sound-toggle { position: absolute; color: var(--paper); }
 
@@ -120,8 +166,14 @@ body.night { background: var(--ink); }
   .bank { grid-area: 1 / 2; width: min(44vw, 13rem); }
   .options { grid-area: 2 / 1 / 3 / 3; align-self: start; padding-block: .6rem 1rem; }
   .option.play span { font-size: clamp(3.6rem, 17vw, 5.4rem); }
-  .honors { grid-area: 3 / 1 / 4 / 3; justify-self: stretch; grid-template-columns: minmax(5rem, 24%) minmax(0, 1fr); gap: 1.2rem; padding-inline: 1.3rem; }
-  .board .who { white-space: nowrap; }
+  .corner { grid-area: 3 / 1 / 4 / 3; justify-self: stretch; }
+  .honors { grid-template-columns: minmax(5rem, 24%) minmax(0, 1fr); gap: 1.2rem; padding-inline: 1.3rem; }
   .small-print { grid-area: 4 / 1 / 5 / 3; margin: .5rem 0 0; }
+}
+@media (min-width: 62.01rem) and (max-height: 50rem) {
+  #menu { padding-block: 1.4rem 1.2rem; }
+  .option { padding-block: .65rem .75rem; }
+  .options { padding-block: .5rem; }
+  .honors { padding-block: 1rem; }
 }
 @media (max-width: 62rem) and (max-height: 50rem) { #agree { font-size: .95rem; } }

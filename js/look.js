@@ -1,5 +1,6 @@
 // The site's theme, and whether the visitor has agreed to the terms. Loaded in
-// the head of every page, before anything is drawn, so the colors never flash.
+// the head of every page, after pass.js, before anything is drawn, so the colors
+// never flash. Themes other than Yin Yang are unlocked in the DuelPass.
 //
 // A theme's colors are in css/themes.css, its picture in scenes.js and its
 // sounds in music.js. "chart" is the chart background that comes with it.
@@ -8,22 +9,26 @@ const Look = {
   PICTURE: "dualtrading-picture",
   THEMES: {
     ink: { label: "Yin Yang", about: "Gold koi, a low choir and temple drums", chart: "space" },
-    space: { label: "Deep space", about: "Slow chords and a distant radio", chart: "space" },
-    samurai: { label: "Red samurai", about: "Taiko, koto, bamboo flute and drawn steel", chart: "samurai" },
-    wallstreet: { label: "Wall Street", about: "Swinging lounge jazz and a busy cash register", chart: "wallstreet" },
-    anime: { label: "Anime nights", about: "Bright city pop and a music box", chart: "anime" },
     pirate: { label: "High seas", about: "A squeezebox shanty and the ship's bell", chart: "pirate" },
+    space: { label: "Deep space", about: "Slow chords and a distant radio", chart: "space" },
+    anime: { label: "Anime nights", about: "Bright city pop and a music box", chart: "anime" },
+    wallstreet: { label: "Wall Street", about: "Swinging lounge jazz and a busy cash register", chart: "wallstreet" },
+    samurai: { label: "Red samurai", about: "Taiko, koto, bamboo flute and drawn steel", chart: "samurai" },
   },
   // dim is how dark the chart background is made, out of 100.
   data: { theme: "ink", dim: 58, motion: true },
+  preview: false, // true when the DuelPass is showing this page
 
   load() {
     try {
       const saved = JSON.parse(localStorage.getItem(this.KEY));
-      if (Object.hasOwn(this.THEMES, saved?.theme)) this.data.theme = saved.theme;
+      if (Object.hasOwn(this.THEMES, saved?.theme) && Pass.hasTheme(saved.theme)) this.data.theme = saved.theme;
       if (saved?.dim >= 0 && saved.dim <= 90) this.data.dim = saved.dim;
       if (typeof saved?.motion === "boolean") this.data.motion = saved.motion;
     } catch { /* use the defaults */ }
+    // The DuelPass shows the menu in themes that may still be locked.
+    const preview = new URLSearchParams(location.search).get("preview");
+    if (parent !== window && Object.hasOwn(this.THEMES, preview)) { this.data.theme = preview; this.preview = true; }
     this.show();
   },
   save() {
@@ -60,7 +65,7 @@ Look.load();
 // terms.html changes in a way that matters, and everyone is asked again.
 const Terms = {
   KEY: "dualtrading-terms",
-  VERSION: "2027-01-01",
+  VERSION: "2027-01-01-b", // the second version that day
   agreed() {
     try { return localStorage.getItem(this.KEY) === this.VERSION; } catch { return true; } // can't be remembered, so don't trap anyone
   },

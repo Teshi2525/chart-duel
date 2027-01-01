@@ -1,0 +1,83 @@
+/* The DuelPass page: the stage, and the track of rewards under it. */
+.pass-page { padding-block: 1rem 4rem; }
+.pass-show { display: grid; grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr); gap: 0 clamp(1.5rem, 4vw, 4rem); padding-inline: clamp(1.1rem, 4vw, 3.5rem); }
+.pass-words { display: flex; flex-direction: column; }
+.pass-words h1 { margin: .2rem 0 .4rem; }
+.pass-points { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .45rem; margin: 0 0 .5rem; color: var(--metal); font: 500 1.15rem/1.3 var(--serif); font-variant-numeric: lining-nums; }
+.pass-points strong { font-size: 2rem; font-weight: 500; }
+.pass-points span { margin-left: auto; color: var(--paper-dim); font: 1.02rem/1.3 "Alegreya Sans", sans-serif; }
+.picked { margin-top: auto; padding-block: 1.2rem .3rem; }
+.picked h2 { margin: 0 0 .3rem; font-size: 2.1rem; }
+.picked p { margin: 0 0 .5rem; }
+.picked .button-row { min-height: 3rem; margin-top: 1rem; }
+.picked .button { padding-inline: 1.15rem; }
+
+/* The stage has the colors of the theme it is showing */
+.stage { position: relative; height: clamp(17rem, calc(100vh - 25.5rem), 46rem); overflow: hidden; background: var(--ink); border: 1px solid var(--line); --line: rgb(from var(--metal) r g b / .32); }
+.stage > div:not(.stage-bar) { position: absolute; inset: 0 0 2.6rem; }
+.stage-chart { background: var(--ink); overflow: hidden; }
+.stage-chart > .tv-lightweight-charts { position: relative; z-index: 1; }
+.stage-menu { overflow: hidden; }
+.stage-menu iframe { border: 0; transform-origin: 0 0; display: block; }
+.stage:not([data-view="menu"]) .stage-menu, .stage[data-view="menu"] .stage-chart { visibility: hidden; }
+.stage-black { background: #000; opacity: 0; transition: opacity .65s ease-in-out; pointer-events: none; }
+.stage-black.on { opacity: 1; }
+.stage-bar { position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: 2.6rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-inline: 1rem; }
+.stage-bar button { padding: .2rem 0; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--paper-dim); font: 1.05rem/1.3 "Alegreya Sans", sans-serif; }
+.stage-views { display: flex; gap: 1.3rem; }
+.stage-bar button:hover { color: var(--paper); }
+.stage-bar [aria-pressed="true"] { border-color: var(--metal); color: var(--paper); }
+.stage.pin :is(.stage-chart, .stage-menu) { visibility: hidden; }
+.stage.pin .stage-views { visibility: hidden; }
+.stage-pin { display: none; place-items: center; background: radial-gradient(circle at 50% 42%, var(--ink-3), var(--ink-2) 38%, var(--ink) 72%); perspective: 60rem; }
+.stage.pin .stage-pin { display: grid; grid-template: 100% / 100%; }
+.stage-pin .badge { width: auto; height: 62%; animation: turn-pin 5s ease-in-out infinite alternate; filter: drop-shadow(0 1.4rem 1.6rem #000a); }
+@keyframes turn-pin { from { transform: rotateY(-26deg) rotateX(5deg); } to { transform: rotateY(26deg) rotateX(-4deg); } }
+
+/* The track. Themes hang as banners and badges are pinned to the line. */
+.track { grid-column: 1 / -1; display: flex; align-items: flex-end; margin: 1.1rem calc(-1 * clamp(1.1rem, 4vw, 3.5rem)) 0; padding: .6rem clamp(1.1rem, 4vw, 3.5rem) .8rem; list-style: none; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+.track li { position: relative; flex: 1 0 4.5rem; margin: 0; padding-bottom: 2.3rem; }
+.track li.theme { flex: 2 0 7rem; }
+.track li.last { flex: 2.6 0 8.8rem; }
+.track button { display: grid; gap: .5rem; justify-items: center; width: 100%; padding: 0 .3rem .9rem; border: 0; background: none; text-align: center; }
+.track strong { font: 500 1rem/1.2 var(--serif); color: var(--paper-dim); text-wrap: balance; }
+.track .badge-tier strong { font-size: .88rem; }
+.track .open strong, .track button:is(:hover, [aria-pressed="true"]) strong { color: var(--paper); }
+.banner { display: block; width: 100%; height: 7.4rem; overflow: hidden; border: 1px solid var(--ink-3); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1rem), 50% 100%, 0 calc(100% - 1rem)); background: var(--ink-3); padding: 1px; transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
+.last .banner { height: 9rem; background: var(--metal); padding: 2px; }
+.banner img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 62% 50%; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1rem), 50% 100%, 0 calc(100% - 1rem)); }
+.pinned { display: block; width: 3.5rem; transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
+.pinned .badge { width: 100%; }
+.track li:not(.open) :is(.banner img, .badge) { filter: brightness(.5) saturate(.55); transition: filter .3s; }
+.track button:is(:hover, :focus-visible, [aria-pressed="true"]) :is(.banner img, .badge) { filter: none; }
+.track button:is(:hover, [aria-pressed="true"]) :is(.banner, .pinned) { transform: translateY(-.35rem); }
+.track button[aria-pressed="true"] .banner { background: var(--metal); }
+/* The line, filled up to where you are, and a stud for each tier */
+.track li::before, .track li::after { content: ""; position: absolute; left: 0; width: 100%; bottom: 1.95rem; height: 3px; background: var(--ink-3); }
+.track li::after { width: var(--reach); background: var(--metal); }
+.track li:first-child::before, .track li:first-child::after { left: 50%; }
+.track li:is(:first-child, :last-child)::before { width: 50%; }
+.track .at { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; color: var(--paper-dim); font-size: .92rem; font-variant-numeric: lining-nums; white-space: nowrap; }
+.track .at::before { content: ""; position: absolute; z-index: 1; left: 50%; bottom: 1.62rem; width: .72rem; height: .72rem; margin-left: -.36rem; border: 2px solid var(--ink-3); background: var(--ink); rotate: 45deg; }
+.track .open .at { color: var(--metal); }
+.track .open .at::before { border-color: var(--metal); background: var(--metal); }
+
+.earn { padding: 1.6rem clamp(1.1rem, 4vw, 3.5rem) 0; }
+.earn h2 { margin: .6rem 0 1rem; }
+.earn dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.4rem 2.4rem; margin: 0 0 2rem; }
+.earn dt { color: var(--metal); font: 500 2.1rem/1.1 var(--serif); font-variant-numeric: lining-nums; }
+.earn dd { margin: .3rem 0 0; }
+.earn dd :is(strong, span) { display: block; }
+.earn dd strong { font-weight: 500; font-size: 1.15rem; }
+.earn dd span { color: var(--paper-dim); font-size: 1rem; line-height: 1.35; }
+
+@media (max-width: 56rem) {
+  .pass-show { grid-template-columns: minmax(0, 1fr); }
+  .stage { order: 1; height: min(64vw, 22rem); margin-inline: calc(-1 * clamp(1.1rem, 4vw, 3.5rem)); margin-top: 1rem; border-inline: 0; }
+  .track { order: 2; }
+  .pass-words { display: contents; }
+  .picked { order: 3; margin-top: 0; }
+  .earn dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 34rem) { .stage { height: 84vw; } }
+@media (prefers-reduced-motion: reduce) { .stage-pin .badge { animation: none; } }

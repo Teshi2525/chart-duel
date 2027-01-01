@@ -9,6 +9,9 @@ legend small { font: 1rem/1 "Alegreya Sans", sans-serif; }
 body.trading #painting { display: none; }
 @media (max-width: 60rem) { #painting { display: none; } }
 
+.pace-note { margin: .6rem 0 0; }
+#high-paces { margin-bottom: .6rem; }
+
 /* High stakes */
 #stakes a { border-color: var(--metal); color: var(--metal); }
 .high-room { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 2rem 4rem; align-items: start; }
@@ -70,6 +73,7 @@ tbody tr + tr { border-top: 1px solid var(--line); }
 .standings td { padding-block: .6rem; font-size: 1.15rem; }
 .standings :is(th, td):first-child { width: 4.5rem; padding-left: .9rem; }
 .standings :is(th, td):last-child { padding-right: .9rem; text-align: right; }
+.standings td:nth-child(2) { white-space: normal; }
 .standings .you { background: var(--seal); color: var(--seal-text); font-weight: 700; }
 .awards { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 1.6rem 3rem; margin-block: 2.2rem; }
 .awards p { margin: 0; color: var(--paper-dim); }
@@ -82,6 +86,8 @@ tbody tr + tr { border-top: 1px solid var(--line); }
   .wallet-page, .board-page, .high-room { grid-template-columns: minmax(0, 1fr); }
   .wallet-page #piggy { max-width: 24rem; grid-row: 2; }
   .standings { padding: 1.2rem .8rem; }
+  .standings :is(th, td) { padding-right: .7rem; }
+  .standings :is(th, td):first-child { width: 3.6rem; padding-left: .6rem; }
 }
 @media (max-width: 34rem) {
   .tables { padding: 1.2rem 1.1rem; }

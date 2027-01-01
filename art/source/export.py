@@ -5,7 +5,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.dirname(HERE)
 os.chdir(HERE)
 BACKS = {"space": "space-back", "samurai": "samurai-back", "wallstreet": "wall-back", "anime": "anime-back", "pirate": "sea-back", "ink": "koi-still"}
-PARTS = {"space-astronaut": ("astronaut-final", 1100), "samurai-figure": ("samurai-final", 950), "wallstreet-yacht": ("yacht-final", 1600),
+PARTS = {"space-astronaut": ("astronaut-final", 1100), "samurai-figure": ("samurai-final", 950), "samurai-victor": ("samurai-win-final", 1300), "wallstreet-yacht": ("yacht-final", 1600),
          "anime-friends": ("girls-final", 1250), "pirate-ship": ("ship-final", 1300), "pirate-waves": ("sea-front", 2000), "wallstreet-bill": ("bill-final", 150)}
 # left, top and width out of 100, and degrees of turn: keep these the same as SCENES in js/scenes.js
 PLACES = {"ink": [], "space": [("space-astronaut", 40, 15, 45, 8)], "samurai": [("samurai-figure", 37.5, 7.5, 50, 0)], "wallstreet": [("wallstreet-yacht", 27.5, 35, 70, 0)],

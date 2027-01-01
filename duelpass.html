@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DuelPass: DualTrading</title>
+  <script src="js/pass.js"></script>
+  <script src="js/look.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Michroma&family=Mochiy+Pop+One&family=Pirata+One&display=swap&text=YouWinTryAgain%20It%27sTie">
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/terminal.css">
+  <link rel="stylesheet" href="css/finish.css">
+  <link rel="stylesheet" href="css/duelpass.css">
+  <script src="js/site.js" defer></script>
+  <script src="js/scenes.js" defer></script>
+  <script src="js/sound.js" defer></script>
+  <script src="js/music.js" defer></script>
+  <!-- The integrity value makes the browser reject this file if it is ever altered. -->
+  <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
+          integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
+          crossorigin="anonymous" defer></script>
+  <script src="js/market.js" defer></script>
+  <script src="js/chart.js" defer></script>
+  <script src="js/drawings.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/badges.js" defer></script>
+  <script src="js/koi.js" defer></script>
+  <script src="js/brackets.js" defer></script>
+  <script src="js/finish.js" defer></script>
+  <script src="js/duelpass.js" defer></script>
+</head>
+<body data-page="duelpass">
+  <div id="page-scene" aria-hidden="true"></div>
+  <div id="site-header"></div>
+
+  <main class="pass-page">
+    <div class="pass-show" id="show">
+      <section class="pass-words" aria-label="Your progress">
+        <h1>DuelPass</h1>
+        <p class="pass-points"><strong id="points" class="number"></strong> DP <span id="to-go"></span></p>
+        <div class="pass-bar" aria-hidden="true"><i id="fill"></i></div>
+        <div class="picked" aria-live="polite">
+          <h2 id="picked-name"></h2>
+          <p id="picked-about"></p>
+          <p id="picked-state" class="muted"></p>
+          <p class="button-row" id="picked-buttons"></p>
+        </div>
+      </section>
+
+      <section class="stage" id="stage" aria-label="Preview">
+        <div class="stage-chart"></div>
+        <div class="stage-menu" inert></div>
+        <div class="stage-pin"></div>
+        <div class="stage-black"></div>
+        <div class="stage-bar">
+          <span class="stage-views" role="group" aria-label="What to preview">
+            <button type="button" id="see-chart">On your chart</button>
+            <button type="button" id="see-menu">On the menu</button>
+          </span>
+          <button type="button" id="stage-sound"></button>
+        </div>
+      </section>
+
+      <ol class="track" id="track" aria-label="Rewards"></ol>
+    </div>
+
+    <section class="earn" aria-labelledby="earn-title">
+      <h2 id="earn-title">Earn DualPoints</h2>
+      <dl id="earn"></dl>
+      <p><a class="button red big" href="play.html">Play a match</a></p>
+    </section>
+  </main>
+
+  <div id="finish-demo" hidden></div>
+  <div id="site-footer"></div>
+</body>
+</html>

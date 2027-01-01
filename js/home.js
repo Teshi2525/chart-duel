@@ -33,11 +33,11 @@ function enter(x, y) {
   Sound.enter();
   history.replaceState(null, "", "#menu");
   document.body.classList.add("leaving");
-  if (calm) { openMenu(); return; }
+  if (calm) { showMainMenu(); return; }
   painting.ripple(x, y, 1.6);
   painting.speed = 1.5;
   setTimeout(() => spillInk(spill, x, y, getComputedStyle(document.documentElement).getPropertyValue("--ink").trim(), 1.9, () => {
-    openMenu();
+    showMainMenu();
     painting.speed = 1.1;
     spill.style.transition = "opacity 2.2s ease-in";
     requestAnimationFrame(() => { spill.style.opacity = 0; });
@@ -47,7 +47,7 @@ function enter(x, y) {
 }
 
 // The dark side of the page.
-function openMenu() {
+function showMainMenu() {
   gate.hidden = document.getElementById("title").hidden = true;
   menu.hidden = false;
   document.body.classList.add("night");
@@ -75,10 +75,10 @@ addEventListener("resize", () => { if (!menu.hidden) placeKoi(); });
 
 // Coming back from another page goes straight to the menu. Browsers block
 // sound until the first click, so the music waits for one.
-if (location.hash === "#menu" && Terms.agreed()) {
+if ((location.hash === "#menu" || Look.preview) && Terms.agreed()) {
   painting.ringDrawn = 1;
   painting.began -= 5000;
-  openMenu();
+  showMainMenu();
   document.addEventListener("pointerdown", () => Sound.startMusic(), { once: true });
 }
 
@@ -87,6 +87,7 @@ if (location.hash === "#menu" && Terms.agreed()) {
 function fillRecords() {
   const { stats } = Wallet.read();
   document.getElementById("now-theme").textContent = Look.THEMES[Look.data.theme].label;
+  document.getElementById("pass-points").textContent = `${Pass.data.points.toLocaleString("en-US")} DP`;
   document.getElementById("wins").textContent = stats.wins;
   document.getElementById("wins-word").textContent = stats.wins === 1 ? "win" : "wins";
   document.getElementById("streak").textContent = stats.streak > 1 ? `${stats.streak} in a row` : stats.bestStreak > 1 ? `Best run: ${stats.bestStreak}` : "No streak yet";
@@ -104,6 +105,9 @@ function fillRecords() {
       const part = document.createElement("span");
       part.className = name;
       part.textContent = text;
+      if (name === "who" && row.you) {
+        part.append(" (you)");
+      }
       item.append(part);
     }
     return item;
@@ -129,6 +133,8 @@ addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   // The theme may have been changed since this page was drawn.
   const drawn = Look.data.theme;
+  Pass.load();
+  Profile.load();
   Look.load();
   if (Look.data.theme !== drawn) { location.reload(); return; }
   menu.classList.remove("going");
@@ -136,6 +142,7 @@ addEventListener("pageshow", (event) => {
   Wallet.show();
   piggy?.set(Wallet.read().balance);
   fillRecords();
+  fillProfile();
 });
 
 // ---------- Sound switch ----------
