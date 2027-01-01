@@ -48,12 +48,11 @@ npx wrangler@4 deploy
 
 The first time on a new account, it asks for a name for your `workers.dev` address. Ours is `dualtrading`. It then prints the address, which can take a few minutes to start working. Open `/api/health` there twice, a few seconds apart. It's ready when it says `"prices":true`.
 
-To switch on the private checkout, change `CASH_MODE` to `test` in `wrangler.jsonc`, then run these. The first two ask you to type a code, which Cloudflare keeps secret.
+The private checkout is on, with `CASH_MODE` as `test` in `wrangler.jsonc`, or `off` to close it. Nobody can get in until both codes are set. Each of these asks you to type a code, which Cloudflare keeps secret, and starts using it straight away. They need at least 8 characters and have to be different.
 
 ```bash
 npx wrangler@4 secret put CASH_CODE
 npx wrangler@4 secret put OWNER_CODE
-npx wrangler@4 deploy
 ```
 
 - Every `deploy` restarts the server, which calls off any evaluation that's running and gives the fees back. Do it when nobody is trading

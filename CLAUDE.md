@@ -91,7 +91,7 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 
 ## Server
 
-`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices, scoring and a private checkout, in plain JavaScript with nothing to install. It runs in Node.js, or on Cloudflare from `server/cloudflare/`. It's live on Cloudflare at https://dualtrading.dualtrading.workers.dev since January 2, 2027, with the private checkout switched off.
+`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices, scoring and a private checkout, in plain JavaScript with nothing to install. It runs in Node.js, or on Cloudflare from `server/cloudflare/`. It's live on Cloudflare at https://dualtrading.dualtrading.workers.dev since January 2, 2027, with the private checkout switched on for test money. Its two codes are set with `wrangler secret put`, by the owner only.
 
 **On Cloudflare** the website comes along, already switched to it, and the README has the steps. `app.js` is shared by both ways of running it, so keep anything that only works in Node.js in `main.js`, `file.js` or `website.js`.
 
