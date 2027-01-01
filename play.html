@@ -30,6 +30,7 @@
   <script src="js/desk.js" defer></script>
   <script src="js/terminal.js" defer></script>
   <script src="js/play.js" defer></script>
+  <script src="js/highstakes.js" defer></script>
 </head>
 <body data-page="play">
   <div id="page-scene" aria-hidden="true"></div>
@@ -56,6 +57,71 @@
           <button class="button secondary" type="button" id="free-chart">Practice chart, no timer</button>
         </p>
       </form>
+    </section>
+
+    <section id="high-room" hidden>
+      <h1>High stakes</h1>
+      <p class="lead">Any amount over $100. Say the most you'd play for and how low you'd go. You play for the highest amount you both accept.</p>
+      <div class="high-room">
+        <div>
+          <form id="high-form" novalidate>
+            <fieldset>
+              <legend><label for="high-most">The most I'd play for</label></legend>
+              <div class="amount-row">
+                <span class="amount">$<input type="number" id="high-most" min="101" step="1" inputmode="numeric"></span>
+                <span id="high-quick">
+                  <button type="button" class="chip" data-amount="150">$150</button>
+                  <button type="button" class="chip" data-amount="250">$250</button>
+                  <button type="button" class="chip" data-amount="500">$500</button>
+                  <button type="button" class="chip" data-amount="1000">$1,000</button>
+                </span>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Would you play for less?</legend>
+              <div class="choices">
+                <label><input type="radio" name="flexible" value="no">Only this amount</label>
+                <label><input type="radio" name="flexible" value="yes" checked>I'd go lower</label>
+              </div>
+              <p class="amount-row" id="high-least-row"><label for="high-least">Down to</label> <span class="amount small">$<input type="number" id="high-least" min="101" step="1" inputmode="numeric"></span></p>
+            </fieldset>
+            <fieldset>
+              <legend>Match length</legend>
+              <div class="choices" id="high-lengths"></div>
+            </fieldset>
+            <p id="high-summary" aria-live="polite"></p>
+            <p><span id="high-error" class="error" role="alert"></span> <a id="high-wallet" href="wallet.html" hidden>Add demo credits</a></p>
+            <p class="button-row">
+              <button class="button red big" type="submit" id="high-post">Put my offer up</button>
+              <a class="button secondary" href="#">Back to $100 and under</a>
+            </p>
+          </form>
+          <div id="high-posted" class="panel" hidden>
+            <p class="label">Your offer is up</p>
+            <p class="posted number" id="high-posted-text"></p>
+            <p role="status">Waiting for someone to take it. Nothing leaves your wallet until you agree.</p>
+            <button type="button" class="button secondary" id="high-cancel">Take it down</button>
+          </div>
+        </div>
+        <section class="panel tables" aria-labelledby="high-waiting">
+          <h2 id="high-waiting">Waiting now</h2>
+          <ul id="high-list"></ul>
+          <p class="muted">Everyone here is a practice bot, and the money is pretend.</p>
+        </section>
+      </div>
+      <dialog id="deal" class="deal" aria-labelledby="deal-title">
+        <h2 id="deal-title"></h2>
+        <dl>
+          <div><dt>You each put in</dt><dd id="deal-stake"></dd></div>
+          <div><dt>Winner takes</dt><dd id="deal-pot"></dd></div>
+          <div><dt>Left in your wallet if you lose</dt><dd id="deal-left"></dd></div>
+          <div><dt>Match length</dt><dd id="deal-length"></dd></div>
+        </dl>
+        <p class="button-row">
+          <button type="button" class="button red" id="deal-yes">Agree and start</button>
+          <button type="button" class="button secondary" id="deal-no">Not this one</button>
+        </p>
+      </dialog>
     </section>
 
     <section id="match" class="terminal" hidden>
