@@ -91,7 +91,7 @@ export function profile() {
       class: 'btn',
       onclick: async () => {
         try { await api('logout', {}); } catch (e) { toast(e.message); return; }
-        S.user = null; S.waiting = null; S.match = null;
+        S.user = null; S.results.clear();
         dialog.close(); renderAccount(); reconnect();
       },
     }, 'Sign out')));

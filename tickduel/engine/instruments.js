@@ -9,13 +9,14 @@ export const SYMBOLS = Object.keys(INSTRUMENTS);
 
 export const RULES = {
   sizes: [2, 4, 6],
-  minutes: [5, 10, 15, 30, 60],
+  minutes: [0.5, 1, 5, 10, 15, 30, 60],
   practiceMinutes: [1, 5, 15],
   starts: ['now', 'tokyo', 'london', 'newyork'],
   minStake: 10_00,
   maxStake: 50_000_00,
   startingEquity: 50_000_00,
   maxContracts: 5,
+  maxSeats: 6, // matches and waiting seats one person can have at once, practice included
   feeRate: 0.05,
   countdownMs: 6000,
   watchDelayMs: 30_000, // spectators see trades this late, so nobody can pass a rival's trades to a player

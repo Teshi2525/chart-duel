@@ -4,7 +4,7 @@ a.btn { display: inline-block; color: var(--text); text-decoration: none; text-a
 .nav a:hover { color: var(--text); background: var(--panel); }
 .nav a[aria-current] { color: var(--text); background: var(--raise); }
 .nav .num { background: var(--volt); color: var(--ink); border-radius: 6px; padding: 1px 6px; font-size: .8rem; font-weight: 700; margin-left: 3px; }
-.in-match .nav { display: none; }
+@media (max-width: 720px) { .in-match .nav { display: none; } }
 .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 
 #games, #watch { padding: clamp(18px, 2.6vw, 36px) clamp(16px, 3vw, 48px) 60px; max-width: 1700px; margin: auto; }

@@ -1,11 +1,12 @@
 import { $, toast } from './dom.js';
-import { S, applyPrices } from './state.js';
+import { S, applyPrices, setFeed } from './state.js';
 import { connect } from './net.js';
 import { play, soundOn, toggleSound } from './sound.js';
 import { renderAccount } from './account.js';
 import { renderSlip, renderFloor, renderLeaders, renderTape, tickOpens } from './lobby.js';
-import { startMatch, onGo, onState, onFill, onEmote, onResult, paint, frame, leaveMatch } from './match.js';
+import { onMatch, onGo, onState, onFill, onEmote, onResult, paint, frame, dropMatch } from './match.js';
 import { showPage } from './nav.js';
+import { drawDock, tickDock } from './dock.js';
 import { renderGames, tickGames } from './games.js';
 import { onWatch, onWatchState, onWatchResult, onWatchGone, paintWatch, watchFrame } from './watch.js';
 import { drawHero } from './chart.js';
@@ -14,21 +15,12 @@ import { loadPrefs } from './prefs.js';
 import { calm } from './fx.js';
 
 let wins = null;
-let awaitingSeat = false;
+const drawSeats = () => { renderSlip(); renderFloor(); renderGames(); drawDock(); };
 
 const on = {
   hello(m) {
-    Object.assign(S, { rules: m.rules, inst: m.instruments, candles: m.candles, user: m.user, skew: m.now - Date.now() });
-    for (const [s, c] of Object.entries(m.candles)) S.prices[s] = c.at(-1)[4];
-    // If the server still has our seat it says so right after the lobby message.
-    awaitingSeat = true;
-    setTimeout(() => {
-      if (!awaitingSeat) return;
-      awaitingSeat = false;
-      if (S.match) { leaveMatch(); toast('That match ended while you were away. Your balance is up to date.'); }
-      if (S.waiting) S.waiting = null;
-      renderSlip();
-    }, 1200);
+    Object.assign(S, { rules: m.rules, inst: m.instruments, user: m.user });
+    setFeed('main', m);
     renderAccount(); renderTape(); renderSlip(); showPage(); loadPrefs();
   },
   lobby(m) {
@@ -37,17 +29,29 @@ const on = {
     if (sig !== wins) { wins = sig; renderLeaders(); }
     renderFloor(); renderGames(); tickOpens();
   },
-  px(m) { applyPrices(m); if (S.match) paint(); else { renderTape(); paintWatch(); paintStudio(); } },
+  feed(m) { setFeed(m.feed, m); },
+  px(m) { applyPrices(m); if ((m.feed ?? 'main') !== S.feed) return; if (S.match) paint(); else { renderTape(); paintWatch(); paintStudio(); } },
   user(m) { S.user = m.user; renderAccount(); },
-  waiting(m) {
-    awaitingSeat = false;
-    if (S.waiting && m.room.players.length > S.waiting.players.length) play('lead');
-    S.waiting = m.room; renderSlip(); renderFloor(); renderGames();
+  /** Every seat you have, sent after each connect. Anything else this page still shows is over. */
+  seats(m) {
+    const gone = [...S.matches.values()].filter((x) => x.feed === 'main' && !m.matches.some((y) => y.id === x.id));
+    for (const x of gone) dropMatch(x.id);
+    if (gone.length) toast('A match ended while you were away. Your balance is up to date.');
+    for (const [id, r] of S.rooms) if (!r.feed) S.rooms.delete(id);
+    for (const r of m.rooms) S.rooms.set(r.id, r);
+    for (const x of m.matches) onMatch({ ...x, resumed: true });
+    drawSeats();
   },
-  left(m) { S.waiting = null; renderSlip(); renderFloor(); renderGames(); toast(m.reason ?? 'Seat given up. Your stake is back in your balance.'); },
-  match(m) { awaitingSeat = false; $('#dialog').close(); startMatch(m); },
+  waiting({ room }) {
+    const old = S.rooms.get(room.id);
+    if (!old) S.adding = false; else if (room.players.length > old.players.length) play('lead');
+    S.rooms.set(room.id, room);
+    drawSeats();
+  },
+  left(m) { S.rooms.delete(m.id); if (S.matches.has(m.id)) dropMatch(m.id); drawSeats(); toast(m.reason ?? 'Seat given up. Your stake is back in your balance.'); },
+  match(m) { onMatch(m); drawSeats(); },
   go: onGo, state: onState, fill: onFill, emote: onEmote,
-  result(m) { onResult(m); S.waiting = null; renderSlip(); renderFloor(); renderTape(); },
+  result(m) { onResult(m); renderSlip(); renderFloor(); renderTape(); },
   watch: onWatch, watchState: onWatchState, watchResult: onWatchResult, watchGone: onWatchGone,
   error(m) { toast(m.error); },
   offline() { toast('Connection lost. Reconnecting…'); },
@@ -63,7 +67,7 @@ function drawSound() {
 sound.onclick = () => { toggleSound(); drawSound(); };
 drawSound();
 renderAccount();
-setInterval(() => { tickOpens(); tickGames(); }, 1000);
+setInterval(() => { tickOpens(); tickGames(); tickDock(); }, 500);
 
 let heroAt = 0;
 (function loop(t) {

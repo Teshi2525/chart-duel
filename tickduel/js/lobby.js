@@ -1,4 +1,4 @@
-import { $, h, money, pnlText, tone, clock, toast, QUICK_STAKES } from './dom.js';
+import { $, h, money, pnlText, tone, lengthText, clock, toast, QUICK_STAKES } from './dom.js';
 import { S, saveSlip, serverNow, fmtPrice } from './state.js';
 import { say, api, friends } from './net.js';
 import { inviteFriend, inviteBox } from './friends.js';
@@ -15,13 +15,14 @@ function send(msg) {
   if (!say(msg)) toast('Reconnecting. Try again in a moment.');
 }
 export const joinMatch = (cfg) => send({ t: 'join', cfg });
-export const giveUpSeat = () => send({ t: 'leave' });
+export const giveUpSeat = (id) => send({ t: 'leave', id });
+export function showSeats() { S.adding = false; renderSlip(); }
 export const practice = (minutes) => send({ t: 'practice', minutes });
 
 export function renderSlip() {
   const box = $('#slip');
   if (!S.rules) return;
-  if (S.waiting) return renderWaiting(box);
+  if (S.rooms.size && !S.adding) return renderWaiting(box);
   const s = S.slip;
   const set = (k, v) => () => { s[k] = v; saveSlip(); play('chip'); renderSlip(); $(`[data-k="${k}-${v}"]`, box)?.focus({ preventScroll: true }); };
   const seg = (k, legend, opts) => h('fieldset', {}, h('legend', {}, legend), h('div', { class: 'seg' }, opts.map(([v, label, sub]) =>
@@ -37,11 +38,12 @@ export function renderSlip() {
     oninput: () => { s.stake = Number(input.value); saveSlip(); sums(); for (const c of box.querySelectorAll('.stakes button')) c.setAttribute('aria-pressed', String(Number(c.dataset.v) === s.stake)); } });
   sums();
   box.replaceChildren(...[
+    S.rooms.size > 0 && h('button', { class: 'btn seats-back', onclick: showSeats }, `← ${S.rooms.size === 1 ? 'Your waiting seat' : `Your ${S.rooms.size} waiting seats`}`),
     seg('size', 'Match', S.rules.sizes.map((n) => [n, sizeName(n)])),
     h('fieldset', {}, h('legend', {}, 'Your stake'),
       h('div', { class: 'seg stakes' }, QUICK_STAKES.map((d) => h('button', { 'aria-pressed': String(s.stake === d), 'data-v': d, 'data-k': `stake-${d}`, onclick: set('stake', d) }, money(d * 100)))),
       h('div', { class: 'stake-row' }, h('span', { class: 'num' }, '$'), input)),
-    seg('minutes', 'Length', S.rules.minutes.map((m) => [m, `${m} min`])),
+    seg('minutes', 'Length', S.rules.minutes.map((m) => [m, lengthText(m)])),
     seg('start', 'Starts', [['now', 'Now', h('small', {}, 'when full')], ...S.rules.starts.filter((k) => k !== 'now').map((k) => [k, OPEN[k], h('small', { class: 'num', 'data-open': k })])]),
     h('div', { class: 'pot' }, h('div', {}, h('span', { class: 'mute' }, 'Winner gets'), win), sub),
     h('button', { class: 'play', onclick: (e) => {
@@ -56,42 +58,46 @@ export function renderSlip() {
 }
 
 function renderWaiting(box) {
-  const r = S.waiting;
+  const typed = $('.invite input', box) === document.activeElement;
+  box.replaceChildren(...[...S.rooms.values()].map(waitingSeat),
+    h('button', { class: 'btn another', onclick: () => { S.adding = true; renderSlip(); } }, 'Play another match meanwhile'));
+  if (typed) $('.invite input', box)?.select();
+  tickOpens();
+}
+function waitingSeat(r) {
   const free = r.size - r.players.length;
-  const link = friends?.link;
-  box.replaceChildren(h('div', { class: 'wait' },
+  const link = friends?.link(r.id), visit = friends?.isVisit(r.id);
+  return h('div', { class: `wait ${S.rooms.size > 1 ? 'small' : ''}` },
     h('div', { class: 'radar' }, h('span', {}, `${r.players.length}/${r.size}`)),
-    h('h2', {}, r.startsAt ? `${OPEN[r.start]} seat booked` : link ? 'Waiting for your friend' : friends?.remote ? 'You are in' : 'Finding opponents'),
+    h('h2', {}, r.startsAt ? `${OPEN[r.start]} seat booked` : link ? 'Waiting for your friend' : visit ? 'You are in' : 'Finding opponents'),
     r.startsAt
       ? h('p', {}, 'Starts in ', h('b', { class: 'num', 'data-open': r.start }), '. Keep this page open.')
-      : link ? inviteBox() : friends?.remote ? h('p', { class: 'mute' }, 'The match starts when every seat is taken. Keep this page open.') : h('p', { class: 'mute' }, 'Your seat is listed in the lobby. The match starts the moment it fills.'),
-    h('p', { style: 'margin-top:8px' }, `${money(r.stake)} stake, ${r.minutes} min, winner gets up to ${money(prizeOf(r.stake, r.size))}`),
+      : link ? inviteBox(r.id, link) : visit ? h('p', { class: 'mute' }, 'The match starts when every seat is taken. Keep this page open.') : h('p', { class: 'mute' }, 'Your seat is listed in the lobby. The match starts the moment it fills.'),
+    h('p', { style: 'margin-top:8px' }, `${money(r.stake)} stake, ${lengthText(r.minutes)}, winner gets up to ${money(prizeOf(r.stake, r.size))}`),
     h('div', { class: 'seats' }, r.players.map((p) => h('span', {}, p)), Array.from({ length: free }, () => h('span', { class: 'free' }, 'Open seat'))),
-    h('button', { class: 'btn', onclick: giveUpSeat }, 'Leave and get my stake back')));
-  tickOpens();
+    h('button', { class: 'btn', onclick: () => giveUpSeat(r.id) }, 'Leave and get my stake back'));
 }
 
 let shownRooms = '';
 export function renderFloor() {
   const l = S.lobby;
   if (!l || !S.rules) return;
-  const mine = S.waiting?.id;
-  const sig = JSON.stringify([l.rooms, mine]);
+  const sig = JSON.stringify([l.rooms, [...S.rooms.keys()]]);
   if (sig !== shownRooms) {
     shownRooms = sig;
-    const rooms = l.rooms.filter((r) => r.id !== mine && r.players.length < r.size).sort((a, b) => b.stake - a.stake);
+    const rooms = l.rooms.filter((r) => !S.rooms.has(r.id) && r.players.length < r.size).sort((a, b) => b.stake - a.stake);
     $('#rooms').replaceChildren(...(rooms.length ? rooms.map((r) => h('div', { class: 'room' },
-      h('div', {}, h('b', {}, `${r.players.join(', ')} ${r.players.length > 1 ? 'are' : 'is'} waiting`), h('small', {}, `${sizeName(r.size)}, ${r.minutes} min, ${r.startsAt ? `${OPEN[r.start]} open` : 'starts when full'}`)),
+      h('div', {}, h('b', {}, `${r.players.join(', ')} ${r.players.length > 1 ? 'are' : 'is'} waiting`), h('small', {}, `${sizeName(r.size)}, ${lengthText(r.minutes)}, ${r.startsAt ? `${OPEN[r.start]} open` : 'starts when full'}`)),
       h('span', { class: 'prize' }, money(prizeOf(r.stake, r.size))),
-      h('button', { class: 'btn volt', disabled: !!mine, onclick: () => joinMatch({ roomId: r.id }) }, `Join for ${money(r.stake)}`)))
-      : [h('p', { class: 'empty' }, mine ? 'Yours is the only open seat right now.' : 'No one is waiting right now. Open the first seat, or warm up against the bot.')]));
+      h('button', { class: 'btn volt', onclick: () => joinMatch({ roomId: r.id }) }, `Join for ${money(r.stake)}`)))
+      : [h('p', { class: 'empty' }, S.rooms.size ? 'Yours is the only open seat right now.' : 'No one is waiting right now. Open the first seat, or warm up against the bot.')]));
   }
   $('#live').replaceChildren(...(l.live.length ? l.live.map((m) => h('div', { class: 'duel' },
     [...m.players].sort((a, b) => b.pnl - a.pnl).map((p) => h('p', {}, h('b', {}, p.name), h('span', { class: `num ${tone(p.pnl)}` }, pnlText(p.pnl)))),
     h('small', {}, `${money(m.stake * m.players.length)} pot, ${clock(Math.min(m.left, m.minutes * 60000))} left`)))
     : [h('p', { class: 'empty' }, 'No matches running.')]));
   $('#wins').replaceChildren(...(l.wins.length ? l.wins.slice(0, 6).map((w) => h('div', { class: 'win' },
-    h('p', {}, h('b', {}, w.name), h('b', { class: 'num up' }, money(w.payout))), h('small', {}, `${pnlText(w.pnl)} P&L in ${w.minutes} min`)))
+    h('p', {}, h('b', {}, w.name), h('b', { class: 'num up' }, money(w.payout))), h('small', {}, `${pnlText(w.pnl)} P&L in ${lengthText(w.minutes)}`)))
     : [h('p', { class: 'empty' }, 'The first winner will show up here.')]));
 }
 

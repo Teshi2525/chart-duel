@@ -1,27 +1,62 @@
-import { $, h, money, pnlText, tone, clock, toast } from './dom.js';
-import { S, fmtPrice, serverNow } from './state.js';
+import { $, h, money, pnlText, tone, lengthText, clock, toast } from './dom.js';
+import { S, fmtPrice, feeds, useFeed } from './state.js';
 import { say, friends } from './net.js';
 import { play } from './sound.js';
 import { burst, shake, fly, callout, confetti, countUp } from './fx.js';
 import { drawRace } from './chart.js';
 import { Chart } from './tvchart.js';
 import { joinMatch, practice } from './lobby.js';
+import { drawDock } from './dock.js';
 import { showPage } from './nav.js';
 
 const COLORS = ['#a67bff', '#ff9d4d', '#4db8ff', '#ff6fc8', '#f5f2ff'];
 const root = $('#match'), overlay = $('#overlay');
-let ui, chart, qty = 1, view = null, lead = 0, lastSecond = null;
+let ui, chart, qty = 1, lastSecond = null, showing = null; // showing: 'versus' or 'result', whatever covers the screen
 
-export function startMatch(m) {
-  const resumed = S.match?.id === m.id;
-  S.match = { ...m, goAt: performance.now() + m.goIn, endsAt: performance.now() + m.endsIn, live: m.goIn <= 0 };
-  S.waiting = null;
-  if (!resumed) { view = null; lead = 0; lastSecond = null; }
+export const against = (m) => { const names = m.players.filter((_, i) => i !== m.you).map((p) => p.name); return names.length > 2 ? `${names.length} players` : names.join(' and '); };
+function cover(kind, el) { showing = kind; overlay.replaceChildren(el); overlay.hidden = false; }
+function uncover() { showing = null; overlay.hidden = true; }
+
+/** A match of yours started, or is still running after a reconnect. It opens by itself unless you are busy in another one. */
+export function onMatch(m) {
+  const old = S.matches.get(m.id), now = performance.now();
+  S.rooms.delete(m.from);
+  const game = Object.assign(old ?? { view: null, lead: 0, fills: [] }, m, { feed: m.feed ?? 'main', goAt: now + m.goIn, endsAt: now + m.endsIn, live: m.goIn <= 0 });
+  S.matches.set(m.id, game);
+  if (old || m.resumed) return showPage();
+  if (S.match || showing === 'result') { play('lead'); toast(`Your match against ${against(m)} is starting. Open it above.`); drawDock(); return; }
+  $('#dialog').close();
+  location.hash = `#/match/${m.id}`;
+}
+
+/** Puts one of your matches on the screen. The others keep running. */
+export function enterMatch(id) {
+  if (S.match?.id === id && ui) return;
+  exitMatch();
+  const m = S.match = S.matches.get(id);
+  lastSecond = null;
+  useFeed(m.feed);
   document.body.classList.add('in-match');
+  build();
+  chart.fills = m.fills;
+  if (m.view) drawState();
+  if (!m.live) versus();
+}
+/** Takes the match off the screen. It goes on without you watching. */
+export function exitMatch() {
+  if (!S.match) return;
+  chart?.destroy();
+  S.match = null; ui = null; chart = null;
+  document.body.classList.remove('in-match', 'final');
+  if (showing === 'versus') uncover();
+  useFeed('main');
+}
+/** Forgets a match that is over, and goes back to the page you came from. */
+export function dropMatch(id) {
+  S.matches.delete(id);
+  if (S.match?.id === id || location.hash === `#/match/${id}`) history.replaceState(null, '', S.match?.back ?? '#/');
+  if (S.match?.id === id) exitMatch();
   showPage();
-  scrollTo(0, 0);
-  if (!resumed || !ui) build();
-  if (S.match.live) { overlay.hidden = true; } else if (!resumed) versus();
 }
 
 function build() {
@@ -52,7 +87,7 @@ function build() {
         ui.qty = h('div', { class: 'qty', role: 'group', 'aria-label': 'Contracts' }, [1, 2, 3, 4, 5].map((n) => h('button', { 'aria-label': `${n} contracts`, onclick: () => setQty(n) }, n))),
         h('div', { class: 'sides' }, buy, sell),
         ui.close = h('button', { class: 'btn flat', onclick: close }, 'Close position'),
-        h('div', { class: 'emotes' }, S.rules.emotes.map((e) => h('button', { 'aria-label': `Send ${e}`, onclick: () => say({ t: 'emote', emoji: e }) }, e))),
+        h('div', { class: 'emotes' }, S.rules.emotes.map((e) => h('button', { 'aria-label': `Send ${e}`, onclick: () => say({ t: 'emote', id: m.id, emoji: e }) }, e))),
         h('p', { class: 'keys' }, h('kbd', {}, 'B'), ' buy  ', h('kbd', {}, 'S'), ' sell  ', h('kbd', {}, 'C'), ' close  ', h('kbd', {}, '1–5'), ' size'))));
   chart = new Chart(host);
   setQty(qty);
@@ -65,8 +100,8 @@ function pick(s) {
   paint();
 }
 function setQty(n) { qty = n; [...ui.qty.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i + 1 === n))); }
-function order(side) { if (!say({ t: 'order', symbol: chart.symbol, side, qty })) toast('Reconnecting. That order was not sent.'); }
-function close() { if (!say({ t: 'close', symbol: chart.symbol })) toast('Reconnecting. That order was not sent.'); }
+function order(side) { if (!say({ t: 'order', id: S.match.id, symbol: chart.symbol, side, qty })) toast('Reconnecting. That order was not sent.'); }
+function close() { if (!say({ t: 'close', id: S.match.id, symbol: chart.symbol })) toast('Reconnecting. That order was not sent.'); }
 
 addEventListener('keydown', (e) => {
   if (!S.match?.live || !overlay.hidden || $('#dialog').open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, select, textarea, .tvd, .pop')) return;
@@ -77,6 +112,7 @@ addEventListener('keydown', (e) => {
 /** Redraws prices and the order pad. Called on every price tick. */
 export function paint() {
   if (!S.match || !ui) return;
+  const { view } = S.match;
   const sym = chart.symbol, px = S.prices[sym];
   for (const [s, t] of Object.entries(ui.tabs)) {
     t.px.textContent = fmtPrice(s, S.prices[s]);
@@ -96,37 +132,47 @@ export function paint() {
 }
 
 export function onGo(m) {
-  if (!S.match) return;
-  S.match.live = true;
-  S.match.endsAt = performance.now() + m.endsIn;
-  overlay.hidden = true;
+  const game = S.matches.get(m.id);
+  if (!game) return;
+  game.live = true;
+  game.endsAt = performance.now() + m.endsIn;
   play('bell');
+  drawDock();
+  if (game !== S.match) return toast(`Trade! Your match against ${against(game)} has started.`);
+  if (showing === 'versus') uncover();
   callout('Trade!', 'up');
   paint();
 }
 
 export function onState(m) {
-  if (!S.match || !ui) return;
-  view = m;
-  S.match.endsAt = performance.now() + m.left;
-  const me = m.pnls[S.match.you];
-  const best = Math.max(...m.pnls.filter((_, i) => i !== S.match.you));
+  const game = S.matches.get(m.id);
+  if (!game) return;
+  game.view = m;
+  game.endsAt = performance.now() + m.left;
+  if (game === S.match && ui) drawState();
+}
+function drawState() {
+  const game = S.match, m = game.view;
+  const me = m.pnls[game.you];
+  const best = Math.max(...m.pnls.filter((_, i) => i !== game.you));
   ui.mine.textContent = pnlText(me);
   ui.mine.className = `pnl ${tone(me)}`;
   for (const [i, el] of Object.entries(ui.rivals)) { el.textContent = pnlText(m.pnls[i]); el.classList.remove('up', 'down'); if (m.pnls[i]) el.classList.add(tone(m.pnls[i])); }
   ui.tug.style.transform = `scaleX(${0.5 + 0.48 * Math.tanh((me - best) / 150000)})`;
   // A lead has to clear $25 before it is called, so a flickering tie stays quiet.
-  const now = me - best > 2500 && m.trades ? 1 : best - me > 2500 ? -1 : lead;
-  if (now !== lead) {
+  const now = me - best > 2500 && m.trades ? 1 : best - me > 2500 ? -1 : game.lead;
+  if (now !== game.lead) {
     if (now > 0) { callout('You lead', 'up'); play('lead'); } else { callout('Overtaken', 'down'); play('behind'); }
-    lead = now;
+    game.lead = now;
   }
   paint();
 }
 
 export function onFill(m) {
-  if (!chart) return;
-  chart.fills.push({ ...m, at: serverNow() });
+  const game = S.matches.get(m.id);
+  if (!game) return;
+  game.fills.push({ ...m, at: Date.now() + (feeds[game.feed] ?? feeds.main).skew });
+  if (game !== S.match || !ui) return;
   const btn = m.close ? ui.close : m.side > 0 ? ui.buy : ui.sell;
   const color = m.side > 0 ? '#2ee6a6' : '#ff5c77';
   play(m.side > 0 ? 'buy' : 'sell');
@@ -135,8 +181,8 @@ export function onFill(m) {
   fly(btn, `${m.side > 0 ? '+' : '−'}${m.qty} @ ${fmtPrice(m.symbol, m.fill)}`, m.side > 0 ? 'up' : 'down');
 }
 
-export function onEmote({ from, emoji }) {
-  if (!S.match || !ui) return;
+export function onEmote({ id, from, emoji }) {
+  if (S.match?.id !== id || !ui) return;
   fly(from === S.match.you ? ui.mine : ui.rivals[from], emoji, 'emo');
 }
 
@@ -144,12 +190,11 @@ function versus() {
   const m = S.match;
   const others = m.players.filter((_, i) => i !== m.you);
   ui.count = h('span');
-  overlay.replaceChildren(h('div', { class: 'versus' },
+  cover('versus', h('div', { class: 'versus' },
     h('div', { class: 'l' }, h('span', {}, m.players[m.you].name)),
     h('div', { class: `r ${others.length > 1 ? 'many' : ''}` }, others.map((p) => h('span', {}, p.name))),
     h('div', { class: 'count', role: 'timer' }, ui.count),
-    h('div', { class: 'terms' }, m.practice ? `${m.minutes} minute practice, no stake` : `${m.minutes} minutes, winner gets ${money(m.prize)}`)));
-  overlay.hidden = false;
+    h('div', { class: 'terms' }, m.practice ? `${lengthText(m.minutes)} practice, no stake` : `${lengthText(m.minutes)}, winner gets ${money(m.prize)}`)));
   play('slam');
 }
 
@@ -175,20 +220,24 @@ export function frame() {
     if (final) play('beat');
     if (sec === 60 && m.minutes > 1) callout('One minute');
   }
-  chart.draw(view?.open[chart.symbol]);
-}
-
-export function leaveMatch() {
-  chart?.destroy();
-  S.match = null; ui = null; chart = null; view = null;
-  document.body.classList.remove('in-match', 'final');
-  overlay.hidden = true;
-  showPage();
+  chart.draw(m.view?.open[chart.symbol]);
 }
 
 export function onResult(r) {
+  const seen = S.match?.id === r.id;
+  dropMatch(r.id);
+  if (seen) return showResult(r);
+  S.results.set(r.id, r);
   const me = r.players[r.you];
-  leaveMatch();
+  play('bell');
+  toast(`Your match against ${against(r)} is over. ${r.refunded && !r.practice ? 'Your stake is back.' : me.won ? (r.practice ? 'You won.' : `You won ${money(me.payout)}.`) : 'You lost.'}`);
+  drawDock();
+}
+
+export function showResult(r) {
+  const me = r.players[r.you];
+  S.results.delete(r.id);
+  drawDock();
   play('bell');
   const colors = r.players.map((_, i) => (i === r.you ? '#dcff3c' : COLORS[(i < r.you ? i : i - 1) % COLORS.length]));
   const title = r.refunded && !r.practice ? 'Refunded' : me.won ? (r.split ? 'Pot split' : 'You win') : r.refunded ? 'No trades' : 'You lost';
@@ -198,15 +247,14 @@ export function onResult(r) {
       : me.won ? `${money(r.pot)} pot, ${money(r.fee)} fee`
         : !me.trades ? 'You made no trades, so you could not win.' : `Your ${money(r.stake)} stake went to the pot.`;
   const canvas = h('canvas', { role: 'img', 'aria-label': 'P&L of each player during the match' });
-  const close = () => { overlay.hidden = true; scrollTo(0, 0); }, done = () => { close(); friends?.end(); };
-  const again = () => { close(); r.friends ? friends.again() : r.practice ? practice(r.minutes) : joinMatch({ size: S.rules.sizes.find((n) => n >= r.size), minutes: r.minutes, stake: r.stake, start: 'now' }); };
-  overlay.replaceChildren(h('div', { class: `result ${me.won ? 'won' : ''}` },
+  const close = () => { uncover(); if (S.match && !S.match.live) versus(); scrollTo(0, 0); }, done = () => { close(); if (r.friends) friends.end(r.friends); };
+  const again = () => { close(); r.friends ? friends.again(r.friends) : r.practice ? practice(r.minutes) : joinMatch({ size: S.rules.sizes.find((n) => n >= r.size), minutes: r.minutes, stake: r.stake, start: 'now' }); };
+  cover('result', h('div', { class: `result ${me.won ? 'won' : ''}` },
     h('h1', {}, title), paid, h('p', { class: 'mute' }, note), canvas,
     h('table', {}, h('tr', {}, ['', 'Player', 'P&L', 'Paid'].map((t) => h('th', {}, t))), r.players.map((p, i) => ({ ...p, i })).sort((a, b) => a.place - b.place).map((p) => h('tr', {},
       h('td', { class: 'num' }, p.place), h('td', {}, h('span', { class: 'swatch', style: `background:${colors[p.i]}` }), h('b', {}, p.i === r.you ? 'You' : p.name), !p.trades && h('span', { class: 'mute' }, ' (no trades)')),
       h('td', { class: `num ${tone(p.pnl)}` }, pnlText(p.pnl)), h('td', { class: 'num' }, r.practice ? '—' : money(p.payout))))),
-    h('div', { class: 'acts' }, h('button', { class: 'btn volt', onclick: again }, r.practice ? 'Practice again' : `Play again for ${money(r.stake)}`), h('button', { class: 'btn', onclick: done }, location.hash.startsWith('#/games') ? 'Back to all games' : 'Back to lobby'))));
-  overlay.hidden = false;
+    h('div', { class: 'acts' }, h('button', { class: 'btn volt', onclick: again }, r.practice ? 'Practice again' : `Play again for ${money(r.stake)}`), h('button', { class: 'btn', onclick: done }, S.match ? 'Back to your match' : location.hash.startsWith('#/games') ? 'Back to all games' : location.hash.startsWith('#/chart') ? 'Back to your chart' : 'Back to lobby'))));
   overlay.scrollTop = 0;
   drawRace(canvas, r.players, colors);
   if (me.won) { countUp(paid, r.practice ? me.pnl : me.payout, r.practice ? pnlText : money); setTimeout(() => play('win'), 250); confetti(); }
