@@ -79,7 +79,6 @@ body.night { background: var(--ink); }
 .option:nth-child(4) { --wait: .36s; }
 .option:nth-child(5) { --wait: .44s; }
 .option:nth-child(6) { --wait: .5s; }
-.option:nth-child(7) { --wait: .56s; }
 .bank { --wait: .4s; }
 .corner { --wait: .55s; }
 

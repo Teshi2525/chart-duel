@@ -19,6 +19,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 - Calling it an evaluation doesn't decide whether the law sees it as gambling. Paying a fee for a chance at a reward can still count, and a lawyer will look at how much is luck, where the reward comes from, and the head-to-head part. Get that answer before charging a real fee.
 - A site wallet means the site holds users' money, even if only users move it. Get legal advice on gambling, skill-gaming and money-transmission rules, and approval from a payment provider, before taking a deposit.
 - Card and bank details belong with the payment provider. Never collect or store them here.
+- Crypto needs its own legal advice and a provider too. Payments can't be reversed, so never show a wallet address or QR code until it's really connected.
 - Real NQ data needs a license that allows showing it to users.
 - Do not add a deposit or withdrawal form that looks real but isn't.
 - Rewards for depositing, and screens that push someone who just failed to buy again, are areas gambling rules often cover. Include the DuelPass and the lose screen in that legal advice.
@@ -34,8 +35,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 | Play | `play.html` | The Trade page. Log in, pick an evaluation and preset, or invite a friend, trade for 2 minutes, then the result. Also a free chart with no timer. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
-| Wallet | `wallet.html` | The piggy bank, adding demo credits, recent matches |
-| Payment method | `payment.html` | Says payments aren't connected. No card or bank fields |
+| Wallet | `wallet.html` | The piggy bank, ways to add to it, recent matches. Only demo credits work. Card, bank transfer and crypto say they aren't connected, with no fields and no address |
 | Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
 | Rules | `rules.html` | How to pass, fees and rewards, scoring and rating |
 | Terms and Conditions | `terms.html` | What people agree to by entering, and privacy |
@@ -161,7 +161,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/finish.js`: the win and lose screens
 - `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu
 - `js/larger.js`: evaluations over $100, and matching two traders on a size
-- `js/settings.js`, `js/wallet.js`, `js/payment.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
+- `js/settings.js`, `js/wallet.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
 
 Scripts share one global scope, so two files on the same page can't use the same top-level name. Saved data keeps its old `chart-duel-` names so nobody loses their credits or setup.
 
