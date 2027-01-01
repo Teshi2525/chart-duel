@@ -43,6 +43,14 @@ body.trading main { max-width: none; padding: 0; }
 .gain { color: #4be3b0; }
 .loss { color: #ff8088; }
 
+/* Where you stand on each rule */
+#goals { display: flex; justify-content: center; gap: .3rem 2rem; margin: 0; padding: .3rem .75rem; border-bottom: 1px solid var(--panel-3); color: var(--quiet); font-variant-numeric: tabular-nums; list-style: none; }
+#goals[hidden] { display: none; }
+#goals li { margin: 0; white-space: nowrap; }
+#goals .done { color: #4be3b0; }
+#goals .done::before { content: "✓ "; }
+#goals .close { color: #ff8088; }
+
 /* Buttons */
 .icon-button {
   display: inline-grid;
@@ -299,4 +307,11 @@ input[type="color"] { width: 2.2rem; height: 1.8rem; padding: 2px; border: 1px s
   .score-bar .text-button { padding-inline: .5rem; font-size: .8rem; }
   .score-bar .label { display: block; font-size: .75rem; }
   .score-bar strong { font-size: 1rem; }
+  #goals { justify-content: space-between; gap: .4rem; padding-inline: .5rem; font-size: .74rem; }
+}
+/* The smallest phones, so Close isn't cut off */
+@media (max-width: 22rem) {
+  .order-row { gap: .3rem; }
+  .order-row .order { min-width: 0; padding-inline: .55rem; }
+  .order-row #quantity { width: 2.6rem; }
 }

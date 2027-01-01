@@ -5,7 +5,7 @@ const banner = document.getElementById("profile");
 function fillProfile() {
   banner.style.setProperty("--picture", `url("../art/thumb-${Look.data.theme}.webp")`);
   if (!Account.open) {
-    banner.replaceChildren(el("span", { class: "profile-name" }, Account.exists ? "Log in" : "Create your account"), el("small", {}, "You need an account to play"));
+    banner.replaceChildren(el("span", { class: "profile-name" }, Account.exists ? "Log in" : "Create your account"), el("small", {}, "You need an account to trade"));
     return;
   }
   banner.replaceChildren(

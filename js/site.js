@@ -2,7 +2,7 @@
 // To add a page to the menu, add one line to PAGES.
 const PAGES = [
   { id: "home", label: "Menu", href: "index.html#menu" },
-  { id: "play", label: "Play", href: "play.html" },
+  { id: "play", label: "Trade", href: "play.html" },
   { id: "duelpass", label: "DuelPass", href: "duelpass.html" },
   { id: "settings", label: "Settings", href: "settings.html" },
   { id: "leaderboard", label: "Leaderboard", href: "leaderboard.html" },
@@ -82,11 +82,11 @@ function addToStats(stats, match) {
   else stats.ties++;
   stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
   if (stats.bestScore === null || match.mine > stats.bestScore) stats.bestScore = match.mine;
-  if (match.friend) return; // friends could trade wins to climb, so these don't move your rating
-  // Beating a higher-rated rival is worth more, as in chess.
+  if (match.friend) return; // friends could help each other climb, so these don't move your rating
+  // Finishing ahead of a higher-rated trader is worth more, as in chess.
   const rival = RIVALS.find((r) => r.name === match.rival)?.rating ?? 1000;
   const expected = 1 / (1 + 10 ** ((rival - stats.rating) / 400));
-  const score = { Won: 1, Tied: 0.5, Lost: 0 }[match.result] ?? 0.5;
+  const score = match.ahead ?? { Won: 1, Tied: 0.5, Lost: 0 }[match.result] ?? 0.5;
   stats.rating = Math.max(100, Math.round(stats.rating + 32 * (score - expected)));
 }
 function standings() {

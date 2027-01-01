@@ -4,7 +4,12 @@ const POINT_VALUE = 20;  // dollars per point for one NQ contract
 const TICK_MS = 400;     // each tick is one second of market time, so a live market runs 2.5x faster
 const MAX_POSITION = 10; // most contracts a trader can hold
 
-const STAKES = [5, 10, 25, 50, 100];
+// An evaluation is bought for a fee. Passing takes all three rules below, and
+// finishing ahead of the other trader if they met them too. The reward is set by
+// the fee alone, before it starts. It is never the other trader's fee.
+const FEES = [5, 10, 25, 50, 100];
+const rewardFor = (fee) => fee * 2;
+const RULES = { target: 1000, loss: 1000, trades: 3 };
 const MATCH_SECONDS = 120; // every match
 // Live: the market runs by itself. Candle by candle: it waits until you ask for
 // the next one. The clock runs either way, and you can switch during a match.
@@ -111,6 +116,8 @@ class Trader {
     this.position = 0; // contracts: above zero is long, below zero is short
     this.average = 0;
     this.banked = 0;
+    this.trades = 0; // how many have been closed
+    this.broke = false; // whether the loss limit was reached
   }
   open(price) { return this.position * (price - this.average) * POINT_VALUE; }
   total(price) { return this.banked + this.open(price); }
@@ -125,6 +132,7 @@ class Trader {
       this.banked += Math.sign(this.position) * closing * (price - this.average) * POINT_VALUE;
       this.position += Math.sign(change) * closing;
       change -= Math.sign(change) * closing;
+      if (!this.position) this.trades++;
     }
     if (change) {
       const held = Math.abs(this.position), added = Math.abs(change);
@@ -134,6 +142,20 @@ class Trader {
     return true;
   }
   flatten(price) { return this.trade(-this.position, price); }
+
+  // Ends the trader's evaluation if they have reached the loss limit. Call on
+  // every tick. Returns true the moment it happens.
+  checkLimit(price) {
+    if (this.broke || this.total(price) > -RULES.loss) return false;
+    this.flatten(price);
+    this.broke = true;
+    return true;
+  }
+  // How each rule stands. An open trade counts, because it closes at the end.
+  rules(price) {
+    return { target: this.total(price) >= RULES.target, loss: !this.broke, trades: this.trades + (this.position ? 1 : 0) >= RULES.trades };
+  }
+  met(price) { return Object.values(this.rules(price)).every(Boolean); }
 }
 
 // Trades its own copy of the same chart, because each trader goes at their own
@@ -146,11 +168,12 @@ class Bot extends Trader {
     this.ticks = 0;
   }
   get score() { return this.total(this.market.price); }
+  get passed() { return this.met(this.market.price); }
   // Catches up with the match clock, given the time since the start.
   run(elapsed) {
     for (const due = Math.floor((elapsed / TICK_MS) * this.speed); this.ticks < due; this.ticks++) {
       this.market.tick();
-      this.think(this.market);
+      if (!this.broke && !this.checkLimit(this.market.price)) this.think(this.market);
     }
   }
   // Roughly every six seconds: usually follow the recent move, sometimes not.

@@ -1,10 +1,10 @@
 // The Leaderboard page: your records, and where you stand among the bots.
 const { stats } = Wallet.read();
 const awards = [
-  ["Wins", stats.wins],
+  ["Passed", stats.wins],
   ["Streak", stats.streak],
   ["Best streak", stats.bestStreak],
-  ["Best match", stats.bestScore === null ? "None" : money(stats.bestScore, true)],
+  ["Best result", stats.bestScore === null ? "None" : money(stats.bestScore, true)],
   ["Rating", stats.rating],
 ];
 document.getElementById("awards").append(...awards.map(([name, value]) => {

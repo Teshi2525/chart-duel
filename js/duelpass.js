@@ -174,14 +174,14 @@ function showWords(news = "") {
   part("picked-about").textContent = theme ? Look.THEMES[theme].about : BADGES[badge].about;
   const missing = reward.at - points, wins = Math.ceil(missing / (Pass.POINTS.match + Pass.POINTS.win));
   const using = theme ? Look.data.theme === theme : Profile.badges.includes(badge);
-  part("picked-state").textContent = news || (missing > 0 ? `${missing} DP to go. That's ${wins} ${wins === 1 ? "win" : "wins"}.`
+  part("picked-state").textContent = news || (missing > 0 ? `${missing} DP to go. That's ${wins} ${wins === 1 ? "pass" : "passes"}.`
     : using ? (theme ? "You're using this theme." : "You're wearing this badge.") : reward.at ? "Unlocked." : "Everyone starts with this one.");
   const buttons = [];
   if (isOpen(reward) && theme && !using) buttons.push(el("button", { type: "button", class: "button red", onclick: () => { useTheme(theme); } }, "Use this theme"));
   if (isOpen(reward) && badge) buttons.push(el("button", { type: "button", class: `button${using ? " secondary" : " red"}`, onclick: () => {
     showWords(Profile.wear(badge) ? "" : `You're wearing ${Profile.SLOTS} already. Take one off first.`);
   } }, using ? "Take it off" : "Wear it"));
-  if (theme) buttons.push(el("button", { type: "button", class: "button secondary", onclick: () => showEnding("Won") }, "See the win screen"));
+  if (theme) buttons.push(el("button", { type: "button", class: "button secondary", onclick: () => showEnding("Won") }, "See the pass screen"));
   part("picked-buttons").replaceChildren(...buttons);
 }
 function useTheme(theme) {
@@ -214,8 +214,8 @@ part("track").append(...REWARDS.map((reward, i) => {
 }));
 
 part("earn").append(...[
-  [Pass.POINTS.match, "Finish a match", "Win or lose. Leaving early doesn't count."],
-  [Pass.POINTS.win, "Win it", "On top of the points for finishing."],
+  [Pass.POINTS.match, "Finish an evaluation", "Pass or not. Leaving early doesn't count."],
+  [Pass.POINTS.win, "Pass it", "On top of the points for finishing."],
   [Pass.POINTS.deposit, "Add to your wallet", "The first time each day."],
   [Pass.POINTS.withdraw, "Your first withdrawal", "Once withdrawals open. They don't exist yet."],
 ].map(([points, what, note]) => el("div", {}, el("dt", {}, `+${points}`), el("dd", {}, el("strong", {}, what), el("span", {}, note)))));
@@ -229,14 +229,14 @@ function showEnding(result) {
   Sound.stopMusic(0.3);
   if (Stage.node.dataset.view !== "chart") Stage.choose("chart");
   const other = result === "Won" ? "Lost" : "Won";
-  const content = el("div", {}, el("p", { class: "line" }, `This is how a ${result === "Won" ? "win" : "loss"} looks in ${Look.THEMES[theme].label}.`),
+  const content = el("div", {}, el("p", { class: "line" }, `This is how a ${result === "Won" ? "pass" : "fail"} looks in ${Look.THEMES[theme].label}.`),
     el("div", { class: "finish-go" }, el("button", { type: "button", class: "button red again", onclick: closeEnding }, "Back to the DuelPass"),
-      el("div", { class: "ways" }, el("button", { type: "button", onclick: () => showEnding(other) }, other === "Won" ? "See a win" : "See a loss"))));
+      el("div", { class: "ways" }, el("button", { type: "button", onclick: () => showEnding(other) }, other === "Won" ? "See a pass" : "See a fail"))));
   host.hidden = false;
   page.inert = true;
   document.body.style.overflow = "hidden";
   const photo = Stage.view && Look.moving ? photograph(Stage, true) : null;
-  ending = new Finish(host, { theme, result, photo, content, title: result === "Won" ? "You Win" : "Try Again", ready() { content.querySelector(".again").focus({ preventScroll: true }); } });
+  ending = new Finish(host, { theme, result, photo, content, title: result === "Won" ? "Passed" : "Try Again", ready() { content.querySelector(".again").focus({ preventScroll: true }); } });
   Sound.play(result === "Won" ? "win" : "lose", 1, theme);
 }
 function closeEnding() {

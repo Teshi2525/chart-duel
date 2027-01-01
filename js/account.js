@@ -97,12 +97,12 @@ const SignIn = {
     const forgot = el("button", { type: "button", class: "link-button", onclick: () => {
       if (forgot.dataset.sure) { Account.forget(); return; }
       forgot.dataset.sure = "yes";
-      forgot.textContent = "Clear this player and start again";
+      forgot.textContent = "Clear this trader and start again";
       forgot.before(el("p", {}, "There's no email to send a reset to, so the only way on is a new account. That clears this browser's name, credits, records, DualPoints and badges."));
     } }, "Forgot your password?");
     box.replaceChildren(
       el("h1", {}, fresh ? "Create your account" : "Log in"),
-      el("p", { class: "lead" }, `${invited ? "A friend has invited you to a match. " : ""}${!fresh ? "Welcome back." : Wallet.read().stats.played ? "You need one to play. Your credits, records and DualPoints stay with you." : "You need one to play."}`),
+      el("p", { class: "lead" }, `${invited ? "A friend has invited you to an evaluation. " : ""}${!fresh ? "Welcome back." : Wallet.read().stats.played ? "You need one to trade. Your credits, records and DualPoints stay with you." : "You need one to play."}`),
       form,
       fresh ? el("p", { class: "muted" }, "Your account is saved in this browser only, so it won't be on your other devices.") : forgot);
     if (!matchMedia("(pointer: coarse)").matches) (name.value ? password : name).focus({ preventScroll: true });

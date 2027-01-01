@@ -97,7 +97,7 @@ function showControls() {
   );
 
   byId("match-fields").replaceChildren(
-    row("Usual stake", pickOne(STAKES.map((s) => [s, `$${s}`]), d.stake, (v) => { d.stake = v; Layout.save(); })),
+    row("Usual evaluation fee", pickOne(FEES.map((s) => [s, `$${s}`]), d.fee, (v) => { d.fee = v; Layout.save(); })),
     row("Contracts for each click", number(d.quantity, 1, MAX_POSITION, 1, (v) => { d.quantity = Math.round(v); Layout.save(); })),
   );
 
@@ -105,7 +105,7 @@ function showControls() {
   byId("sound-fields").replaceChildren(
     row("Volume", volume),
     row("Music", tick(Sound.data.music, (v) => { Sound.data.music = v; Sound.save(); if (!v) { Sound.stopMusic(0.5); showListening(); } })),
-    row("Music during a match", tick(Sound.data.inMatch, (v) => { Sound.data.inMatch = v; Sound.save(); })),
+    row("Music during an evaluation", tick(Sound.data.inMatch, (v) => { Sound.data.inMatch = v; Sound.save(); })),
     row("Sound effects", tick(Sound.data.effects, (v) => { Sound.data.effects = v; Sound.save(); })),
   );
 }
@@ -233,7 +233,7 @@ byId("remove-picture").addEventListener("click", () => {
 const resetAll = byId("reset-all");
 resetAll.addEventListener("click", () => {
   const old = Presets.snapshot();
-  Layout.data = { ...Layout.fresh(), stake: Layout.data.stake, pace: Layout.data.pace };
+  Layout.data = { ...Layout.fresh(), fee: Layout.data.fee, pace: Layout.data.pace };
   Layout.save();
   useSetup("Back to the original setup.", old);
   byId("preset-form").scrollIntoView({ block: "center" });

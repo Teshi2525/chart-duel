@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Play: DualTrading</title>
-  <script src="js/pass.js?v=bfc3acfa"></script>
-  <script src="js/look.js?v=d9412bee"></script>
+  <title>Trade: DualTrading</title>
+  <script src="js/pass.js?v=a1b6f90d"></script>
+  <script src="js/look.js?v=140e67fe"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Michroma&family=Mochiy+Pop+One&family=Pirata+One&display=swap&text=YouWinTryAgain%20It%27sTie">
   <link rel="stylesheet" href="css/styles.css?v=48b9c3ad">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <link rel="stylesheet" href="css/terminal.css?v=087b83d4">
-  <link rel="stylesheet" href="css/pages.css?v=3eeee6a7">
-  <link rel="stylesheet" href="css/finish.css?v=49aa14ed">
-  <script src="js/site.js?v=6f234c31" defer></script>
+  <link rel="stylesheet" href="css/terminal.css?v=861c1314">
+  <link rel="stylesheet" href="css/pages.css?v=f3c035c8">
+  <link rel="stylesheet" href="css/finish.css?v=ceb43254">
+  <script src="js/site.js?v=8b50f696" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
@@ -24,21 +24,21 @@
   <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
           integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
           crossorigin="anonymous" defer></script>
-  <script src="js/market.js?v=d07fce69" defer></script>
+  <script src="js/market.js?v=dfc2a106" defer></script>
   <script src="js/ta.js?v=504d27f4" defer></script>
-  <script src="js/chart.js?v=9dc0539b" defer></script>
+  <script src="js/chart.js?v=b6754226" defer></script>
   <script src="js/indicators.js?v=263e93ba" defer></script>
   <script src="js/drawings.js?v=467aa011" defer></script>
   <script src="js/ui.js?v=12d4b25e" defer></script>
   <script src="js/desk.js?v=0bed1799" defer></script>
   <script src="js/terminal.js?v=6390f3a5" defer></script>
   <script src="js/brackets.js?v=89db70b0" defer></script>
-  <script src="js/finish.js?v=475d9560" defer></script>
-  <script src="js/play.js?v=fff1e03f" defer></script>
-  <script src="js/account.js?v=2aeeb1a4" defer></script>
-  <script src="js/highstakes.js?v=aaa5e5f4" defer></script>
+  <script src="js/finish.js?v=b610b65d" defer></script>
+  <script src="js/play.js?v=a5cb6c28" defer></script>
+  <script src="js/account.js?v=a66fcd2f" defer></script>
+  <script src="js/larger.js?v=b03e3088" defer></script>
   <script src="js/relay.js?v=010289e7" defer></script>
-  <script src="js/friends.js?v=9990588c" defer></script>
+  <script src="js/friends.js?v=f7c3ac4c" defer></script>
 </head>
 <body data-page="play">
   <div id="page-scene" aria-hidden="true"></div>
@@ -50,17 +50,28 @@
     <section id="friend-room" class="friend-room" hidden></section>
 
     <section id="lobby" hidden>
-      <h1>Choose your match</h1>
+      <h1>Choose your evaluation</h1>
       <p class="lead" id="rival-line"></p>
       <form id="lobby-form">
         <fieldset>
-          <legend>Stake <small class="muted">each one is its own server</small></legend>
-          <div class="choices" id="stakes"></div>
+          <legend>Evaluation fee <small class="muted">you're only compared with traders on the same one</small></legend>
+          <div class="choices" id="fees"></div>
         </fieldset>
+        <section class="panel brief" aria-labelledby="brief-title">
+          <h2 id="brief-title">To pass</h2>
+          <dl>
+            <div><dt>Profit target</dt><dd data-rule="target"></dd></div>
+            <div><dt>Loss limit</dt><dd data-rule="loss"></dd></div>
+            <div><dt>Trades</dt><dd data-rule="trades"></dd></div>
+            <div><dt>Time</dt><dd>2 minutes</dd></div>
+            <div><dt>Reward for passing</dt><dd id="terms-reward"></dd></div>
+          </dl>
+          <p>If the other trader meets all of these too, the higher profit passes. <a href="rules.html">All the rules</a></p>
+        </section>
         <p class="setup-row"><label for="setup">Chart setup</label> <select id="setup"></select> <a href="settings.html">Change settings</a></p>
         <p id="lobby-error" class="error" role="alert"></p>
         <p class="button-row">
-          <button class="button red big" type="submit">Start the match</button>
+          <button class="button red big" type="submit" id="buy-evaluation">Buy and start</button>
           <button class="button" type="button" id="invite">Invite a friend</button>
           <button class="button secondary" type="button" id="free-chart">Practice chart, no timer</button>
         </p>
@@ -68,13 +79,13 @@
     </section>
 
     <section id="high-room" hidden>
-      <h1>High stakes</h1>
-      <p class="lead">Any amount over $100. Say the most you'd play for and how low you'd go. You play for the highest amount you both accept.</p>
+      <h1>Larger evaluations</h1>
+      <p class="lead">Evaluations with a fee over $100. Choose the size you want, and the smallest you'd take. You're matched with a trader on the largest one that suits you both. The rules for passing are the same.</p>
       <div class="high-room">
         <div>
           <form id="high-form" novalidate>
             <fieldset>
-              <legend><label for="high-most">The most I'd play for</label></legend>
+              <legend><label for="high-most">The evaluation fee I want</label></legend>
               <div class="amount-row">
                 <span class="amount">$<input type="number" id="high-most" min="101" step="1" inputmode="numeric"></span>
                 <span id="high-quick">
@@ -86,43 +97,46 @@
               </div>
             </fieldset>
             <fieldset>
-              <legend>Would you play for less?</legend>
+              <legend>Would you take a smaller one?</legend>
               <div class="choices">
-                <label><input type="radio" name="flexible" value="no">Only this amount</label>
-                <label><input type="radio" name="flexible" value="yes" checked>I'd go lower</label>
+                <label><input type="radio" name="flexible" value="no">Only this size</label>
+                <label><input type="radio" name="flexible" value="yes" checked>Yes, a smaller one is fine</label>
               </div>
               <p class="amount-row" id="high-least-row"><label for="high-least">Down to</label> <span class="amount small">$<input type="number" id="high-least" min="101" step="1" inputmode="numeric"></span></p>
             </fieldset>
             <p id="high-summary" aria-live="polite"></p>
             <p><span id="high-error" class="error" role="alert"></span> <a id="high-wallet" href="wallet.html" hidden>Add demo credits</a></p>
             <p class="button-row">
-              <button class="button red big" type="submit" id="high-post">Put my offer up</button>
+              <button class="button red big" type="submit" id="high-post">Find a trader</button>
               <a class="button secondary" href="#">Back to $100 and under</a>
             </p>
           </form>
           <div id="high-posted" class="panel" hidden>
-            <p class="label">Your offer is up</p>
+            <p class="label">Looking for a trader</p>
             <p class="posted number" id="high-posted-text"></p>
-            <p role="status">Waiting for someone to take it. Nothing leaves your wallet until you agree.</p>
-            <button type="button" class="button secondary" id="high-cancel">Take it down</button>
+            <p role="status">Waiting for someone who wants the same size. No fee is charged until you agree.</p>
+            <button type="button" class="button secondary" id="high-cancel">Stop looking</button>
           </div>
         </div>
         <section class="panel tables" aria-labelledby="high-waiting">
-          <h2 id="high-waiting">Waiting now</h2>
+          <h2 id="high-waiting">Traders waiting</h2>
           <ul id="high-list"></ul>
-          <p class="muted">Everyone here is a practice bot, and the money is pretend.</p>
+          <p class="muted">Everyone here is a practice bot, and the credits are pretend.</p>
         </section>
       </div>
       <dialog id="deal" class="deal" aria-labelledby="deal-title">
         <h2 id="deal-title"></h2>
         <dl>
-          <div><dt>You each put in</dt><dd id="deal-stake"></dd></div>
-          <div><dt>Winner takes</dt><dd id="deal-pot"></dd></div>
-          <div><dt>Left in your wallet if you lose</dt><dd id="deal-left"></dd></div>
-          <div><dt>Match length</dt><dd>2 minutes</dd></div>
+          <div><dt>Your fee</dt><dd id="deal-fee"></dd></div>
+          <div><dt>Reward for passing</dt><dd id="deal-reward"></dd></div>
+          <div><dt>Left in your wallet after the fee</dt><dd id="deal-left"></dd></div>
+          <div><dt>Profit target</dt><dd data-rule="target"></dd></div>
+          <div><dt>Loss limit</dt><dd data-rule="loss"></dd></div>
+          <div><dt>Trades</dt><dd data-rule="trades"></dd></div>
+          <div><dt>Time</dt><dd>2 minutes</dd></div>
         </dl>
         <p class="button-row">
-          <button type="button" class="button red" id="deal-yes">Agree and start</button>
+          <button type="button" class="button red" id="deal-yes">Buy and start</button>
           <button type="button" class="button secondary" id="deal-no">Not this one</button>
         </p>
       </dialog>
@@ -137,6 +151,11 @@
         <button type="button" class="text-button" id="match-sound"></button>
         <button type="button" class="text-button" id="leave">Leave</button>
       </div>
+      <ul id="goals" aria-label="Evaluation rules">
+        <li id="goal-target"></li>
+        <li id="goal-trades"></li>
+        <li id="goal-loss"></li>
+      </ul>
       <div class="top-bar"></div>
       <div class="workspace">
         <div class="tool-rail" role="toolbar" aria-label="Drawing tools" aria-orientation="vertical"></div>
