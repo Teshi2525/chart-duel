@@ -4,7 +4,7 @@ The repository and web address still use the old working name, `chart-duel`. Ren
 
 ## Goals
 
-A prop-firm style evaluation. Two traders each buy the same evaluation for a fee, and trade the same hidden NQ chart against a timer. Anyone who meets the rules passes and gets a fixed reward. If both do, the higher profit passes. Traders are only compared with others on the same fee. Above $100 they choose the size.
+A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy the same evaluation for a fee, and trade the same hidden NQ chart against a timer. Whoever makes the highest profit out of those who meet the rules passes, and gets a fixed reward. Traders are only compared with others on the same fee. Above $100 they choose the size.
 
 **This is not gambling, and must not look or work like it.** The owner wants a skill evaluation, not a casino. See Evaluations below.
 
@@ -79,9 +79,9 @@ Every match is 120 seconds (`MATCH_SECONDS` in `js/market.js`). Each trader goes
 
 ## Friend matches
 
-`js/friends.js` for the match, and `js/relay.js` for the messages. Both pages connect out to two free public MQTT relays (EMQX and HiveMQ), and every message goes through both. Messages are encrypted with a key made from the invite code. The inviter's page picks the seed and starts the match. The pages then swap scores.
+`js/friends.js` for the match, and `js/relay.js` for the messages. Every page connects out to two free public MQTT relays (EMQX and HiveMQ), and every message goes through both. Messages are encrypted with a key made from the invite code. The inviter's page seats people, picks the seed and starts the match. After that, every page sends its score to all the others, so the match carries on if the inviter leaves. Bots fill empty spots in a group, and the seed decides everything they do, so each page sees the same ones.
 
-- Show the fee and the reward, and get a yes from both people, before every evaluation, including repeats
+- Show the fee and the reward, and get a yes from everyone, before every evaluation, including repeats
 - Treat everything the other page sends as untrusted: check it, and show it as plain text
 - Friend matches don't change the rating, so friends can't help each other climb
 - Don't go back to direct connections (WebRTC or PeerJS) without a working TURN server. They fail between many networks, and PeerJS's own backup servers are gone
@@ -103,14 +103,15 @@ Tiers, points and badges are in `js/pass.js`. Finishing an evaluation earns 5 DP
 
 ## Evaluations
 
-The numbers all come from `evaluationFor(fee)` in `js/market.js`. Each trader has a simulated account worth 100 times their fee. To pass: 5% profit, never down more than 4%, at least 3 trades, and ahead of the other trader if they did all that too. The payout is 40% of the profit target. The trader gets 95% of it and the firm keeps 5% (`SHARE`).
+The numbers all come from `evaluationFor(fee, size)` in `js/market.js`. Each trader has a simulated account worth 100 times their fee. To pass: 5% profit, never down more than 4%, at least 3 trades, and ahead of the other trader if they did all that too. The payout is 20% of the profit target for each trader in the evaluation, so 40% one on one. The trader gets 95% of it and the firm keeps 5% (`SHARE`).
 
-- A $20 evaluation is a $2,000 account: $100 target, $80 loss limit, $40 payout, $38 to the wallet. The payout still comes to exactly both traders' fees added together, so changing how it's worked out doesn't settle the gambling question
+- A $20 evaluation is a $2,000 account: $100 target, $80 loss limit, $40 payout, $38 to the wallet. The payout still comes to exactly everyone's fees added together, so changing how it's worked out doesn't settle the gambling question
+- `GROUPS` lists the group sizes. Only one trader passes in each. In a simulation of 600 evaluations against our bots, a simple trend method passed 33% of the time one on one, 24% with 4 traders, 16% with 6 and 10% with 10. Guessing passed 15%, 11%, 7% and 4%. So skill helps, but big groups pay out rarely, which looks more like a prize draw. Letting several places pass would help
 - A contract is worth $1 a point for every $1,000 in the account, so every size is equally hard. At NQ's $20 a point, small accounts would pass or fail on one small move
 - Losing more than 4% stops someone's trading, but not the timer. They wait for it to end to see the result
 - Say fee, reward, pass, evaluation and trader. Don't say stake, pot, bet, wager, odds, win or winner to visitors
-- The reward is set by the fee alone and shown before buying. Never pay it out of the other trader's fee, and never make it depend on their loss
-- Anyone who meets the rules passes if the other trader doesn't. One leaving never hands the other a pass
+- The reward is set by the fee and group size alone, and shown before buying. Never pay it out of the other trader's fee, and never make it depend on their loss
+- Someone who meets the rules passes if nobody else does. One leaving never hands the other a pass
 - `rules.html` and `terms.html` promise all of this. If a number or rule changes, change them in the same pull request
 - Before changing these numbers, check that skill still matters. In a simulation of 6,000 evaluations on our chart, a simple trend-following method passed the three rules 38% of the time with 2 contracts, and guessing passed 19%. At five times the length (1,500 evaluations) it was 58% against 20%. So 2 minutes still leaves a lot to luck. Longer, or several rounds, would test skill better
 

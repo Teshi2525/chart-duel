@@ -85,7 +85,7 @@ function addToStats(stats, match) {
   if (match.account) stats.bestPercent = Math.max(stats.bestPercent ?? -100, (match.mine / match.account) * 100);
   if (match.friend) return; // friends could help each other climb, so these don't move your rating
   // Finishing ahead of a higher-rated trader is worth more, as in chess.
-  const rival = RIVALS.find((r) => r.name === match.rival)?.rating ?? 1000;
+  const rival = match.rating ?? RIVALS.find((r) => r.name === match.rival)?.rating ?? 1000;
   const expected = 1 / (1 + 10 ** ((rival - stats.rating) / 400));
   const score = match.ahead ?? { Won: 1, Tied: 0.5, Lost: 0 }[match.result] ?? 0.5;
   stats.rating = Math.max(100, Math.round(stats.rating + 32 * (score - expected)));

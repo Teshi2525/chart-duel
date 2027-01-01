@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <script src="js/site.js?v=c63c8d6e" defer></script>
+  <script src="js/site.js?v=453910f1" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
 </head>
 <body data-page="rules">
@@ -40,22 +40,31 @@
       <li>Make at least 3 trades. One trade runs from opening a position until you're flat again or reverse. A trade still open at the end counts.</li>
       <li>Finish with a higher profit than the other trader, if they did all of the above too.</li>
     </ul>
-    <p>It's possible for neither of you to pass.</p>
+    <p>It's possible for nobody to pass.</p>
+
+    <h2>Groups</h2>
+    <ul>
+      <li>You can take an evaluation one on one, or in a group of 4, 6 or 10 traders, counting you.</li>
+      <li>Everyone in the group pays the same fee and trades the same chart, with the same account and the same rules.</li>
+      <li>One trader passes: the one with the highest profit out of everyone who met the rules. If you meet the rules but someone who also met them made more, you don't pass.</li>
+      <li>Bigger groups have bigger payouts, and are harder to pass.</li>
+    </ul>
 
     <h2>Fees and rewards</h2>
     <ul>
-      <li>If you pass, the payout is 40% of the profit target. On a $2,000 account the target is $100, so the payout is $40.</li>
+      <li>If you pass one on one, the payout is 40% of the profit target. On a $2,000 account the target is $100, so the payout is $40.</li>
+      <li>In a group, the payout is 20% of the profit target for each trader in it. That's 80% with 4 traders, 120% with 6 and 200% with 10.</li>
       <li>Payouts are split 95/5. 95% goes to your wallet, and we keep 5%. From a $40 payout, you receive $38 and we keep $2. You see the amount before you buy.</li>
       <li>DualTrading sets the payout by the size of the evaluation. It doesn't depend on how far past the target you go or how much the other trader loses.</li>
       <li>If you don't pass, the fee isn't returned. Leaving early counts as not passing.</li>
-      <li>If you both meet every rule with exactly the same profit, you both get your full fee back.</li>
+      <li>If traders who met every rule tie for the highest profit, they share the whole payout equally, and we don't keep our 5%. One on one, that gives you each your full fee back.</li>
       <li>Fees and rewards are in demo credits. They have no cash value.</li>
     </ul>
 
     <h2>Evaluation sizes</h2>
     <div class="table-scroll">
       <table>
-        <thead><tr><th>Fee</th><th>Account</th><th>Profit target</th><th>Loss limit</th><th>Payout</th><th>You receive</th></tr></thead>
+        <thead><tr><th>Fee</th><th>Account</th><th>Profit target</th><th>Loss limit</th><th>1 on 1 payout</th><th>You receive</th></tr></thead>
         <tbody>
           <tr><td>$5</td><td>$500</td><td>$25</td><td>$20</td><td>$10</td><td>$9.50</td></tr>
           <tr><td>$10</td><td>$1,000</td><td>$50</td><td>$40</td><td>$20</td><td>$19</td></tr>
@@ -67,9 +76,25 @@
       </table>
     </div>
 
-    <h2>Fair for both traders</h2>
+    <h2>What you receive in each group</h2>
+    <p>The account, target and loss limit are the same as above. This is what reaches your wallet if you pass.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Fee</th><th>1 on 1</th><th>4 traders</th><th>6 traders</th><th>10 traders</th></tr></thead>
+        <tbody>
+          <tr><td>$5</td><td>$9.50</td><td>$19</td><td>$28.50</td><td>$47.50</td></tr>
+          <tr><td>$10</td><td>$19</td><td>$38</td><td>$57</td><td>$95</td></tr>
+          <tr><td>$20</td><td>$38</td><td>$76</td><td>$114</td><td>$190</td></tr>
+          <tr><td>$25</td><td>$47.50</td><td>$95</td><td>$142.50</td><td>$237.50</td></tr>
+          <tr><td>$50</td><td>$95</td><td>$190</td><td>$285</td><td>$475</td></tr>
+          <tr><td>$100</td><td>$190</td><td>$380</td><td>$570</td><td>$950</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Fair for every trader</h2>
     <ul>
-      <li>You both trade the same chart, with the same rules, the same fee and the same 2 minutes.</li>
+      <li>You all trade the same chart, with the same rules, the same fee and the same 2 minutes.</li>
       <li>The date and price are hidden so nobody can recognize the chart.</li>
       <li>You can hold up to 10 contracts, long or short. Set how many each click trades in the box between Sell and Buy.</li>
       <li>Buying while short, or selling while long, reduces your position first.</li>
@@ -84,12 +109,13 @@
       <li>Candle by candle: nothing moves until you press Next candle, or the right arrow key. Each press finishes one candle on the timeframe you're looking at, up to 5 minutes of market time.</li>
     </ul>
 
-    <h2>Inviting a friend</h2>
+    <h2>Inviting friends</h2>
     <ul>
-      <li>Pick an evaluation on the Trade page and press Invite a friend. Send them the link, and keep the page open.</li>
-      <li>You both start on the same hidden chart at the same moment, and see each other's score as it changes.</li>
+      <li>Pick an evaluation on the Trade page and press Invite. Send the link to one friend, or to as many as your group has spots for, and keep the page open.</li>
+      <li>You all start on the same hidden chart at the same moment, and see each other's score as it changes.</li>
       <li>You each pay the fee for your own evaluation, and the same rules decide who passes.</li>
-      <li>If your friend leaves early, you keep trading and pass if you meet the rules. If the connection drops, the evaluation is off and your fee comes back.</li>
+      <li>In a group, you can start before every spot is taken. Practice bots fill the rest, and can pass like anyone else.</li>
+      <li>If a friend leaves early, everyone else keeps trading, and the one who left can't pass. If you lose the connection to everyone, the evaluation is off and your fee comes back.</li>
       <li>Evaluations with a friend earn DualPoints and count as passes, but don't change your rating.</li>
     </ul>
 
@@ -108,7 +134,7 @@
       <li>Evaluations of $100 and under have set sizes. Above $100, you choose the size.</li>
       <li>You give the fee you want and the smallest you'd take. You're matched with a trader on the largest size that suits you both.</li>
       <li>For example, if you'd take $200 to $500 and someone only wants $230, you each buy the $230 evaluation.</li>
-      <li>The rules for passing are the same at every size. No fee is charged until you've seen it and agreed.</li>
+      <li>Larger evaluations are one on one. The rules for passing are the same at every size. No fee is charged until you've seen it and agreed.</li>
     </ul>
 
     <h2>Scoring</h2>
@@ -120,7 +146,7 @@
 
     <h2>Rating and streaks</h2>
     <ul>
-      <li>You start at 1000. Doing better than the other trader raises your rating, and doing worse lowers it. Meeting the rules beats not meeting them. Otherwise, the higher profit does.</li>
+      <li>You start at 1000. Doing better than the other traders raises your rating, and doing worse lowers it. Meeting the rules beats not meeting them. Otherwise, the higher profit does.</li>
       <li>Doing better than a higher-rated trader is worth more.</li>
       <li>A streak is evaluations passed in a row. Not passing ends it, and a tie doesn't.</li>
     </ul>

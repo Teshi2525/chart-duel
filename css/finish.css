@@ -23,6 +23,13 @@
 .report .bad { color: var(--paper-dim); }
 .report .bad::before { content: "✕" / ""; color: #ff8088; }
 
+/* Everyone in a group */
+.everyone { max-width: 27rem; margin-bottom: .5rem; font-size: 1.12rem; }
+.everyone summary { width: max-content; cursor: pointer; text-decoration: underline; text-underline-offset: .25em; }
+.everyone ol { max-height: 11rem; margin: .4rem 0; padding: .3rem .9rem; overflow-y: auto; border: 1px solid var(--line); background: rgb(from var(--ink) r g b / .85); list-style: none; }
+.everyone li { display: flex; justify-content: space-between; gap: 1rem; margin: 0; padding-block: .15rem; }
+.everyone .you { color: var(--metal); font-weight: 700; }
+
 /* The way into the next evaluation is the big thing on the screen */
 .finish-go { display: grid; justify-items: start; gap: .9rem; margin-top: 1.7rem; }
 .finish-go .again { padding: 1.1rem 2.8rem 1.2rem; font-size: 1.65rem; }
@@ -152,6 +159,7 @@
   .finish[data-theme="space"].finish h1 { font-size: 11.5vw !important; }
   .finish[data-theme="anime"].finish h1 { font-size: 14vw !important; }
   .finish .line { font-size: 1.15rem; }
+  .everyone ol { max-height: 5.2rem; }
   .report { gap: .1rem 1.1rem; margin-block: .4rem; font-size: 1.05rem; }
   .finish-go { margin-top: 1.1rem; justify-items: stretch; }
   .finish-go .again { padding-inline: 1rem; font-size: 1.4rem; text-align: center; }

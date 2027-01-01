@@ -4,14 +4,16 @@ const POINT_VALUE = 20;  // dollars per point for one NQ contract, on the free c
 const TICK_MS = 400;     // each tick is one second of market time, so a live market runs 2.5x faster
 const MAX_POSITION = 10; // most contracts a trader can hold
 
-// An evaluation is bought for a fee, and the fee sets its size. Passing takes
+// An evaluation is bought for a fee, and the fee sets its size. size: how many
+// traders take it together, counting you. Passing takes
 // all the rules below, and finishing ahead of the other trader if they met them
 // too. The payout is a share of the profit target, and is known before it starts.
 const FEES = [5, 10, 20, 25, 50, 100];
 const SHARE = 0.95; // the trader's part of the payout. The firm keeps the rest
+const GROUPS = [2, 4, 6, 10]; // how many traders can take one together
 const cents = (amount) => Math.round(amount * 100) / 100;
-function evaluationFor(fee) {
-  const account = fee * 100, target = cents(account * 0.05), payout = cents(target * 0.4);
+function evaluationFor(fee, size = 2) {
+  const account = fee * 100, target = cents(account * 0.05), payout = cents(target * 0.2 * size);
   return {
     account, target, payout,
     loss: cents(account * 0.04), // losing more stops their trading until the timer ends
@@ -171,32 +173,49 @@ class Trader {
   met(price) { return Object.values(this.rules(price)).every(Boolean); }
 }
 
-// Trades its own copy of the same chart, because each trader goes at their own
-// pace. Some bots move through it faster than others.
-class Bot extends Trader {
-  constructor(seed, terms) {
-    super(terms);
+// The chart's prices, worked out once and shared by all the bots.
+class Feed {
+  constructor(seed) {
     this.market = new Market(seed);
-    this.speed = 1 + Math.random() * 2;
+    this.prices = this.market.seconds.slice(-60).map((bar) => bar.close);
+    this.before = this.prices.length - 1;
+  }
+  // The price after this many ticks. Below zero is before the start.
+  at(ticks) {
+    while (this.prices.length <= this.before + ticks) this.prices.push(this.market.tick().close);
+    return this.prices[this.before + ticks];
+  }
+}
+
+// Goes through the same chart as you at its own pace. The same seed and number
+// always make the same trades, so every friend in a group sees the same bot.
+class Bot extends Trader {
+  constructor(feed, seed, number, terms) {
+    super(terms);
+    this.feed = feed;
+    this.random = seededRandom((seed ^ Math.imul(number + 1, 0x9e3779b1)) >>> 0);
+    this.speed = 1 + this.random() * 2;
     this.ticks = 0;
   }
-  get score() { return this.total(this.market.price); }
-  get passed() { return this.met(this.market.price); }
+  get price() { return this.feed.at(this.ticks); }
+  get score() { return this.total(this.price); }
+  get passed() { return this.met(this.price); }
   // Catches up with the match clock, given the time since the start.
   run(elapsed) {
-    for (const due = Math.floor((elapsed / TICK_MS) * this.speed); this.ticks < due; this.ticks++) {
-      this.market.tick();
-      if (!this.broke && !this.checkLimit(this.market.price)) this.think(this.market);
+    for (const due = Math.floor((elapsed / TICK_MS) * this.speed); this.ticks < due;) {
+      this.ticks++;
+      if (!this.broke && !this.checkLimit(this.price)) this.think();
     }
   }
   // Roughly every six seconds: usually follow the recent move, sometimes not.
-  think(market) {
-    if (Math.random() > 1 / 30) return;
-    const past = market.seconds[market.seconds.length - 40].close;
-    const direction = Math.sign(market.price - past);
-    const roll = Math.random();
-    const size = 1 + Math.floor(Math.random() * 3);
+  think() {
+    const { random, price } = this;
+    if (random() > 1 / 30) return;
+    const past = this.feed.at(this.ticks - 39);
+    const direction = Math.sign(price - past);
+    const roll = random();
+    const size = 1 + Math.floor(random() * 3);
     const target = roll < 0.5 ? direction * size : roll < 0.75 ? -direction * size : 0;
-    this.trade(target - this.position, market.price);
+    this.trade(target - this.position, price);
   }
 }

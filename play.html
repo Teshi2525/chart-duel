@@ -12,10 +12,10 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=Michroma&family=Mochiy+Pop+One&family=Pirata+One&display=swap&text=YouWinTryAgain%20It%27sTie">
   <link rel="stylesheet" href="css/styles.css?v=4725c1e0">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <link rel="stylesheet" href="css/terminal.css?v=5d1d2651">
+  <link rel="stylesheet" href="css/terminal.css?v=28b68ca6">
   <link rel="stylesheet" href="css/pages.css?v=f3c035c8">
-  <link rel="stylesheet" href="css/finish.css?v=ceb43254">
-  <script src="js/site.js?v=c63c8d6e" defer></script>
+  <link rel="stylesheet" href="css/finish.css?v=73ea05bf">
+  <script src="js/site.js?v=453910f1" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
@@ -24,7 +24,7 @@
   <script src="https://unpkg.com/lightweight-charts@5.0.9/dist/lightweight-charts.standalone.production.js"
           integrity="sha384-6/iv/tWhS2LqjhNmDWcisQfhsuS0IqxtaOo1ZnA8dzgpK1sYsn8Al1icSvt0qirp"
           crossorigin="anonymous" defer></script>
-  <script src="js/market.js?v=48fcf93d" defer></script>
+  <script src="js/market.js?v=963c48c3" defer></script>
   <script src="js/ta.js?v=504d27f4" defer></script>
   <script src="js/chart.js?v=b6754226" defer></script>
   <script src="js/indicators.js?v=263e93ba" defer></script>
@@ -34,11 +34,11 @@
   <script src="js/terminal.js?v=6390f3a5" defer></script>
   <script src="js/brackets.js?v=7252fdfe" defer></script>
   <script src="js/finish.js?v=b610b65d" defer></script>
-  <script src="js/play.js?v=82ec746b" defer></script>
+  <script src="js/play.js?v=6a175e30" defer></script>
   <script src="js/account.js?v=a66fcd2f" defer></script>
   <script src="js/larger.js?v=92aefef1" defer></script>
-  <script src="js/relay.js?v=010289e7" defer></script>
-  <script src="js/friends.js?v=f9ee6d66" defer></script>
+  <script src="js/relay.js?v=99b4db7c" defer></script>
+  <script src="js/friends.js?v=6cf300d3" defer></script>
 </head>
 <body data-page="play">
   <div id="page-scene" aria-hidden="true"></div>
@@ -57,6 +57,10 @@
           <legend>Evaluation fee <small class="muted">you're only compared with traders on the same one</small></legend>
           <div class="choices" id="fees"></div>
         </fieldset>
+        <fieldset>
+          <legend>Traders <small class="muted">counting you, all on the same chart</small></legend>
+          <div class="choices" id="sizes"></div>
+        </fieldset>
         <section class="panel brief" aria-labelledby="brief-title">
           <h2 id="brief-title">To pass</h2>
           <dl>
@@ -68,7 +72,7 @@
             <div><dt>Time</dt><dd>2 minutes</dd></div>
             <div><dt>Paid to your wallet if you pass</dt><dd data-rule="reward"></dd></div>
           </dl>
-          <p>If the other trader meets all of these too, the higher profit passes. <a href="rules.html">All the rules</a></p>
+          <p><span id="who-passes"></span> <a href="rules.html">All the rules</a></p>
         </section>
         <p class="setup-row"><label for="setup">Chart setup</label> <select id="setup"></select> <a href="settings.html">Change settings</a></p>
         <p id="lobby-error" class="error" role="alert"></p>
@@ -155,6 +159,10 @@
         <button type="button" class="text-button" id="match-sound"></button>
         <button type="button" class="text-button" id="leave">Leave</button>
       </div>
+      <details id="group" hidden>
+        <summary><span id="group-place"></span> <span class="label">See everyone</span></summary>
+        <ol id="group-list"></ol>
+      </details>
       <ul id="goals" aria-label="Evaluation rules">
         <li id="goal-account"></li>
         <li id="goal-target"></li>
