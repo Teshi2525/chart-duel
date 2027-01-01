@@ -1,6 +1,7 @@
 import { $, h, money, pnlText, tone, clock, toast, QUICK_STAKES } from './dom.js';
 import { S, saveSlip, serverNow, fmtPrice } from './state.js';
-import { say, api } from './net.js';
+import { say, api, friends } from './net.js';
+import { inviteFriend, inviteBox } from './friends.js';
 import { play } from './sound.js';
 import { burst } from './fx.js';
 import { signIn } from './account.js';
@@ -35,7 +36,7 @@ export function renderSlip() {
   const input = h('input', { type: 'number', id: 'stake', min: 10, max: 50000, step: 1, value: s.stake, inputmode: 'numeric', 'aria-label': 'Your stake in dollars',
     oninput: () => { s.stake = Number(input.value); saveSlip(); sums(); for (const c of box.querySelectorAll('.stakes button')) c.setAttribute('aria-pressed', String(Number(c.dataset.v) === s.stake)); } });
   sums();
-  box.replaceChildren(
+  box.replaceChildren(...[
     seg('size', 'Match', S.rules.sizes.map((n) => [n, sizeName(n)])),
     h('fieldset', {}, h('legend', {}, 'Your stake'),
       h('div', { class: 'seg stakes' }, QUICK_STAKES.map((d) => h('button', { 'aria-pressed': String(s.stake === d), 'data-v': d, 'data-k': `stake-${d}`, onclick: set('stake', d) }, money(d * 100)))),
@@ -49,19 +50,21 @@ export function renderSlip() {
       play('slam');
       joinMatch({ ...s, stake: s.stake * 100 });
     } }, s.start === 'now' ? 'Find a match' : `Book ${OPEN[s.start]} seat`),
-    h('div', { class: 'practice' }, 'Practice against a bot, free:', S.rules.practiceMinutes.map((m) => h('button', { class: 'btn', onclick: () => practice(m) }, `${m} min`))));
+    friends && h('button', { class: 'btn friend', onclick: inviteFriend }, 'Invite a friend to this match'),
+    h('div', { class: 'practice' }, 'Practice against a bot, free:', S.rules.practiceMinutes.map((m) => h('button', { class: 'btn', onclick: () => practice(m) }, `${m} min`)))].filter(Boolean));
   tickOpens();
 }
 
 function renderWaiting(box) {
   const r = S.waiting;
   const free = r.size - r.players.length;
+  const link = friends?.link;
   box.replaceChildren(h('div', { class: 'wait' },
     h('div', { class: 'radar' }, h('span', {}, `${r.players.length}/${r.size}`)),
-    h('h2', {}, r.startsAt ? `${OPEN[r.start]} seat booked` : 'Finding opponents'),
+    h('h2', {}, r.startsAt ? `${OPEN[r.start]} seat booked` : link ? 'Waiting for your friend' : friends?.remote ? 'You are in' : 'Finding opponents'),
     r.startsAt
       ? h('p', {}, 'Starts in ', h('b', { class: 'num', 'data-open': r.start }), '. Keep this page open.')
-      : h('p', { class: 'mute' }, 'Your seat is listed in the lobby. The match starts the moment it fills.'),
+      : link ? inviteBox() : friends?.remote ? h('p', { class: 'mute' }, 'The match starts when every seat is taken. Keep this page open.') : h('p', { class: 'mute' }, 'Your seat is listed in the lobby. The match starts the moment it fills.'),
     h('p', { style: 'margin-top:8px' }, `${money(r.stake)} stake, ${r.minutes} min, winner gets up to ${money(prizeOf(r.stake, r.size))}`),
     h('div', { class: 'seats' }, r.players.map((p) => h('span', {}, p)), Array.from({ length: free }, () => h('span', { class: 'free' }, 'Open seat'))),
     h('button', { class: 'btn', onclick: giveUpSeat }, 'Leave and get my stake back')));

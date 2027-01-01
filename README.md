@@ -30,7 +30,7 @@ Open `index.html` in your browser. You need to be online for the chart and fonts
 The site holds two versions side by side. Each has a switch to the other, and the address opens the one you used last. New visitors see TickDuel first; to change that, edit `FIRST` in `js/version.js`.
 
 - **DualTrading**: every file outside the `tickduel` folder.
-- **TickDuel**: the `tickduel` folder. It runs in the browser only, so the opponents are bots and play money is saved on that device. Matches between real people need TickDuel's own server, which GitHub Pages can't run. It can't be opened as a file: run `python3 -m http.server` in this folder, then open http://localhost:8000.
+- **TickDuel**: the `tickduel` folder. Press "Invite a friend to this match" and send the link to play each other live. Everyone else there is a bot, and play money is saved on that device. The match runs on the page of whoever sent the invite, so that page has to stay open. The two browsers find each other through the free PeerJS service. It can't be opened as a file: run `python3 -m http.server` in this folder, then open http://localhost:8000.
 
 ## Make a change
 

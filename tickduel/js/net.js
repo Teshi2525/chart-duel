@@ -3,6 +3,7 @@ import { INSTRUMENTS, RULES } from '../engine/instruments.js';
 import { Arena } from '../engine/arena.js';
 import { Market, STEP_MS } from '../engine/market.js';
 import { Store, UserError } from '../engine/store.js';
+import { makeFriends } from './online.js';
 
 export const LOCAL = true;
 try { localStorage.setItem('dualtrading-version', 'tickduel'); } catch { /* storage is blocked */ } // the site opens the version you used last
@@ -17,8 +18,8 @@ const sendUser = () => send({ t: 'user', user: store.user(me()) });
 arena.on('lobby', () => { lobbyDirty = true; });
 arena.on('end', (id, msg) => { if (id === watching) { send(msg); watching = null; } });
 arena.on('user', (id, msg) => {
-  if (id !== me()) return;
-  send(msg);
+  if (id !== me()) return friends.relay(id, msg);
+  send(msg.t === 'result' && friends.isHost() && !msg.practice ? { ...msg, friends: true } : msg);
   if (['waiting', 'left', 'match', 'result'].includes(msg.t)) sendUser();
 });
 
@@ -45,21 +46,24 @@ function freeBot() {
   const name = any(NAMES.filter((n) => !busy.has(n)));
   return name && { id: -++serial, name, bot: true }; // never the id of a person, and never the same twice
 }
-function sit(room, now) {
+function sit(room, now = Date.now()) {
   const bot = freeBot();
-  if (!bot) return;
+  if (!bot) return false;
   room.players.push(bot);
   room.nextBot = now + (room.players.some((p) => !p.bot) ? between(1500, 3500) : between(12_000, 45_000));
   if (room.start === 'now' && room.players.length === room.size) arena.begin(room, room.players, now);
   else arena.tellRoom(room);
   arena.emit('lobby');
+  return true;
 }
+export const friends = makeFriends({ store, market, arena, send, sendUser, hello, addBot: sit });
 const setup = () => ({ size: any([2, 2, 2, 4, 6]), minutes: any([5, 5, 10, 15, 30]), stake: any([10, 25, 50, 100, 100, 250, 500, 1000, 2500, 5000]) * 100, start: 'now', startsAt: null });
 function openRoom(now) { const room = { id: crypto.randomUUID(), ...setup(), players: [] }; arena.rooms.set(room.id, room); sit(room, now); }
 
 let nextRoom = 0;
 function runBots(now) {
   for (const room of [...arena.rooms.values()]) {
+    if (room.private) continue; // kept for the people who were invited
     const person = room.players.some((p) => !p.bot);
     room.nextBot ??= now + between(1500, 3500);
     if (person && room.startsAt === null) room.nextBot = Math.min(room.nextBot, now + 3500);
@@ -74,13 +78,14 @@ for (let i = 0; i < 2; i++) { const cfg = setup(); arena.begin(cfg, Array.from({
 // ---------- clock ----------
 let at = Date.now(), n = 0;
 function tick() {
+  if (friends.remote) return; // another page runs the match, so its prices count
   const now = Date.now();
   let steps = Math.floor((now - at) / STEP_MS);
   // Browsers slow down pages in the background. Catch the market up first, then start the page again from where it is now.
   const behind = steps > 20;
   if (steps > 720 * 20) { at = now - 720 * 5000; steps = 720 * 20; }
-  for (; steps > 0; steps--) { at += STEP_MS; market.step(at); if (!behind) send({ t: 'px', at, p: market.prices, v: market.volumes }); }
-  if (behind) hello();
+  for (; steps > 0; steps--) { at += STEP_MS; market.step(at); if (!behind) { const px = { t: 'px', at, p: market.prices, v: market.volumes }; send(px); friends.cast(px); } }
+  if (behind) { hello(); friends.resync(); }
   runBots(now);
   arena.tick(now);
   const match = watching && arena.matches.get(watching);
@@ -92,17 +97,18 @@ function tick() {
 let started = false;
 export function connect(onMessage) {
   handler = onMessage ?? handler;
-  setTimeout(() => { hello(); if (!started) { started = true; setInterval(tick, STEP_MS); } });
+  setTimeout(() => { hello(); if (!started) { started = true; setInterval(tick, STEP_MS); friends.resume(); } });
 }
 export function reconnect() { connect(); }
 
 const actions = {
-  join: (id, m) => arena.join(store.user(id), m.cfg), leave: (id) => arena.leave(id), practice: (id, m) => arena.practice(store.user(id), m.minutes),
+  join: (id, m) => arena.join(store.user(id), m.cfg), leave: (id) => { arena.leave(id); friends.end(); }, practice: (id, m) => arena.practice(store.user(id), m.minutes),
   order: (id, m) => arena.order(id, m), close: (id, m) => arena.flatten(id, String(m.symbol)), emote: (id, m) => arena.emote(id, m.emoji),
 };
 export function say(m) {
   setTimeout(() => {
     try {
+      if (friends.remote) return friends.say(m);
       if (m.t === 'unwatch') watching = null;
       else if (m.t === 'watch') { const start = arena.watchStart(String(m.id)); watching = start ? String(m.id) : null; send(start ?? { t: 'watchGone', id: m.id }); } else if (!me()) throw new UserError('Pick a name first');
       else actions[m.t]?.(me(), m);

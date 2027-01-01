@@ -2,6 +2,7 @@ import { $ } from './dom.js';
 import { S } from './state.js';
 import { enterWatch, exitWatch } from './watch.js';
 import { renderGames } from './games.js';
+import { openInvite } from './friends.js';
 import { enterStudio, exitStudio } from './studio.js';
 
 /** Shows the page the address asks for: #/ lobby, #/games, #/watch/<id>, #/chart. A running match of your own always comes first. */
@@ -16,6 +17,7 @@ export function showPage() {
   if (view === 'watch') enterWatch(id); else exitWatch();
   if (view === 'chart') enterStudio(); else exitStudio();
   if (view === 'games') renderGames();
+  if (page === 'join' && id && !S.match) openInvite(id);
   if (changed) scrollTo(0, 0);
 }
 addEventListener('hashchange', showPage);

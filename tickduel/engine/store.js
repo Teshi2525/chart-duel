@@ -23,6 +23,7 @@ export class Store {
   register(name) {
     this.load();
     if (typeof name !== 'string' || !/^[A-Za-z0-9_]{3,16}$/.test(name)) throw new UserError('Use 3 to 16 letters, numbers or underscores for your name');
+    if (name in {}) throw new UserError('That name is taken');
     this.data.me = { name, balance: WELCOME, maxStake: null, lossLimit: null, pending: null, excludedUntil: 0 };
     this.save();
     return ME;

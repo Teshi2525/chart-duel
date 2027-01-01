@@ -5,9 +5,10 @@ import { api, reconnect, LOCAL } from './net.js';
 const dialog = $('#dialog');
 dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
 
-function open(title, ...body) {
+export function openWindow(title, ...body) {
   dialog.replaceChildren(h('div', { class: 'dlg-head' }, h('h2', {}, title), h('button', { class: 'btn', onclick: () => dialog.close() }, 'Close')), ...body.filter(Boolean));
   if (!dialog.open) dialog.showModal();
+  return dialog;
 }
 
 export function signIn(mode = 'register') {
@@ -34,7 +35,7 @@ export function signIn(mode = 'register') {
   err,
   h('button', { class: 'btn volt' }, LOCAL ? 'Start playing' : fresh ? 'Create account' : 'Sign in'),
   !LOCAL && h('button', { type: 'button', class: 'link', onclick: () => signIn(fresh ? 'login' : 'register') }, fresh ? 'I already have an account' : 'Create a new account'));
-  open(fresh ? 'Pick your name' : 'Sign in', fresh && h('p', { class: 'mute', style: 'margin-bottom:14px' }, LOCAL ? 'You start with $100,000 in play money, saved in this browser. No account, no password.' : 'You start with $100,000 in play money. No deposit, no email.'), form);
+  openWindow(fresh ? 'Pick your name' : 'Sign in', fresh && h('p', { class: 'mute', style: 'margin-bottom:14px' }, LOCAL ? 'You start with $100,000 in play money, saved in this browser. No account, no password.' : 'You start with $100,000 in play money. No deposit, no email.'), form);
   $('input', form).focus();
 }
 
@@ -66,7 +67,7 @@ export function profile() {
 
   const days = h('select', { 'aria-label': 'Length of break' }, [[1, '24 hours'], [7, '7 days'], [30, '30 days'], [180, '6 months']].map(([v, t]) => h('option', { value: v }, t)));
   const history = h('div', { class: 'scroll' }, h('p', { class: 'empty' }, 'Loading…'));
-  open(u.name,
+  openWindow(u.name,
     h('div', { class: 'stats' },
       h('div', {}, h('b', { class: 'num' }, `${u.stats.won} / ${u.stats.played}`), h('span', { class: 'mute' }, 'Matches won')),
       h('div', {}, h('b', { class: `num ${tone(u.stats.net)}` }, pnlText(u.stats.net)), h('span', { class: 'mute' }, 'Net winnings')),

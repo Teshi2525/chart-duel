@@ -1,6 +1,6 @@
 import { $, h, money, pnlText, tone, clock, toast } from './dom.js';
 import { S, fmtPrice, serverNow } from './state.js';
-import { say } from './net.js';
+import { say, friends } from './net.js';
 import { play } from './sound.js';
 import { burst, shake, fly, callout, confetti, countUp } from './fx.js';
 import { drawRace } from './chart.js';
@@ -198,8 +198,8 @@ export function onResult(r) {
       : me.won ? `${money(r.pot)} pot, ${money(r.fee)} fee`
         : !me.trades ? 'You made no trades, so you could not win.' : `Your ${money(r.stake)} stake went to the pot.`;
   const canvas = h('canvas', { role: 'img', 'aria-label': 'P&L of each player during the match' });
-  const done = () => { overlay.hidden = true; scrollTo(0, 0); };
-  const again = () => { done(); r.practice ? practice(r.minutes) : joinMatch({ size: S.rules.sizes.find((n) => n >= r.size), minutes: r.minutes, stake: r.stake, start: 'now' }); };
+  const close = () => { overlay.hidden = true; scrollTo(0, 0); }, done = () => { close(); friends?.end(); };
+  const again = () => { close(); r.friends ? friends.again() : r.practice ? practice(r.minutes) : joinMatch({ size: S.rules.sizes.find((n) => n >= r.size), minutes: r.minutes, stake: r.stake, start: 'now' }); };
   overlay.replaceChildren(h('div', { class: `result ${me.won ? 'won' : ''}` },
     h('h1', {}, title), paid, h('p', { class: 'mute' }, note), canvas,
     h('table', {}, h('tr', {}, ['', 'Player', 'P&L', 'Paid'].map((t) => h('th', {}, t))), r.players.map((p, i) => ({ ...p, i })).sort((a, b) => a.place - b.place).map((p) => h('tr', {},
