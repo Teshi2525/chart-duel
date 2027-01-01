@@ -10,3 +10,8 @@ art/source/*
 !art/source/*.py
 !art/source/*.html
 ._*
+
+# The server's database: accounts and balances. Never share it.
+server/data/
+*.db
+*.db-*

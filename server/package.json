@@ -1,0 +1,7 @@
+{
+  "name": "dualtrading-server",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node main.js", "test": "node --test test.js" }
+}

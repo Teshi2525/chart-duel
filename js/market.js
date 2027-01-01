@@ -24,6 +24,11 @@ function evaluationFor(fee, size = 2) {
     reward: cents(payout * SHARE), // what reaches the wallet
   };
 }
+// The largest fee that suits two traders, or null if none does.
+function agreedFee(a, b) {
+  const fee = Math.min(a.most, b.most);
+  return fee >= Math.max(a.least, b.least) ? fee : null;
+}
 const MATCH_SECONDS = 120; // every match
 // Live: the market runs by itself. Candle by candle: it waits until you ask for
 // the next one. The clock runs either way, and you can switch during a match.
@@ -64,8 +69,9 @@ function mergeBar(list, size, bar) {
 }
 
 class Market {
+  // seed: a number, or a function giving random numbers, which the server uses.
   constructor(seed) {
-    this.random = seededRandom(seed);
+    this.random = typeof seed === "function" ? seed : seededRandom(seed);
     this.anchor = this.price = 15000 + Math.round(this.random() * 8000);
     this.activity = 1;
     this.trend = 0;
