@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wallet: Chart Duel</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/site.js" defer></script>
+  <script src="js/wallet.js" defer></script>
+</head>
+<body data-page="wallet">
+  <div id="site-header"></div>
+
+  <main class="wrap">
+    <h1>Demo wallet</h1>
+    <p class="muted">Demo credits are saved only in this browser. They have no cash value and can't be deposited or withdrawn.</p>
+    <p class="balance number" id="balance"></p>
+    <p><button type="button" class="button secondary" id="reset">Reset to $1,000 and clear history</button></p>
+
+    <h2>Recent matches</h2>
+    <p id="no-history">No matches yet. <a href="play.html">Play your first one</a>.</p>
+    <div class="table-scroll" id="history-box" hidden>
+      <table>
+        <thead><tr><th>Result</th><th>Stake</th><th>Your P&amp;L</th><th>Opponent P&amp;L</th><th>Wallet change</th></tr></thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>

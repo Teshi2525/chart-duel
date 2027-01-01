@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Play: Chart Duel</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="js/site.js" defer></script>
+  <!-- The integrity value makes the browser reject this file if it is ever altered. -->
+  <script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"
+          integrity="sha384-stKllnUqA9AD0gsKCuUtf5XlqAW7PwIgDagoNsTWkjkBmJ/GZ/uHTgEBxdLV2VSK"
+          crossorigin="anonymous" defer></script>
+  <script src="js/market.js" defer></script>
+  <script src="js/play.js" defer></script>
+</head>
+<body data-page="play">
+  <div id="site-header"></div>
+
+  <main class="wrap">
+    <section id="lobby">
+      <h1>Choose your match</h1>
+      <p class="muted">Practice mode: you play a bot, using demo credits.</p>
+      <form id="lobby-form">
+        <fieldset>
+          <legend>Stake (each stake is a separate server)</legend>
+          <div class="choices" id="stakes"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Match length</legend>
+          <div class="choices" id="lengths"></div>
+        </fieldset>
+        <p id="lobby-error" class="error" role="alert"></p>
+        <button class="button" type="submit">Start practice match</button>
+      </form>
+    </section>
+
+    <section id="match" hidden>
+      <h1 class="visually-hidden">Match in progress</h1>
+      <div class="scoreboard">
+        <div><span class="label">You</span><strong id="my-pnl" class="number">$0</strong></div>
+        <div class="clock"><span class="label">Time left</span><strong id="clock" class="number">0:00</strong></div>
+        <div><span class="label">Practice bot</span><strong id="their-pnl" class="number">$0</strong></div>
+      </div>
+
+      <div class="toolbar" role="group" aria-label="Chart tools">
+        <button type="button" id="tool-ema" aria-pressed="false">EMA 20</button>
+        <button type="button" id="tool-line" aria-pressed="false">Draw line</button>
+        <button type="button" id="tool-clear">Clear lines</button>
+        <button type="button" id="tool-fit">Reset view</button>
+      </div>
+      <div id="chart" aria-label="Live candlestick chart"></div>
+
+      <div class="trade-bar">
+        <button type="button" class="button buy" id="buy">Buy <kbd>B</kbd></button>
+        <button type="button" class="button sell" id="sell">Sell <kbd>S</kbd></button>
+        <button type="button" class="button secondary" id="close" disabled>Close trade <kbd>C</kbd></button>
+        <p id="position" aria-live="polite">No open trade</p>
+      </div>
+    </section>
+
+    <section id="result" hidden>
+      <h1 id="result-title" tabindex="-1"></h1>
+      <p id="result-text" class="lead"></p>
+      <p><button type="button" class="button" id="again">Play again</button></p>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+</body>
+</html>
