@@ -81,8 +81,8 @@ class Player {
 export class Match {
   // users: [{ id, name, rating }]. Bots fill the spots that are left. market is
   // the live one. seconds and lead are only changed by tests.
-  constructor({ id, mode, fee, size, users, bots, now, market, seconds, lead = LEAD }) {
-    Object.assign(this, { id, mode, fee, size, market, over: false, price: market.price, end: null, how: "", larger: fee >= HIGH_FROM });
+  constructor({ id, mode, fee, size, money = "demo", users, bots, now, market, seconds, lead = LEAD }) {
+    Object.assign(this, { id, mode, fee, size, money, market, over: false, price: market.price, end: null, how: "", larger: fee >= HIGH_FROM });
     this.starts = now + lead;
     const timing = timingFor(fee, this.starts);
     if (seconds) Object.assign(timing, { seconds, ends: this.starts + seconds * 1000 });
@@ -196,8 +196,8 @@ export class Match {
   ending(user) { return this.end && { by: this.end.by, you: this.end.id === user, ends: this.ends }; }
   // What a page needs to join in, or to come back after losing its connection.
   show(user) {
-    const { id, mode, fee, size, terms, starts, ends } = this;
-    return { id, mode, fee, size, market: this.market.id, terms, starts, ends, ending: this.ending(user), traders: this.scores(user), you: this.players.get(user).state() };
+    const { id, mode, fee, size, money, terms, starts, ends } = this;
+    return { id, mode, fee, size, money, market: this.market.id, terms, starts, ends, ending: this.ending(user), traders: this.scores(user), you: this.players.get(user).state() };
   }
 
   // Everyone's result. Payments are in cents.

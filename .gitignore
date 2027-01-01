@@ -15,3 +15,10 @@ art/source/*
 server/data/
 *.db
 *.db-*
+
+# Made by server/cloudflare/build.mjs and Cloudflare's tool
+server/cloudflare/site/
+server/cloudflare/website.js
+.wrangler/
+node_modules/
+.dev.vars

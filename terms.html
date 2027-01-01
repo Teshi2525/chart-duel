@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css?v=1d9d1439">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
-  <link rel="stylesheet" href="css/pages.css?v=2bf60d56">
+  <link rel="stylesheet" href="css/pages.css?v=0d169713">
   <script src="js/site.js?v=3b9242d8" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
 </head>
@@ -58,9 +58,10 @@
     <h2>5. Practice only, with no real money</h2>
     <ul>
       <li>Every fee and reward is in demo credits. They are pretend, have no cash value, and can't be bought, sold, withdrawn or exchanged for anything.</li>
+      <li class="online-only">A few invited people can also use a private test checkout. It uses test money, kept apart from demo credits. Test money is just as pretend, even though the page lists coins such as Bitcoin. No payment company is connected to it, and nothing can really be paid in or out.</li>
       <li>You can't gain or lose real money or prizes here. Passing doesn't give you a funded account, a job or a contract.</li>
       <li>DualPoints, themes and badges have no cash value, and can't be bought, sold or exchanged for money.</li>
-      <li>We don't take deposits, hold anyone's money or process payments. The Wallet page lists card, bank transfer and crypto, but none of them is connected. We have no crypto address, so never send crypto to one that is said to be ours.</li>
+      <li>We don't take deposits, hold anyone's money or process payments. The Wallet page lists card, bank transfer and crypto, but none of them is connected<span class="online-only">, and payments in the test checkout are only pretended</span>. We have no crypto address, so never send crypto to one that is said to be ours.</li>
       <li>If anyone asks you to pay for demo credits or for a DualTrading evaluation, it isn't us. Don't pay.</li>
     </ul>
 
@@ -90,15 +91,16 @@
       <li>We don't ask for your real name, email, card or bank details.</li>
       <li class="online-only">You make an account with a username and password. Our server keeps your username, a scrambled form of your password and of your recovery code, your credits, rating, DualPoints, badges and choices, and the results and payments from your evaluations. We can't read your password.</li>
       <li class="offline-only">You make an account with a username and password. Both stay in your browser and aren't sent to us. The site keeps a scrambled form of the password, not the password itself. Your browser may offer to save it with your other passwords.</li>
+      <li class="online-only">If you use the test checkout, our server also keeps the amounts, coins and times of your pretend payments. Whoever runs the site can see those and your test balance, next to your username. We never ask for a crypto address.</li>
       <li class="online-only">Choose a username that doesn't say who you are, and don't reuse a password from somewhere else. You can only reset a forgotten password with your recovery code.</li>
       <li class="offline-only">The account only works in that browser. It keeps traders apart on a shared device, but it isn't strong security, so don't reuse a password from somewhere else. We can't reset a forgotten password.</li>
       <li class="online-only">Everyone in an evaluation with you sees your username and score. In one over $100 they see your score only when it ends. The leaderboard shows your username and rating to everyone, unless you hide your name in your profile.</li>
       <li class="online-only">You can delete your account from your profile. That removes your username, password, recovery code and badges straight away. The results and payments from your evaluations stay, without your name, because other traders' results depend on them. Copies in our backups can last a little longer.</li>
       <li class="offline-only">When you trade with friends, everyone in the group sees your username and score. The messages between you go through two public message services, EMQX and HiveMQ. They receive your internet address, but the messages are encrypted, so they can't read them.</li>
       <li class="online-only">Your settings, presets, picture, a code that keeps you logged in and agreement to these terms are saved in your own browser. Clearing your browser's data for this site deletes them, but not your account.</li>
-      <li class="online-only">Our server sees your internet address when you use it. We use it to stop attacks and password guessing, and our server program doesn't save it. The company that hosts the server may keep its own records.</li>
+      <li class="online-only">Our server sees your internet address when you use it. We use it to stop attacks and password guessing, and our server program doesn't save it. Cloudflare runs the server and may keep its own records.</li>
       <li class="offline-only">Your credits, records, DualPoints, account, badges, settings, picture, the evaluation you're in and agreement to these terms are saved in your own browser. Clearing your browser's data for this site deletes them.</li>
-      <li>The site uses GitHub Pages for hosting, Google Fonts for lettering and unpkg for the chart software. When a page loads, those services receive your internet address and basic browser details, under their own privacy policies.</li>
+      <li>The site uses <span class="offline-only">GitHub Pages</span><span class="online-only">Cloudflare or GitHub Pages</span> for hosting, Google Fonts for lettering and unpkg for the chart software. When a page loads, those services receive your internet address and basic browser details, under their own privacy policies.</li>
       <li>On the Trade page, your browser gets live prices straight from Hyperliquid, which receives your internet address. It isn't told your username or your trades.</li>
       <li>We don't use advertising or tracking cookies.</li>
     </ul>

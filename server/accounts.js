@@ -1,4 +1,5 @@
 // Accounts: names, passwords, staying logged in, and the demo wallet.
+import { Cash } from "./cash.js";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { FIRM } from "./store.js";
@@ -46,7 +47,7 @@ function cleanPassword(typed) {
 }
 
 export class Accounts {
-  constructor(store) { this.store = store; }
+  constructor(store, cash = new Cash(store)) { Object.assign(this, { store, cash }); }
 
   async create(body) {
     const name = cleanName(body.name), password = await hashPassword(cleanPassword(body.password)), recovery = code(20);
@@ -88,19 +89,17 @@ export class Accounts {
   }
   logOut(token) { this.store.run("DELETE FROM sessions WHERE token = ?", quickHash(token)); }
 
-  async changePassword(user, body) {
+  // Asks for the password again before anything that matters.
+  async confirm(user, body) {
     const { password } = this.store.get("SELECT password FROM users WHERE id = ?", user);
     if (!await checkPassword(text(body.password, "your password").slice(0, MOST + 1), password)) throw new Problem("That password isn't right.", 403);
-    return this.setPassword(user, body.next);
   }
   // Deletes everything that says who they were. What they traded and paid stays,
   // under a number, because the other traders' results and the record depend on it.
-  async remove(user, body) {
-    const { password } = this.store.get("SELECT password FROM users WHERE id = ?", user);
-    if (!await checkPassword(text(body.password, "your password").slice(0, MOST + 1), password)) throw new Problem("That password isn't right.", 403);
+  remove(user) {
     this.store.together(() => {
       const name = `Deleted ${user}`;
-      this.store.run("UPDATE users SET name = ?, name_key = ?, password = '', recovery = '', hidden = 1, badges = '[]' WHERE id = ?", name, nameKey(name), user);
+      this.store.run("UPDATE users SET name = ?, name_key = ?, password = '', recovery = '', hidden = 1, badges = '[]', cash_in = 0, cash_owner = 0 WHERE id = ?", name, nameKey(name), user);
       this.store.run("UPDATE seats SET name = ? WHERE user_id = ?", name, user);
       this.store.run("DELETE FROM sessions WHERE user_id = ?", user);
     });
@@ -153,7 +152,7 @@ export class Accounts {
     const row = this.store.get("SELECT id, name, name_changes, hidden, balance, rating, played, passed, streak, best_streak, points, badges FROM users WHERE id = ?", user);
     // The best result as a share of the account, which is 100 times the fee.
     const { best } = this.store.get("SELECT max(CAST(s.score AS REAL) / m.fee) AS best FROM seats s JOIN matches m ON m.id = s.match_id WHERE s.user_id = ? AND m.state = 'done'", user);
-    return { id: row.id, bestPercent: best, name: row.name, changesLeft: NAME_CHANGES - row.name_changes, hidden: !!row.hidden, balance: row.balance / 100, rating: row.rating, played: row.played, passed: row.passed, streak: row.streak, bestStreak: row.best_streak, points: row.points, badges: JSON.parse(row.badges) };
+    return { id: row.id, bestPercent: best, name: row.name, changesLeft: NAME_CHANGES - row.name_changes, hidden: !!row.hidden, balance: row.balance / 100, rating: row.rating, played: row.played, passed: row.passed, streak: row.streak, bestStreak: row.best_streak, points: row.points, badges: JSON.parse(row.badges), cash: this.cash.brief(user) };
   }
 
   // ---------- Wallet ----------
@@ -172,16 +171,16 @@ export class Accounts {
     return { account: this.show(user), gained: first ? POINTS.deposit : 0 };
   }
   wallet(user) {
-    const moves = this.store.all("SELECT * FROM transfers WHERE from_user = ?1 OR to_user = ?1 ORDER BY id DESC LIMIT 50", user);
+    const moves = this.store.all("SELECT * FROM transfers WHERE money = 'demo' AND (from_user = ?1 OR to_user = ?1) ORDER BY id DESC LIMIT 50", user);
     return { balance: this.store.balance(user) / 100, moves: moves.map((m) => ({ kind: m.kind, amount: (m.to_user === user ? 1 : -1) * m.amount / 100, match: m.match_id, made: m.made })) };
   }
   // Recent evaluations, each with whoever did best out of the others.
   history(user) {
-    const mine = this.store.all("SELECT m.id, m.mode, m.fee, m.size, m.started, s.score, s.met, s.result FROM seats s JOIN matches m ON m.id = s.match_id WHERE s.user_id = ? AND m.state = 'done' ORDER BY m.id DESC LIMIT 20", user);
+    const mine = this.store.all("SELECT m.id, m.mode, m.fee, m.size, m.money, m.started, s.score, s.met, s.result FROM seats s JOIN matches m ON m.id = s.match_id WHERE s.user_id = ? AND m.state = 'done' ORDER BY m.id DESC LIMIT 20", user);
     return mine.map((m) => {
       const other = this.store.get("SELECT name, user_id, score FROM seats WHERE match_id = ? AND user_id IS NOT ? ORDER BY score DESC LIMIT 1", m.id, user);
       const paid = this.store.get("SELECT amount FROM transfers WHERE match_id = ? AND to_user = ?", m.id, user)?.amount ?? 0;
-      return { id: m.id, mode: m.mode, fee: m.fee / 100, size: m.size, started: m.started, mine: m.score / 100, met: !!m.met, result: m.result, rival: other.name, bot: other.user_id === null, theirs: other.score / 100, change: (paid - m.fee) / 100 };
+      return { id: m.id, mode: m.mode, fee: m.fee / 100, size: m.size, money: m.money, started: m.started, mine: m.score / 100, met: !!m.met, result: m.result, rival: other.name, bot: other.user_id === null, theirs: other.score / 100, change: (paid - m.fee) / 100 };
     });
   }
   // user: who is asking, if they're logged in.

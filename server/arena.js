@@ -3,7 +3,9 @@
 // an offer, in a friend's room, or in a match.
 import { randomBytes } from "node:crypto";
 import { FEES, GROUPS, HIGH_FROM, MARKETS, Problem, RIVALS, agreedFee, evaluationFor, newYork, timingFor } from "./rules.js";
+import { CASH, Cash } from "./cash.js";
 import { Match } from "./match.js";
+import { Store } from "./store.js";
 
 const OFFER = 20000; // how long both traders have to agree to an exact size
 const ROOM = 30 * 60 * 1000; // how long an invite lasts
@@ -12,8 +14,8 @@ const HIGHEST = 100000; // the largest fee
 
 export class Arena {
   // markets: the live prices, by id. seconds and lead are only changed by tests.
-  constructor(store, { now = Date.now, markets, seconds, lead } = {}) {
-    Object.assign(this, { store, now, markets, timing: { seconds, lead } });
+  constructor(store, { now = Date.now, markets, cash = new Cash(store), seconds, lead } = {}) {
+    Object.assign(this, { store, now, markets, cash, timing: { seconds, lead } });
     for (const market of Object.values(markets)) {
       const tell = (work) => (news) => { for (const match of this.matches) if (match.market === market) this.safely(match, () => { work(match, news); this.report(match); }); };
       market.listeners.add({ price: tell((match, bar) => { match.hear(bar); this.tellPrice(match, bar); }), gap: tell((match, minutes) => match.missed(minutes)) });
@@ -49,22 +51,23 @@ export class Arena {
   tell(user, message) { for (const send of this.pages.get(user) ?? []) send(message); }
   tellPlace(user) { this.tell(user, { t: "place", now: this.now(), ...this.where(user) }); }
   // Where they are, and what's in their wallet, since starting takes the fee.
-  where(user) { return { ...this.spot(user), balance: this.store.balance(user) / 100 }; }
+  where(user) { return { ...this.spot(user), balance: this.store.balance(user) / 100, cash: this.cash.brief(user) }; }
   spot(user) {
     const place = this.places.get(user);
     if (!place) return { kind: "none" };
     if (place.kind === "match") return { kind: "match", match: place.match.show(user) };
     if (place.kind === "room") return { kind: "room", room: this.showRoom(place.room, user) };
     if (place.kind === "offer") return { kind: "offer", fee: place.offer.fee, market: place.offer.market, terms: this.terms(place.offer.fee, 2, place.offer.market), ends: place.offer.ends, agreed: place.offer.agreed.has(user) };
-    const { most, least, size, market } = place.wait;
-    return { kind: "wait", most, least, size, market };
+    const { most, least, size, market, money } = place.wait;
+    return { kind: "wait", most, least, size, market, money };
   }
 
   // ---------- Starting ----------
 
-  person(user) { return this.store.get("SELECT id, name, rating, balance FROM users WHERE id = ?", user); }
+  person(user) { return this.store.get("SELECT id, name, rating, balance, cash FROM users WHERE id = ?", user); }
+  has(user, money = "demo") { return this.store.balance(user, money); }
   free(user) { if (this.places.has(user)) throw new Problem("You're already in an evaluation or waiting for one.", 409); }
-  afford(user, fee) { if (this.person(user).balance < fee * 100) throw new Problem("You don't have enough demo credits.", 409); }
+  afford(user, fee, money = "demo") { if (this.has(user, money) < fee * 100) throw new Problem(Store.short(money), 409); }
   size(size) { if (!GROUPS.includes(size)) throw new Problem("Choose 2, 4, 6 or 10 traders."); return size; }
   fixedFee(fee) { if (!FEES.includes(fee)) throw new Problem("That isn't one of the evaluations."); return fee; }
 
@@ -90,17 +93,23 @@ export class Arena {
   }
 
   // Waits for other people. Up to $100 everyone has chosen the exact fee. Above
-  // it, most and least are the sizes they'd take.
-  wait(user, { fee, size = 2, most = fee, least = most, market = "nas" }) {
+  // it, most and least are the sizes they'd take. money is "cash" for the private
+  // section, where it's only ever between people who are in there.
+  wait(user, { fee, size = 2, most = fee, least = most, market = "nas", money = "demo" }) {
     this.free(user);
+    if (!["demo", "cash"].includes(money)) throw new Problem("Choose demo or cash.");
+    if (money === "cash") {
+      this.cash.use(user);
+      if (most > CASH.MOST_FEE) throw new Problem(`Evaluations here go up to $${CASH.MOST_FEE}.`);
+    }
     const larger = Number.isInteger(most) && most >= HIGH_FROM;
     if (larger) {
       if (size !== 2) throw new Problem("Larger evaluations are one on one.");
       if (!Number.isInteger(least) || least < HIGH_FROM || least > most || most > HIGHEST) throw new Problem("Larger evaluations are whole dollars above $100.");
     } else if (this.fixedFee(most) !== least) throw new Problem("Evaluations of $100 and under have one size.");
     this.canStart(most, this.market(market));
-    this.afford(user, most);
-    const wait = { user, most, least, size: this.size(size), larger, market };
+    this.afford(user, most, money);
+    const wait = { user, most, least, size: this.size(size), larger, market, money };
     this.places.set(user, { kind: "wait", wait });
     this.waits.push(wait);
     if (!this.pages.has(user)) this.gone.set(user, this.now());
@@ -108,16 +117,26 @@ export class Arena {
     return this.where(user);
   }
   pair(wait) {
-    const same = this.waits.filter((w) => w !== wait && w.larger === wait.larger && w.size === wait.size && w.market === wait.market && agreedFee(w, wait));
+    const same = this.waits.filter((w) => w !== wait && w.money === wait.money && w.larger === wait.larger && w.size === wait.size && w.market === wait.market && agreedFee(w, wait));
     if (same.length < wait.size - 1) return;
     const group = [...same.slice(0, wait.size - 1), wait];
     const fee = wait.larger ? agreedFee(group[0], wait) : wait.most;
     for (const { user } of group) this.stopWaiting(user);
-    if (!wait.larger) { this.start({ mode: "people", fee, size: wait.size, market: wait.market, users: group.map((w) => w.user) }); return; }
+    if (!wait.larger) { this.start({ mode: "people", fee, size: wait.size, market: wait.market, money: wait.money, users: group.map((w) => w.user) }); return; }
     // Both see the exact fee and say yes before anything is charged.
     const offer = { fee, market: wait.market, waits: group, agreed: new Set(), ends: this.now() + OFFER };
     this.offers.add(offer);
     for (const { user } of group) { this.places.set(user, { kind: "offer", offer }); this.tellPlace(user); }
+  }
+  // What others in the private section are waiting for.
+  openSeats(user) {
+    const seats = new Map();
+    for (const { most: fee, size, market, money, user: who } of this.waits) {
+      if (money !== "cash" || who === user) continue;
+      const key = `${fee} ${size} ${market}`;
+      seats.set(key, { fee, size, market, waiting: (seats.get(key)?.waiting ?? 0) + 1 });
+    }
+    return [...seats.values()];
   }
   stopWaiting(user) {
     this.waits = this.waits.filter((w) => w.user !== user);
@@ -191,7 +210,7 @@ export class Arena {
     if (!room || room.host !== user) throw new Problem("Only the person who made the invite can start it.", 403);
     if (!room.guests.size) throw new Problem("Wait for a friend to join.", 409);
     const users = [user, ...room.guests];
-    const poor = users.filter((id) => this.person(id).balance < room.fee * 100);
+    const poor = users.filter((id) => this.has(id) < room.fee * 100);
     if (poor.includes(user)) this.afford(user, room.fee);
     if (poor.length) { for (const id of poor) this.leave(id); throw new Problem("Someone no longer had enough demo credits, so they've left.", 409); }
     this.canStart(room.fee, room.market);
@@ -219,19 +238,19 @@ export class Arena {
 
   // ---------- Matches ----------
 
-  start({ mode, fee, size, market, users, bots: names = null }) {
+  start({ mode, fee, size, market, money = "demo", users, bots: names = null }) {
     this.canStart(fee, market);
     const people = users.map((id) => this.person(id));
-    const poor = people.filter((p) => p.balance < fee * 100);
+    const poor = users.filter((id) => this.has(id, money) < fee * 100);
     if (poor.length) {
       if (users.length === 1) this.afford(users[0], fee);
       for (const id of users) this.tellPlace(id);
-      throw new Problem("Someone no longer had enough demo credits. Nobody was charged.", 409);
+      throw new Problem(`Someone no longer had enough ${money === "cash" ? "test money" : "demo credits"}. Nobody was charged.`, 409);
     }
     const bots = Match.botsFor(people, size, names);
     const now = this.now();
-    const id = this.store.openMatch({ mode, fee: fee * 100, size, started: now, players: people, bots: bots.map((b) => b.name) });
-    const match = new Match({ id, mode, fee, size, users: people, bots, market: this.markets[market], now: this.now(), ...this.timing });
+    const id = this.store.openMatch({ mode, fee: fee * 100, size, money, started: now, players: people, bots: bots.map((b) => b.name) });
+    const match = new Match({ id, mode, fee, size, money, users: people, bots, market: this.markets[market], now: this.now(), ...this.timing });
     this.matches.add(match);
     for (const user of users) { this.places.set(user, { kind: "match", match }); this.tellPlace(user); }
   }
@@ -276,8 +295,8 @@ export class Arena {
       if (seat.id === null || seat.left) continue;
       this.places.delete(seat.id);
       const { balance, rating, points, played, passed, streak, best_streak: bestStreak } = this.store.get("SELECT balance, rating, points, played, passed, streak, best_streak FROM users WHERE id = ?", seat.id);
-      this.tell(seat.id, { t: "result", match: match.id, how: match.how, result: seat.result, payment: seat.payment / 100, rules: seat.rules, broke: seat.broke, gained: seat.points,
-        account: { balance: balance / 100, rating, points, played, passed, streak, bestStreak },
+      this.tell(seat.id, { t: "result", match: match.id, money: match.money, how: match.how, result: seat.result, payment: seat.payment / 100, rules: seat.rules, broke: seat.broke, gained: seat.points,
+        account: { balance: balance / 100, cash: this.cash.brief(seat.id), rating, points, played, passed, streak, bestStreak },
         traders: seats.map((s) => ({ name: s.name, bot: s.id === null, you: s === seat, score: s.score / 100, met: s.met, left: s.left, result: s.result })) });
     }
   }

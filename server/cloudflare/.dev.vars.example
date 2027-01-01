@@ -1,0 +1,5 @@
+# Practice settings for trying it on your own computer. Copy this to .dev.vars.
+# They do nothing online. Choose different codes there, and never write those down here.
+CASH_MODE=test
+CASH_CODE=practice visitor
+OWNER_CODE=practice owner

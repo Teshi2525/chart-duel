@@ -21,7 +21,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 - Card and bank details belong with the payment provider. Never collect or store them here.
 - Crypto needs its own legal advice and a provider too. Payments can't be reversed, so never show a wallet address or QR code until it's really connected.
 - Check that Hyperliquid allows its prices in a paid product, and its rules on who may use it. Ask the lawyer too: paying people on short moves in real prices can be treated as a regulated financial product.
-- Do not add a deposit or withdrawal form that looks real but isn't.
+- Do not add a deposit or withdrawal form that looks real but isn't. The private checkout is the one place for pretend payments. Every button there says "test", and it must never ask for an address, a card or a key.
 - Rewards for depositing, and screens that push someone who just failed to buy again, are areas gambling rules often cover. Include the DuelPass and the lose screen in that legal advice.
 - Friend matches run in the two browsers, so either player could cheat. They must stay demo credits only. Real fees need the server to hold the chart and work out both scores.
 - The accounts here only exist in one browser and protect nothing of value. Real ones need a server, password resets and a limit on login attempts.
@@ -37,6 +37,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
 | Wallet | `wallet.html` | The piggy bank, ways to add to it, recent matches. Only demo credits work. Card, bank transfer and crypto (Bitcoin, Solana, Ethereum) say they aren't connected, with no fields and no address |
+| Test checkout | `checkout.html` | Private. Adding, using and taking out test money, and the owner's books. Needs the server and a code, and isn't in the menu. The Wallet page links to it when it's switched on |
 | Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
 | Rules | `rules.html` | How to pass, fees and rewards, scoring and rating |
 | Terms and Conditions | `terms.html` | What people agree to by entering, and privacy |
@@ -90,9 +91,11 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 
 ## Server
 
-`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices and scoring, in plain Node.js with nothing to install. It isn't hosted yet.
+`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices, scoring and a private checkout, in plain JavaScript with nothing to install. It runs in Node.js, or on Cloudflare from `server/cloudflare/`. It isn't hosted yet.
 
-**Switching the website to it:** put its address in `SERVER` in `js/online.js` and run the stamp. Empty means no server, and everything stays in the browser. Both must keep working until the server has been live for a while.
+**On Cloudflare** the website comes along, already switched to it, and the README has the steps. `app.js` is shared by both ways of running it, so keep anything that only works in Node.js in `main.js`, `file.js` or `website.js`.
+
+**Switching the GitHub copy to it:** put its address in `SERVER` in `js/online.js` and run the stamp. Empty means no server, and everything stays in the browser. Both must keep working until the server has been live for a while.
 
 - `js/online.js` (`Online`) talks to it and keeps the last account numbers, so pages draw at once. `Wallet`, `Pass`, `Profile` and `Account` only show what it says when `Online.on`
 - `js/remote.js` (`Remote`) runs an evaluation from it, and follows wherever the server says you are. It uses the same trading screen and results as `js/play.js`, with `match.online` set
@@ -103,7 +106,8 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 - The server decides everything. A page only says what it wants to do, and trades at the server's own price
 - Its rules come from `js/market.js`, and its prices from `js/live.js`, which can't touch the page for that reason. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Tiers and points come from `js/pass.js`. Change both, and the tests check they match
 - Money only moves through `Store.move()`, in whole cents, and the record of it can't be edited
-- Demo credits only. Don't add real deposits or withdrawals before the steps in its README are done. Never put a private key or recovery phrase in this project
+- There are two kinds of money, `demo` and `cash`, and they never mix. `cash` is the private checkout's test money (`server/cash.js`). It's only used between people, never against bots
+- Nothing real. Don't add real deposits or withdrawals before the steps in its README are done. Never put a private key or recovery phrase in this project
 - After changing it, `js/market.js`, `js/live.js`, `js/pass.js` or `js/brackets.js`, run `node --test server/test.js`
 - Never commit `server/data/`. It holds people's accounts
 
@@ -196,7 +200,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/finish.js`: the win and lose screens
 - `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu
 - `js/larger.js`: evaluations over $100
-- `js/settings.js`, `js/wallet.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
+- `js/settings.js`, `js/wallet.js`, `js/checkout.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
 
 Scripts share one global scope, so two files on the same page can't use the same top-level name. Saved data keeps its old `chart-duel-` names so nobody loses their credits or setup.
 

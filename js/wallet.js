@@ -52,7 +52,7 @@ async function showHistory() {
   document.getElementById("history-box").hidden = history.length === 0;
   document.getElementById("history").replaceChildren(...history.map((m) => {
     const row = document.createElement("tr");
-    for (const text of [{ Won: "Passed", Lost: "Not passed", Tied: "Tie" }[m.result] ?? "", m.size > 2 ? `Group of ${m.size}` : !m.rival ? "Practice bot" : m.friend ? m.rival : `${m.rival} (bot)`, money(m.fee ?? m.stake ?? 0), money(m.mine, true), money(m.theirs, true), money(m.change, true)]) {
+    for (const text of [{ Won: "Passed", Lost: "Not passed", Tied: "Tie" }[m.result] ?? "", m.size > 2 ? `Group of ${m.size}` : !m.rival ? "Practice bot" : m.friend ? m.rival : `${m.rival} (bot)`, money(m.fee ?? m.stake ?? 0), money(m.mine, true), money(m.theirs, true), `${money(m.change, true)}${m.money === "cash" ? " test money" : ""}`]) {
       row.insertCell().textContent = text;
     }
     return row;
@@ -79,6 +79,7 @@ showHistory();
 function showWho() {
   const out = Online.on && !Online.account;
   document.getElementById("log-in-first").hidden = !out;
+  document.getElementById("test-checkout").hidden = out || Online.account?.cash?.mode !== "test"; // only where the owner has switched it on
   methods.hidden = out;
   document.getElementById("add-demo").hidden = out || methods.elements.method.value !== "demo";
 }
