@@ -30,6 +30,9 @@ export function clock(ms) {
   return hr ? `${hr}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`;
 }
 
+/** A match length in minutes, as text: "30 sec", "5 min". */
+export const lengthText = (m) => (m < 1 ? `${Math.round(m * 60)} sec` : `${m} min`);
+
 /** Stakes offered as one-tap buttons. Any whole dollar amount can still be typed. */
 export const QUICK_STAKES = [10, 50, 100, 500, 1000, 5000, 10000, 50000];
 

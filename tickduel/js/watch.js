@@ -1,4 +1,4 @@
-import { $, h, money, pnlText, tone, clock, toast } from './dom.js';
+import { $, h, money, pnlText, tone, lengthText, clock, toast } from './dom.js';
 import { S, fmtPrice } from './state.js';
 import { say } from './net.js';
 import { drawRace } from './chart.js';
@@ -63,7 +63,7 @@ function build(symbol) {
   root.replaceChildren(
     h('div', { class: 'whead' },
       h('div', {}, h('a', { class: 'link', href: '#/games' }, 'All games'), h('h1', {}, m.players.length === 2 ? m.players.map((p) => p.name).join(' vs ') : `${m.players.length} player match`),
-        h('p', { class: 'mute' }, `${money(m.stake)} stake each, ${m.minutes} min, winner gets ${money(m.prize)}`)),
+        h('p', { class: 'mute' }, `${money(m.stake)} stake each, ${lengthText(m.minutes)}, winner gets ${money(m.prize)}`)),
       h('div', { class: 'timer' }, ui.time = h('b', {}), ui.status = h('span', { class: 'wstatus', role: 'status' }))),
     h('div', { class: 'wgrid' },
       h('div', { class: 'wmain' },
@@ -120,6 +120,6 @@ export function watchFrame() {
     const status = m.live ? 'left' : 'until the bell';
     if (ui.status.textContent !== status) ui.status.textContent = status;
   }
-  drawRace(ui.race, m.players.map((p, i) => ({ curve: m.over ? p.curve : [...p.curve, m.pnls[i]] })), COLORS, m.over ? 1 : 151);
+  drawRace(ui.race, m.players.map((p, i) => ({ curve: m.over ? p.curve : [...p.curve, m.pnls[i]] })), COLORS, m.over ? 1 : Math.min(150, m.minutes * 120) + 1);
   chart.draw();
 }

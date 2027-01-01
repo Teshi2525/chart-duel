@@ -1,4 +1,4 @@
-import { $, h, money, pnlText, tone, clock, toast } from './dom.js';
+import { $, h, money, pnlText, tone, lengthText, clock, toast } from './dom.js';
 import { S, fmtPrice, feeds, useFeed } from './state.js';
 import { say, friends } from './net.js';
 import { play } from './sound.js';
@@ -194,7 +194,7 @@ function versus() {
     h('div', { class: 'l' }, h('span', {}, m.players[m.you].name)),
     h('div', { class: `r ${others.length > 1 ? 'many' : ''}` }, others.map((p) => h('span', {}, p.name))),
     h('div', { class: 'count', role: 'timer' }, ui.count),
-    h('div', { class: 'terms' }, m.practice ? `${m.minutes} minute practice, no stake` : `${m.minutes} minutes, winner gets ${money(m.prize)}`)));
+    h('div', { class: 'terms' }, m.practice ? `${lengthText(m.minutes)} practice, no stake` : `${lengthText(m.minutes)}, winner gets ${money(m.prize)}`)));
   play('slam');
 }
 

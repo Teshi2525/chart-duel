@@ -1,5 +1,5 @@
 /** The screens for playing someone you know by link. Only the version without a server has them (`friends` is null on the server). */
-import { h, money, toast } from './dom.js';
+import { h, money, lengthText, toast } from './dom.js';
 import { S } from './state.js';
 import { friends, api } from './net.js';
 import { openWindow, signIn, renderAccount } from './account.js';
@@ -51,7 +51,7 @@ export async function openInvite(code) {
       } catch (x) { err.textContent = x.message; }
     },
   },
-  h('p', {}, h('b', {}, found.from), ` invites you to a ${sizeName(found.size)} match, ${found.minutes} minutes. Winner gets ${money(prizeOf(found.stake, found.size))} in play money.`),
+  h('p', {}, h('b', {}, found.from), ` invites you to a ${sizeName(found.size)} match, ${lengthText(found.minutes)}. Winner gets ${money(prizeOf(found.stake, found.size))} in play money.`),
   name && h('label', { style: 'margin-top:14px' }, 'Your name', name), err,
   h('button', { class: 'btn volt' }, `Join for ${money(found.stake)}`),
   h('p', { class: 'mute' }, "You connect straight to your friend's browser, so it can see your internet address. Only join people you know.")));

@@ -1,4 +1,4 @@
-import { $, h, money, pnlText, tone, clock } from './dom.js';
+import { $, h, money, pnlText, tone, lengthText, clock } from './dom.js';
 import { S, serverNow } from './state.js';
 import { OPEN, sizeName, prizeOf, joinMatch, giveUpSeat, tickOpens } from './lobby.js';
 import { play } from './sound.js';
@@ -30,7 +30,7 @@ function build() {
       h('div', { class: 'seg show', role: 'group', 'aria-label': 'Show' }, tab('all', 'All'), tab('open', 'Open'), tab('live', 'Live')),
       pick('stake', 'Stake', [['', 'Any stake'], ...Object.entries(STAKES).map(([k, [t]]) => [k, t])]),
       pick('size', 'Players', [['', 'Any size'], ...S.rules.sizes.map((n) => [n, sizeName(n)])]),
-      pick('minutes', 'Length', [['', 'Any length'], ...S.rules.minutes.map((m) => [m, `${m} min`])]),
+      pick('minutes', 'Length', [['', 'Any length'], ...S.rules.minutes.map((m) => [m, lengthText(m)])]),
       pick('start', 'Starts', [['', 'Any start'], ...S.rules.starts.map((s) => [s, s === 'now' ? 'When full' : `${OPEN[s]} open`])]),
       pick('sort', 'Sort by', Object.entries(SORTS))),
     ui.openBox = h('section', {}, h('h2', {}, 'Open to join'), ui.open = h('div', { class: 'glist' })),
@@ -87,7 +87,7 @@ function roomRow(r, yours) {
     h('div', { class: 'gstake' }, h('b', {}, money(r.stake))),
     cell('Players', h('b', {}, r.players.join(', ')), yours && h('small', {}, 'Your seat')),
     cell('Seats', h('span', { class: 'dots', 'aria-hidden': 'true' }, Array.from({ length: r.size }, (_, i) => h('i', { class: i < r.players.length ? 'on' : '' }))), `${r.players.length} of ${r.size}`),
-    cell('Length', `${r.minutes} min`),
+    cell('Length', lengthText(r.minutes)),
     cell('Starts', r.startsAt ? [`${OPEN[r.start]} open`, h('small', { class: 'num', 'data-open': r.start })] : 'When full'),
     cell('Winner gets', h('b', { class: 'prize' }, money(prizeOf(r.stake, r.size)))),
     yours ? h('button', { class: 'btn', onclick: () => giveUpSeat(r.id) }, 'Leave')
@@ -100,7 +100,7 @@ function liveCard(m) {
   const names = m.players.map((p) => p.name).join(' against ');
   const open = h('a', { class: 'btn', href: `#/watch/${m.id}` });
   const el = h('article', { class: 'gcard' },
-    h('header', {}, h('div', {}, h('b', {}, `${money(m.stake)} ${duel ? '1v1' : `with ${m.players.length} players`}`), h('small', {}, `${m.minutes} min, winner gets ${money(prizeOf(m.stake, m.players.length))}`)), time),
+    h('header', {}, h('div', {}, h('b', {}, `${money(m.stake)} ${duel ? '1v1' : `with ${m.players.length} players`}`), h('small', {}, `${lengthText(m.minutes)}, winner gets ${money(prizeOf(m.stake, m.players.length))}`)), time),
     list, duel && h('div', { class: 'tug', 'aria-hidden': 'true' }, bar),
     h('footer', {}, eyes, open));
   return {

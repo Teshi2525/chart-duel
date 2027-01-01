@@ -56,7 +56,7 @@ function sit(room, now = Date.now()) {
   return true;
 }
 export const friends = makeFriends({ store, market, arena, send, sendUser, addBot: sit });
-const setup = () => ({ size: any([2, 2, 2, 4, 6]), minutes: any([5, 5, 10, 15, 30]), stake: any([10, 25, 50, 100, 100, 250, 500, 1000, 2500, 5000]) * 100, start: 'now', startsAt: null });
+const setup = () => ({ size: any([2, 2, 2, 4, 6]), minutes: any([0.5, 1, 1, 5, 5, 10, 15, 30]), stake: any([10, 25, 50, 100, 100, 250, 500, 1000, 2500, 5000]) * 100, start: 'now', startsAt: null });
 function openRoom(now) { const room = { id: crypto.randomUUID(), ...setup(), players: [] }; arena.rooms.set(room.id, room); sit(room, now); }
 
 let nextRoom = 0;
