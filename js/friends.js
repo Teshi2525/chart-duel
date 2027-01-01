@@ -45,8 +45,14 @@ const Friend = {
     this.send({ t: "here" }, { quick: true });
     if (Date.now() - this.line.last[this.conn] > (match?.friend && !this.final ? this.QUIET : this.PATIENCE)) this.missing();
   },
-  // Once their score is final, your own evaluation can finish without them.
-  missing() { if (match?.friend && this.final) { this.gone = true; this.end(); } else this.lost(); },
+  // Once their score is final, or you are over the loss limit, your own
+  // evaluation can finish without them.
+  missing() {
+    if (!match?.friend || !(this.final || match.me.broke)) { this.lost(); return; }
+    Object.assign(this, { final: true, gone: true });
+    this.end();
+    this.settle();
+  },
   // What the other page is told if this one closes.
   ifClosed() { if (this.line && this.conn) this.line.prepare({ t: "left", over: !match?.friend || match.over }, this.conn); },
   cleanName: (name) => (typeof name === "string" && !Profile.problem(name) ? name : "Your friend"),
@@ -74,7 +80,7 @@ const Friend = {
       }
     });
   },
-  reward() { return `The reward for passing is ${money(rewardFor(this.fee))}, in demo credits.`; },
+  reward() { return `If you pass, ${money(rewardFor(this.fee))} goes to your wallet in demo credits. That's ${SHARE * 100}% of the ${money(payoutFor(this.fee))} payout.`; },
   waiting() {
     const link = new URL(`play.html#friend=${this.code}`, location.href).href;
     const field = el("input", { type: "text", value: link, readOnly: true, "aria-label": "Invite link", onclick: () => field.select() });
@@ -143,7 +149,7 @@ const Friend = {
     } }, `Buy for ${money(this.fee)}`);
     this.say(title, [
       el("p", {}, `The fee is ${money(this.fee)} in demo credits, which leaves you ${money(left)}. ${this.reward()}`),
-      el("p", {}, `To pass, make ${money(RULES.target)} in 2 minutes without ever losing ${money(RULES.loss)}, in at least ${RULES.trades} trades. If you both do that, the higher profit passes. `, el("a", { href: "rules.html" }, "All the rules")), join,
+      el("p", {}, `You each get a simulated ${money(RULES.account)} account. To pass, make ${money(RULES.target)} in 2 minutes without ever losing more than ${money(RULES.loss)}, in at least ${RULES.trades} trades. If you both do that, the higher profit passes. `, el("a", { href: "rules.html" }, "All the rules")), join,
     ], "No thanks");
     join.focus();
   },
@@ -198,7 +204,7 @@ const Friend = {
     this.settle();
     this.ifClosed();
     const waited = match;
-    setTimeout(() => { if (match && match === waited) this.lost(); }, this.QUIET);
+    setTimeout(() => { if (match && match === waited) this.missing(); }, this.QUIET);
   },
   settle() {
     if (!match?.over || !this.final) return;

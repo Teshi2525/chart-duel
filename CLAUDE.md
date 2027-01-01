@@ -103,13 +103,14 @@ Tiers, points and badges are in `js/pass.js`. Finishing an evaluation earns 5 DP
 
 ## Evaluations
 
-The rules are in `RULES`, `FEES` and `rewardFor` in `js/market.js`. To pass: $1,000 profit, never down $1,000, at least 3 trades, and ahead of the other trader if they did all that too. The reward is twice the fee.
+The rules are in `RULES`, `FEES`, `payoutFor` and `rewardFor` in `js/market.js`. Each trader has a simulated $50,000 account. To pass: $1,000 profit, never down more than $2,000, at least 3 trades, and ahead of the other trader if they did all that too. The payout is twice the fee. The trader gets 95% of it and the firm keeps 5% (`SHARE`).
 
+- Losing more than $2,000 stops someone's trading, but not the timer. They wait for it to end to see the result
 - Say fee, reward, pass, evaluation and trader. Don't say stake, pot, bet, wager, odds, win or winner to visitors
 - The reward is set by the fee alone and shown before buying. Never pay it out of the other trader's fee, and never make it depend on their loss
 - Anyone who meets the rules passes if the other trader doesn't. One leaving never hands the other a pass
 - `rules.html` and `terms.html` promise all of this. If a number or rule changes, change them in the same pull request
-- Before changing `RULES`, check that skill still matters. In a simulation of 6,000 evaluations on our chart, a simple trend-following method passed the three rules 41% of the time with 2 contracts, and guessing passed 20%. At five times the length (1,500 evaluations) it was 66% against 24%. So 2 minutes still leaves a lot to luck. Longer, or several rounds, would test skill better
+- Before changing `RULES`, check that skill still matters. In a simulation of 6,000 evaluations on our chart, a simple trend-following method passed the three rules 42% of the time with 2 contracts, and guessing passed 21%. At five times the length (1,500 evaluations) it was 82% against 34%. So 2 minutes still leaves a lot to luck. Longer, or several rounds, would test skill better
 
 ### Larger evaluations
 

@@ -307,7 +307,7 @@ input[type="color"] { width: 2.2rem; height: 1.8rem; padding: 2px; border: 1px s
   .score-bar .text-button { padding-inline: .5rem; font-size: .8rem; }
   .score-bar .label { display: block; font-size: .75rem; }
   .score-bar strong { font-size: 1rem; }
-  #goals { justify-content: space-between; gap: .4rem; padding-inline: .5rem; font-size: .74rem; }
+  #goals { flex-wrap: wrap; justify-content: space-between; gap: .1rem .8rem; padding-inline: .5rem; font-size: .74rem; }
 }
 /* The smallest phones, so Close isn't cut off */
 @media (max-width: 22rem) {

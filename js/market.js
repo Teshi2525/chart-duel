@@ -8,8 +8,12 @@ const MAX_POSITION = 10; // most contracts a trader can hold
 // finishing ahead of the other trader if they met them too. The reward is set by
 // the fee alone, before it starts. It is never the other trader's fee.
 const FEES = [5, 10, 25, 50, 100];
-const rewardFor = (fee) => fee * 2;
-const RULES = { target: 1000, loss: 1000, trades: 3 };
+const payoutFor = (fee) => fee * 2;
+const SHARE = 0.95; // the trader's part of the payout. The firm keeps the rest
+const rewardFor = (fee) => Math.round(payoutFor(fee) * SHARE * 100) / 100; // what reaches the wallet
+// Everyone trades a simulated account. Losing more than the limit stops their
+// trading, and they wait for the timer to see the result.
+const RULES = { account: 50000, target: 1000, loss: 2000, trades: 3 };
 const MATCH_SECONDS = 120; // every match
 // Live: the market runs by itself. Candle by candle: it waits until you ask for
 // the next one. The clock runs either way, and you can switch during a match.
@@ -117,7 +121,7 @@ class Trader {
     this.average = 0;
     this.banked = 0;
     this.trades = 0; // how many have been closed
-    this.broke = false; // whether the loss limit was reached
+    this.broke = false; // whether they lost more than the limit
   }
   open(price) { return this.position * (price - this.average) * POINT_VALUE; }
   total(price) { return this.banked + this.open(price); }
@@ -143,10 +147,10 @@ class Trader {
   }
   flatten(price) { return this.trade(-this.position, price); }
 
-  // Ends the trader's evaluation if they have reached the loss limit. Call on
+  // Stops the trader for good if they have lost more than the limit. Call on
   // every tick. Returns true the moment it happens.
   checkLimit(price) {
-    if (this.broke || this.total(price) > -RULES.loss) return false;
+    if (this.broke || this.total(price) >= -RULES.loss) return false;
     this.flatten(price);
     this.broke = true;
     return true;

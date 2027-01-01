@@ -42,7 +42,7 @@ const Wallet = {
 
   change(amount) {
     const data = this.read();
-    data.balance = Math.min(this.MOST, Math.max(0, data.balance + amount));
+    data.balance = Math.min(this.MOST, Math.max(0, Math.round((data.balance + amount) * 100) / 100));
     this.write(data);
     return data.balance;
   },
@@ -98,7 +98,8 @@ function standings() {
 
 function money(amount, showPlus = false) {
   const sign = amount < 0 ? "-" : showPlus && amount > 0 ? "+" : "";
-  return `${sign}$${Math.abs(amount).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  const cents = Number.isInteger(amount) ? 0 : 2; // $20, but $9.50
+  return `${sign}$${Math.abs(amount).toLocaleString("en-US", { minimumFractionDigits: cents, maximumFractionDigits: cents })}`;
 }
 
 // ---------- Header and footer ----------
