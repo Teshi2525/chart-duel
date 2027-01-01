@@ -48,14 +48,14 @@ npx wrangler@4 deploy
 
 The first time on a new account, it asks for a name for your `workers.dev` address. Ours is `dualtrading`. It then prints the address, which can take a few minutes to start working. Open `/api/health` there twice, a few seconds apart. It's ready when it says `"prices":true`.
 
-The private checkout is on, with `CASH_MODE` as `test` in `wrangler.jsonc`, or `off` to close it. Nobody can get in until both codes are set. Each of these asks you to type a code, which Cloudflare keeps secret, and starts using it straight away. They need at least 8 characters and have to be different.
+The private checkout is on, with `CASH_MODE` as `test` in `wrangler.jsonc`, or `off` to close it. Nobody can get in until both codes are set. Each of these asks you to type a code, which Cloudflare keeps secret. They need at least 8 characters and have to be different.
 
 ```bash
 npx wrangler@4 secret put CASH_CODE
 npx wrangler@4 secret put OWNER_CODE
 ```
 
-- Every `deploy` restarts the server, which calls off any evaluation that's running and gives the fees back. Do it when nobody is trading
+- Every `deploy` or new code restarts the server, which calls off any evaluation that's running and gives the fees back. Do it when nobody is trading. The pages change at once, but [the server can take up to 5 minutes](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/) if someone is using it
 - Merging on GitHub doesn't update this copy. Deploy from an up-to-date `main`
 - `npx wrangler@4 dev` tries it on your own computer first. Copy `.dev.vars.example` to `.dev.vars` to have the private checkout there, with the codes in that file
 - This copy talks to its own server by itself, so `SERVER` in `js/online.js` stays empty and the GitHub copy stays as it is
