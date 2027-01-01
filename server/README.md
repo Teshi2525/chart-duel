@@ -1,6 +1,6 @@
 # The DualTrading server
 
-It keeps the accounts, balances and results, makes the hidden charts, and decides who passes. Demo credits only. **The website doesn't use it yet.**
+It keeps the accounts, balances and results, follows the live prices, and decides who passes. Demo credits only. **The website doesn't use it yet.**
 
 ## Run it on your own computer
 
@@ -10,7 +10,7 @@ You need [Node.js](https://nodejs.org) 22.13 or newer. There's nothing else to i
 node server/main.js
 ```
 
-It runs at `http://127.0.0.1:8787`, and only your computer can reach it. To test it:
+It runs at `http://127.0.0.1:8787`, and only your computer can reach it. It needs the internet for live prices from Hyperliquid, and `/api/health` says whether they're arriving. To test it:
 
 ```bash
 node --test server/test.js
@@ -37,16 +37,16 @@ GitHub Pages can't run it. It needs a host that:
 - gives it an `https` address. Passwords must never travel without it
 - makes backups of the database
 
-The whole repository has to be there, because the server reads the rules from `js/market.js`.
+The whole repository has to be there, because the server reads the rules from `js/market.js` and the prices from `js/live.js`.
 
 ## The files
 
 - `main.js`: the web addresses, limits and live connections
 - `accounts.js`: names, passwords, staying logged in, and the demo wallet
 - `arena.js`: waiting for others, larger evaluations, invites, and starting and ending matches
-- `match.js`: one evaluation: its chart, orders, stops and results
+- `match.js`: one evaluation: its price, orders, stops, ending early and results
 - `store.js`: the database, and the only place money moves
-- `rules.js`: takes the rules from `js/market.js`
+- `rules.js`: takes the rules and live prices from `js/market.js` and `js/live.js`
 - `test.js`: the tests
 
 ## Real deposits and withdrawals
@@ -56,14 +56,14 @@ They aren't here, on purpose. A database can write down that someone has $50. It
 1. Legal advice on charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too
 2. A way to know who paid. Each person needs their own deposit address, and something has to watch the blockchain and wait until each payment is final
 3. A way to send withdrawals. That means a wallet's private key on a server, where anyone who breaks in can take everything. A payment provider does this, and step 2, without us holding the key
-4. An end to the look-ahead problem below, or people will use it to take real money
+4. A short delay on orders, as explained below, or people with faster prices will use them to take real money
 
 Never put a private key or recovery phrase in this project.
 
 ## Still to do
 
 - Connect the website to it
-- **Look-ahead.** Everyone in a match gets the same chart at their own pace. Someone with two accounts, or a friend helping, can run ahead on one, candle by candle, and use what they saw on the other. Nothing a server does can stop that while paces differ. Before real money, everyone in a match has to move at the same pace
+- **Faster prices.** Everyone trades at the server's price, so nobody can look ahead. But someone with a quicker connection to the exchange can see a move a fraction of a second before the server does. Before real money, fill each order at the first price that arrives after it
 - Let people delete their account
 - Names only go through a short filter. People need a way to report one
 - Backups, and something that warns us when it stops

@@ -73,6 +73,15 @@ class LiveMarket {
     if (missed.length) this.tell("gap", missed);
     this.tell("mended");
   }
+  // The prices a missed minute went through, as far as we can tell: to the nearer
+  // end of it first. The first one was partly seen already, so only its end is
+  // news. Nothing after ends counts.
+  static path(bar, first, ends) {
+    if (bar.time * 1000 >= ends) return [];
+    const whole = (bar.time + 60) * 1000 <= ends, { open, high, low, close } = bar;
+    if (first) return whole ? [close] : [];
+    return !whole ? [open] : close >= open ? [open, low, high, close] : [open, high, low, close];
+  }
   // Fills missing bars with flat ones, up to the one holding this time.
   static stretch(list, size, time) {
     for (let i = 1; i < list.length || list.at(-1).time + size <= time; i++) {

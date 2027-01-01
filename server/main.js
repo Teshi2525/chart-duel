@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { Accounts, nameKey } from "./accounts.js";
 import { Arena } from "./arena.js";
-import { Problem } from "./rules.js";
+import { Live, Problem } from "./rules.js";
 import { Store } from "./store.js";
 
 const MINUTE = 60000;
@@ -42,8 +42,10 @@ async function readBody(request) {
   throw new Problem("That isn't valid JSON.");
 }
 
-export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(new URL("data/dualtrading.db", import.meta.url)), origins = [], proxy = false, timing = {} } = {}) {
-  const store = new Store(file), accounts = new Accounts(store), arena = new Arena(store, timing), limits = new Limits();
+export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(new URL("data/dualtrading.db", import.meta.url)), origins = [], proxy = false, markets = null, timing = {} } = {}) {
+  // markets is only given by tests. Otherwise prices are live.
+  if (!markets) Live.start();
+  const store = new Store(file), accounts = new Accounts(store), arena = new Arena(store, { markets: markets ?? Live.markets, ...(markets ? {} : { now: () => Live.now() }), ...timing }), limits = new Limits();
   const cut = store.refundCutOff();
   if (cut) console.log(`Gave back the fees from ${cut} evaluation(s) that were cut off.`);
 
@@ -57,7 +59,7 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
 
   // Anyone can use these. Each gets { body, address }.
   const open = {
-    "GET /api/health": () => ({ ok: true }),
+    "GET /api/health": () => ({ ok: true, prices: Object.values(arena.markets).every((m) => m.ok(arena.now())) }),
     "GET /api/leaderboard": () => accounts.leaderboard(),
     "POST /api/account": ({ body, address }) => { limits.check(`new ${address}`, 10, 60 * MINUTE); return accounts.create(body); },
     "POST /api/login": async ({ body, address }) => { const fine = guess(address, body.name); const result = await accounts.logIn(body); fine(); return result; },
@@ -84,8 +86,8 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
     "POST /api/leave": ({ user }) => { arena.leave(user); return { ok: true }; },
     "POST /api/match/order": trade((player, body) => player.order(body.side, body.quantity)),
     "POST /api/match/levels": trade((player, body) => player.setLevels(body)),
-    "POST /api/match/pace": trade((player, body) => player.setPace(body.pace, arena.now())),
-    "POST /api/match/next": trade((player, body) => player.nextCandle(body.timeframe)),
+    "POST /api/match/end": ({ user }) => arena.askToEnd(user),
+    "POST /api/match/accept": ({ user }) => arena.accept(user),
   };
 
   const streams = new Set();
@@ -123,15 +125,10 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
     const asked = { address, url, token: request.headers.authorization?.match(/^Bearer ([\w-]{43})$/)?.[1] };
     let work = Object.hasOwn(open, route) ? open[route] : null;
     if (!work) {
-      const special = route === "GET /api/stream" || route === "GET /api/match/chart";
-      if (!special && !Object.hasOwn(closed, route)) throw new Problem("There's nothing here.", 404);
+      if (route !== "GET /api/stream" && !Object.hasOwn(closed, route)) throw new Problem("There's nothing here.", 404);
       asked.user = accounts.who(asked.token);
       limits.check(`user ${asked.user}`, 600, MINUTE);
       if (route === "GET /api/stream") { stream(asked, response); return; }
-      if (special) {
-        response.writeHead(200, { "Content-Type": "application/json", "Content-Encoding": "gzip" }).end(arena.playing(asked.user).chart.history);
-        return;
-      }
       work = closed[route];
     }
     if (request.method === "POST") asked.body = await readBody(request);
@@ -151,6 +148,7 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
   const clock = setInterval(() => arena.step(), 100);
   const stop = () => new Promise((done) => {
     clearInterval(clock);
+    if (!markets) Live.stop();
     for (const response of streams) response.destroy();
     server.close(() => { store.close(); done(); });
     server.closeAllConnections();

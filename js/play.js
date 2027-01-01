@@ -331,21 +331,16 @@ function livePrice(bar) {
   if (bar.time !== match.drawn) { match.drawn = bar.time; terminal.indicators.tick(); }
 }
 // Plays back minutes that were missed, so stops, targets and the loss limit
-// still happen. Inside a minute, the price is taken to go to the nearer end of it first.
+// still happen. A stop inside one fills at its own level.
 function replay(minutes) {
   const { me, brackets } = match;
-  minutes.forEach((bar, i) => {
-    if (match.over || bar.time * 1000 >= match.ends) return;
-    const whole = (bar.time + 60) * 1000 <= match.ends;
-    // The first minute was partly seen already, so only its end is news.
-    for (const price of !i ? (whole ? [bar.close] : []) : !whole ? [bar.open] : bar.close >= bar.open ? [bar.open, bar.low, bar.high, bar.close] : [bar.open, bar.high, bar.low, bar.close]) {
-      const { stop } = brackets;
-      if (stop !== null && (match.last - stop) * (price - stop) < 0) { match.last = stop; brackets.check(); }
-      match.last = price;
-      brackets.check();
-      if (me.checkLimit(price)) overLimit();
-    }
-  });
+  for (const price of minutes.flatMap((bar, i) => LiveMarket.path(bar, !i, match.ends))) {
+    const { stop } = brackets;
+    if (stop !== null && (match.last - stop) * (price - stop) < 0) { match.last = stop; brackets.check(); }
+    match.last = price;
+    brackets.check();
+    if (me.checkLimit(price)) overLimit();
+  }
 }
 
 // On the practice chart, switches between live and candle by candle.

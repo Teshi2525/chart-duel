@@ -65,7 +65,7 @@ Look.load();
 // terms.html changes in a way that matters, and everyone is asked again.
 const Terms = {
   KEY: "dualtrading-terms",
-  VERSION: "2027-01-02",
+  VERSION: "2027-01-02-live",
   agreed() {
     try { return localStorage.getItem(this.KEY) === this.VERSION; } catch { return true; } // can't be remembered, so don't trap anyone
   },

@@ -1,11 +1,12 @@
-// The same rules the website uses, read from js/market.js, so the two can't drift
-// apart. That file is a plain browser script, so it can't be imported.
-import { randomBytes } from "node:crypto";
+// The same rules and the same live prices the website uses, read from
+// js/market.js and js/live.js, so the two can't drift apart. Those are plain
+// browser scripts, so they can't be imported.
 import { readFileSync } from "node:fs";
 
-const source = readFileSync(new URL("../js/market.js", import.meta.url), "utf8");
-export const { FEES, HIGH_FROM, GROUPS, MATCH_SECONDS, TICK_MS, MAX_POSITION, TIMEFRAMES, Market, Trader, Bot, evaluationFor, agreedFee } =
-  new Function(`${source}\nreturn { FEES, HIGH_FROM, GROUPS, MATCH_SECONDS, TICK_MS, MAX_POSITION, TIMEFRAMES, Market, Trader, Bot, evaluationFor, agreedFee };`)();
+const source = ["market", "live"].map((name) => readFileSync(new URL(`../js/${name}.js`, import.meta.url), "utf8")).join("\n");
+const names = "FEES, HIGH_FROM, GROUPS, MARKETS, END_WAIT, MAX_POSITION, Trader, Bot, Live, LiveMarket, evaluationFor, agreedFee, timingFor, newYork";
+export const { FEES, HIGH_FROM, GROUPS, MARKETS, END_WAIT, MAX_POSITION, Trader, Bot, Live, LiveMarket, evaluationFor, agreedFee, timingFor, newYork } =
+  new Function(`${source}\nreturn { ${names} };`)();
 
 // The practice bots. Keep this the same as RIVALS in js/site.js.
 export const RIVALS = [
@@ -14,20 +15,6 @@ export const RIVALS = [
   { name: "Ninth Ronin", rating: 1030 }, { name: "Mizu", rating: 960 }, { name: "Loud Cicada", rating: 890 },
   { name: "Wet Lantern", rating: 810 },
 ];
-
-// Random numbers nobody can predict. A seed could be guessed from the start of
-// the chart, which would show the guesser the rest of it.
-export function secureRandom() {
-  let pool = new Uint32Array(0), next = 0;
-  return () => {
-    if (next === pool.length) {
-      const bytes = randomBytes(16384);
-      pool = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
-      next = 0;
-    }
-    return pool[next++] / 4294967296;
-  };
-}
 
 // Something the person asking should be told. Any other error is ours.
 export class Problem extends Error {
