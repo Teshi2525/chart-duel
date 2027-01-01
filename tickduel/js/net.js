@@ -138,7 +138,7 @@ export function say(m) {
 const routes = {
   register: (id, b) => ({ user: store.user(store.register(b.name)) }),
   board: (id) => store.board(id ? store.user(id).name : null),
-  leaderboard: () => ({ rows: store.leaderboard() }), history: () => ({ rows: store.history() }),
+  leaderboard: () => ({ rows: store.leaderboard() }), history: (id, b) => store.history(b.skip),
   chart: () => ({ data: null }), // the chart's own settings are already kept in this browser
   topup: (id) => { store.topUp(id); return { user: store.user(id) }; },
   limits: (id, b) => { store.setLimits(id, { maxStake: b.maxStake ?? null, lossLimit: b.lossLimit ?? null }); return { user: store.user(id) }; },

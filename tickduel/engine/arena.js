@@ -9,6 +9,7 @@ import { UserError } from './store.js';
 import { Cups } from './cups.js';
 
 const FEED = 40; // trades a new spectator gets to see
+const LOG_MAX = 2000; // trades kept per player and match
 const key = (r) => [r.size, r.minutes, r.stake, r.start, r.startsAt].join('|');
 
 /** Rooms (waiting) and matches (playing). Emits 'lobby', 'user' with (userId, message), and 'end' with (matchId, message for spectators). */
@@ -21,7 +22,12 @@ export class Arena extends EventEmitter {
     this.matches = new Map();
     this.cups = new Cups(this);
     this.seats = new Map(); // userId -> Set of the rooms and matches this person is in
+    // Matches booked for a market open survive a restart.
+    for (const room of store.booked?.() ?? []) { this.rooms.set(room.id, room); for (const p of room.players) this.sit(p.id, room); }
   }
+
+  /** Is anything waiting, booked or being played? */
+  get busy() { return this.rooms.size > 0 || this.matches.size > 0 || [...this.cups.all.values()].some((c) => c.state !== 'done'); }
 
   mine(userId) { return [...this.seats.get(userId) ?? []]; }
   sit(userId, game) { if (!this.seats.has(userId)) this.seats.set(userId, new Set()); this.seats.get(userId).add(game); }
@@ -42,9 +48,9 @@ export class Arena extends EventEmitter {
       const wanted = { size, minutes, stake, start, startsAt: start === 'now' ? null : nextOpen(start, now) };
       const open = [...this.rooms.values()].filter((r) => !r.private && key(r) === key(wanted) && r.players.length < r.size);
       // Rooms with the same settings can end up in one match, so one person never sits in two of them.
-      if (own.some((g) => this.rooms.has(g.id) && !g.private && key(g) === key(wanted))) throw new UserError('You already wait for a match like this. Pick another stake, length or size.');
-      room = open[0]
-        ?? { id: randomUUID(), ...wanted, players: [] };
+      if (cfg.invite !== true && own.some((g) => this.rooms.has(g.id) && !g.private && key(g) === key(wanted))) throw new UserError('You already wait for a match like this. Pick another stake, length or size.');
+      // An invite is a room of its own, which only people with its link can find.
+      room = cfg.invite === true && start === 'now' ? { id: randomUUID(), ...wanted, private: true, players: [] } : open[0] ?? { id: randomUUID(), ...wanted, players: [] };
     }
     if (own.includes(room)) throw new UserError('You already have a seat in this match');
     if (room.startsAt !== null && own.some((g) => g !== room && this.rooms.has(g.id) && key(g) === key(room))) throw new UserError('You already booked a match like this at that open');
@@ -53,6 +59,7 @@ export class Arena extends EventEmitter {
     room.players.push({ id: user.id, name: user.name });
     this.rooms.set(room.id, room);
     this.sit(user.id, room);
+    this.saveBooking(room);
     if (room.start === 'now' && room.players.length === room.size) this.begin(room, room.players, now);
     else this.tellRoom(room);
     this.emit('lobby');
@@ -61,17 +68,27 @@ export class Arena extends EventEmitter {
   leave(userId, roomId) {
     const room = this.mine(userId).find((g) => g.id === roomId && this.rooms.has(g.id));
     if (!room) throw new UserError('This match has already started');
-    this.store.release(userId, room.stake);
-    this.stand(userId, room);
     room.players = room.players.filter((p) => p.id !== userId);
     if (!room.players.length) this.rooms.delete(room.id);
+    this.saveBooking(room);
+    this.store.release(userId, room.stake);
+    this.stand(userId, room);
     this.emit('user', userId, { t: 'left', id: room.id });
     this.tellRoom(room);
     this.emit('lobby');
   }
-  /** Gives up every seat that hasn't started. With keepBooked, seats at a market open stay: those can be days away. */
-  leaveAll(userId, { keepBooked = false } = {}) {
-    for (const g of this.mine(userId)) if (this.rooms.has(g.id) && !(keepBooked && g.startsAt !== null)) this.leave(userId, g.id);
+  saveBooking(room) { if (room.startsAt !== null) this.store.saveBooking?.(room, this.rooms.has(room.id)); }
+
+  /** What someone who opened an invite link gets to see. */
+  invited(id) {
+    const room = this.rooms.get(id);
+    if (!room) throw new UserError("That invite isn't open any more. Ask your friend for a new link.");
+    return { from: room.players[0].name, size: room.size, minutes: room.minutes, stake: room.stake };
+  }
+
+  /** Gives up every seat that hasn't started. With keepBooked, seats at a market open stay: those can be days away. With keepInvites, so do invites that wait for a friend. */
+  leaveAll(userId, { keepBooked = false, keepInvites = false } = {}) {
+    for (const g of this.mine(userId)) if (this.rooms.has(g.id) && !(keepBooked && g.startsAt !== null) && !(keepInvites && g.private)) this.leave(userId, g.id);
     if (this.cups.of(userId)?.state === 'open') this.cups.leave(userId);
   }
 
@@ -88,7 +105,7 @@ export class Arena extends EventEmitter {
       id: randomUUID(), minutes: cfg.minutes, stake: cfg.stake, practice: !!cfg.practice, cup: cfg.cup ?? null, live: false,
       start: cfg.start ?? 'now', group: cfg.group, pending: [], shown: [], fresh: [],
       goAt, endsAt: goAt + cfg.minutes * 60_000, nextSample: goAt,
-      players: players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, account: new Account(), curve: [], emoteAt: 0 })),
+      players: players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, account: new Account(), log: [], curve: [], emoteAt: 0 })),
     };
     this.matches.set(match.id, match);
     for (const p of match.players) {
@@ -168,7 +185,13 @@ export class Arena extends EventEmitter {
 
   /** Queues a trade for spectators, who see it once RULES.watchDelayMs has passed. */
   record(match, player, fill, now) {
+    this.log(match, player, fill, now);
     match.pending.push({ at: now, who: match.players.indexOf(player), ...fill, pos: player.account.positions[fill.symbol].qty });
+  }
+
+  /** Kept with the result: milliseconds since the bell, symbol, side, size, price in ticks, and 1 if the clock or the rules closed it. */
+  log(match, player, { symbol, side, qty, fill }, now, auto = 0) {
+    if (player.log.length < LOG_MAX) player.log.push([now - match.goAt, symbol, side, qty, fill, auto]);
   }
 
   release(match, now) {
@@ -211,7 +234,7 @@ export class Arena extends EventEmitter {
       for (const p of match.players) {
         if (p.bot && !p.account.closedOut) botTurn(p, prices, now);
         if (!p.account.closedOut && p.account.pnl(prices) <= -RULES.startingEquity) {
-          p.account.flattenAll(prices);
+          for (const fill of p.account.flattenAll(prices)) this.log(match, p, fill, now, 1);
           p.account.closedOut = true;
         }
       }
@@ -233,7 +256,7 @@ export class Arena extends EventEmitter {
     // Rooms with the same settings are pooled, so two half-empty rooms still get a match.
     for (const group of Map.groupBy(due, key).values()) {
       const waiting = group.flatMap((r) => r.players);
-      for (const r of group) this.rooms.delete(r.id);
+      for (const r of group) { this.rooms.delete(r.id); this.saveBooking(r); }
       while (waiting.length) {
         let take = group[0].size;
         if (waiting.length === take + 1 && take > 2) take--; // never strand one player if it can be avoided
@@ -255,9 +278,10 @@ export class Arena extends EventEmitter {
     for (const p of match.players) {
       // Counted before the closing trades, which the player did not choose to make.
       p.trades = p.account.trades;
-      if (!p.account.closedOut) p.account.flattenAll(prices);
+      if (!p.account.closedOut) for (const fill of p.account.flattenAll(prices)) this.log(match, p, fill, now, 1);
       p.pnl = p.account.pnl(prices);
       p.curve.push(p.pnl);
+      p.games = [{ label: match.cup?.label ?? null, against: match.players.filter((q) => q !== p).map((q) => q.name), pnl: p.pnl, trades: p.log, curve: p.curve }];
     }
     const out = settle(match.players, match.stake);
     const ranked = [...match.players].sort((a, b) => (b.trades > 0) - (a.trades > 0) || b.pnl - a.pnl);
@@ -275,6 +299,8 @@ export class Arena extends EventEmitter {
       out.winners = [ranked[0].id];
     } else if (!match.practice) {
       this.store.settleMatch({ id: match.id, ended: now, stake: match.stake, minutes: match.minutes, pot: out.pot, fee: out.fee, refunded: out.refunded }, match.players);
+    } else {
+      for (const p of match.players) if (!p.bot) this.store.savePractice?.({ id: match.id, ended: now, minutes: match.minutes }, p);
     }
     this.matches.delete(match.id);
     for (const p of match.players) if (!p.bot) this.stand(p.id, match);
@@ -294,7 +320,7 @@ export class Arena extends EventEmitter {
   }
 
   roomView(r) {
-    return { id: r.id, size: r.size, minutes: r.minutes, stake: r.stake, start: r.start, startsAt: r.startsAt, players: r.players.map((p) => p.name) };
+    return { id: r.id, size: r.size, minutes: r.minutes, stake: r.stake, start: r.start, startsAt: r.startsAt, private: !!r.private, players: r.players.map((p) => p.name) };
   }
 
   tellRoom(room) {
@@ -304,7 +330,7 @@ export class Arena extends EventEmitter {
   lobby(now = Date.now()) {
     const prices = this.market.prices;
     return {
-      rooms: [...this.rooms.values()].map((r) => this.roomView(r)),
+      rooms: [...this.rooms.values()].filter((r) => !r.private).map((r) => this.roomView(r)),
       live: [...this.matches.values()].filter((m) => !m.practice).map((m) => ({
         id: m.id, stake: m.stake, cup: m.cup, minutes: m.minutes, start: m.start, live: m.live, left: m.endsAt - now,
         players: m.players.map((p) => ({ name: p.name, pnl: p.account.pnl(prices) })),

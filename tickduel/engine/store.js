@@ -136,7 +136,7 @@ export class Store {
     return mine;
   }
 
-  history() { return this.data.mine.slice(0, 50); }
+  history(skip = 0) { return { rows: this.data.mine.slice(skip, skip + 50), more: this.data.mine.length > skip + 50 }; }
   leaderboard(count = 20) { return Object.entries(this.data.table).map(([name, t]) => ({ name, ...t })).sort((a, b) => b.net - a.net).slice(0, count); }
   recentWins() { return this.data.wins; }
 }

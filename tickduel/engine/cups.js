@@ -29,7 +29,7 @@ export class Cups {
     if (this.of(user.id)) throw new UserError('You are already in a cup. One at a time.');
     this.arena.checkSeats(user.id);
     this.arena.store.hold(user.id, cup.entry, now);
-    cup.players.push({ id: user.id, name: user.name, bot: !!user.bot, out: false, pnl: 0, place: null });
+    cup.players.push({ id: user.id, name: user.name, bot: !!user.bot, out: false, pnl: 0, place: null, games: [] });
     this.tell(user.id, cup, 'in');
     if (cup.players.length === cup.size) this.start(cup, now);
     this.arena.emit('lobby');
@@ -91,7 +91,7 @@ export class Cups {
     const cup = this.all.get(match.cup.id), round = cup.rounds.at(-1);
     const g = round.find((x) => x.matchId === match.id), find = (r) => g.players.find((p) => p.id === r.id);
     g.pnls = g.players.map((p) => ranked.find((r) => r.id === p.id).pnl);
-    for (const r of ranked) find(r).pnl += r.pnl;
+    for (const r of ranked) { find(r).pnl += r.pnl; find(r).games.push(...r.games); }
     g.winner = find(ranked[0]);
     const loser = find(ranked[1]);
     loser.out = true;
@@ -114,7 +114,7 @@ export class Cups {
     // Everyone who lost in the same round shares a place.
     cup.rounds.forEach((round, i) => { for (const g of round) for (const p of g.players) if (p !== g.winner) p.place = 1 + 2 ** (cup.total - 1 - i); });
     this.arena.store.settleMatch({ id: cup.id, ended: now, stake: cup.entry, minutes: cup.minutes, pot, fee, refunded: false, kind: 'cup' },
-      cup.players.map((p) => ({ id: p.id, name: p.name, pnl: p.pnl, payout: paid[p.place - 1] ?? 0, won: p.place === 1, place: p.place })));
+      cup.players.map((p) => ({ id: p.id, name: p.name, pnl: p.pnl, payout: paid[p.place - 1] ?? 0, won: p.place === 1, place: p.place, games: p.games })));
     Object.assign(cup, { state: 'done', endedAt: now });
     for (const p of cup.players) this.tell(p.id, cup, 'end');
     const done = [...this.all.values()].filter((c) => c.state === 'done').sort((a, b) => b.endedAt - a.endedAt);
