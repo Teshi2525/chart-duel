@@ -125,12 +125,12 @@ Their messages can't reach your own computer, so `RN_WEBHOOK_SECRET` isn't neede
 
 ### The review copy
 
-A private copy of the whole site as customers would see it once evaluations open, for the owners and their lawyer. It has its own address (`dualtrading-review`), database and codes, and uses practice coins on Sepolia. Nothing opens without a code, and every page says it's a review copy. The live site isn't touched.
+Online since January 2, 2027, at https://dualtrading-review.dualtrading.workers.dev. It's a private copy of the whole site as customers would see it once evaluations open, for the owners and their lawyer. It has its own address (`dualtrading-review`), database and codes, and uses practice coins on Sepolia. Nothing opens without a code, and every page says it's a review copy. The live site isn't touched.
 
 From `server/cloudflare`:
 
 1. `wrangler deploy -c wrangler.review.jsonc`
-2. `wrangler secret put CASH_CODE -c wrangler.review.jsonc`, and the same for `OWNER_CODE`. Give out the first. Until they're set, nobody gets in
+2. `zsh tools/review-codes.sh`, from the main folder. It asks for the owner's code and the one to give out, in pop-up boxes. Until they're set, nobody gets in. Running it again changes them, but browsers already let in stay in
 3. The same for `RN_CLIENT_ID`, `RN_DESTINATION` and `RN_WEBHOOK_SECRET`, from the Sepolia setup above. Without them the wallet opens, but nothing can be paid in
 
 `COPY=review` in `build.mjs` turns evaluations on in this copy only. In the pages, `soon-only` wording is for before they open and `open-only` for after, so the review copy shows the terms, rules and policy planned for launch. To take it down: `wrangler delete -c wrangler.review.jsonc`.
