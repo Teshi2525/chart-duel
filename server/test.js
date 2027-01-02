@@ -1066,6 +1066,20 @@ describe("real money, once it's switched on", () => {
     assert.equal((await s.ask("POST", "/api/login", { body: { name: "Soup", password } })).status, 401);
     assert.equal((await s.ask("POST", "/api/login", { body: { name: "Soup", password: "a brand new code" } })).status, 200);
   });
+  test("people are told before they pay if the fund can't cover an evaluation, or there's no seller", () => {
+    const store = fresh(), cash = new Cash(store, live().settings);
+    assert.equal(cash.upTo(), 0);
+    store.addToFund(999);
+    assert.equal(cash.upTo(), 0);
+    store.addToFund(1);
+    assert.equal(cash.upTo(), 5); // $5 one on one sets aside $10
+    store.addToFund(190_00);
+    assert.equal(cash.upTo(), 100);
+    assert.equal(cash.seller, null);
+    const seller = { name: "Example Ltd", address: "1 Example Road", email: "help@example.com", phone: "+1 555 0100" };
+    assert.deepEqual(new Cash(fresh(), live({ seller }).settings).seller, seller);
+    assert.equal(new Cash(fresh(), live({ seller: { ...seller, phone: " " } }).settings).seller, null);
+  });
   test("anyone can pay, wherever they are, and taking money out is never blocked", async (t) => {
     const s = await online({ cash: live().settings });
     t.after(s.stop);
