@@ -10,7 +10,7 @@ import { Arena } from "./arena.js";
 import { CASH, Cash } from "./cash.js";
 import { openFile } from "./file.js";
 import { start } from "./main.js";
-import { Match } from "./match.js";
+import { DELAY, Match } from "./match.js";
 import { RequestNetwork, genuine, sign } from "./request.js";
 import { Bot, FEES, GROUPS, LiveMarket, RIVALS, Trader, evaluationFor, timingFor } from "./rules.js";
 import { FIRM, Store } from "./store.js";
@@ -134,6 +134,56 @@ describe("live prices", () => {
     assert.equal(match.price, price + 3);
     pass(match.ends - arena.now() + 100, 1000);
     assert.ok(last(a, "result"));
+  });
+  test("orders wait half a second, then fill at the price of that moment", async () => {
+    const { arena, users: [a, b], pass, market, clock } = setUp(2);
+    for (const user of [a, b]) arena.wait(user, { fee: 20 });
+    pass(4000);
+    market.held = true;
+    const [match] = arena.matches, me = match.players.get(a), { price } = match, move = (to) => market.take(to, clock.now);
+    // Someone who saw the jump first gains nothing by it.
+    const early = arena.ask(a, (p) => p.order(1, 1)), other = arena.ask(b, (p) => p.order(-1, 1));
+    pass(DELAY - 100);
+    assert.equal(me.trader.position, 0);
+    move(price + 20);
+    pass(100);
+    assert.deepEqual([(await early).average, (await other).average], [price + 20, price + 20], "the same wait for everyone");
+    // A price that comes after the moment doesn't count, even if it's heard first.
+    const close = arena.ask(a, (p) => p.order(0));
+    clock.now += DELAY + 20;
+    move(price + 90);
+    assert.equal((await close).banked, 0);
+    // Taking a target away is an order too. Here the price gets there first.
+    await Promise.all([arena.ask(a, (p) => p.order(1, 1)), arena.ask(a, (p) => p.setLevels({ target: price + 95 })), pass(DELAY)]);
+    const late = arena.ask(a, (p) => p.setLevels({ target: null }));
+    move(price + 120);
+    pass(DELAY);
+    await rejects(() => late, /Open a trade first/);
+    assert.equal(me.trader.banked, 5 * match.terms.point);
+    // In the order they came, and a wrong one doesn't stop the next.
+    const [bad, good] = [arena.ask(a, (p) => p.order(5, 1)), arena.ask(a, (p) => p.order(1, 2))];
+    const told = Promise.allSettled([bad, good]);
+    pass(DELAY);
+    assert.deepEqual((await told).map((r) => r.status), ["rejected", "fulfilled"]);
+    const many = Promise.allSettled(Array.from({ length: 25 }, () => arena.ask(a, (p) => p.order(0))));
+    pass(DELAY);
+    assert.equal((await many).filter((r) => r.status === "rejected").length, 5);
+  });
+  test("an order too close to the end is turned down, and so is one when it's called off", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { arena, users: [a, b], pass, clock } = setUp(2);
+    arena.practice(a, { fee: 20 });
+    arena.practice(b, { fee: 20 });
+    pass(4000);
+    const [one, two] = arena.matches;
+    const cut = Promise.allSettled([arena.ask(b, (p) => p.order(1, 1))]);
+    arena.fail(two, new Error("test"));
+    assert.match((await cut)[0].reason.message, /ended before/);
+    pass(one.ends - clock.now - 300);
+    const late = Promise.allSettled([arena.ask(a, (p) => p.order(1, 1))]);
+    pass(1000);
+    assert.match((await late)[0].reason.message, /ended before|ran out/);
+    assert.equal(one.players.get(a).trader.trades, 0);
   });
   test("nobody can trade on an old price, and if prices never return the fees come back", (t) => {
     t.mock.method(console, "error", () => {});

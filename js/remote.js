@@ -244,6 +244,7 @@ const Remote = {
     const quantity = clampQuantity($("quantity").value);
     this.send(async () => {
       if (!match?.online) return;
+      updatePosition("Order sent. It fills in half a second.");
       const before = match.me.position, you = await Online.ask("match/order", side ? { side, quantity } : { side });
       if (you.position !== before) Sound.play("trade", Math.sign(you.position - before));
       this.apply(you);

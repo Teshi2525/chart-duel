@@ -93,6 +93,7 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 
 - None over $100 start in the last hour. US market holidays count as normal days
 - Everyone has the same price at the same moment. Candle by candle and the 2.5x speed are only on the made-up practice chart
+- On our server, orders, moved stops and targets, and asking to end all wait half a second, then use the price of that moment (`DELAY` in `server/match.js`). `rules.html` promises it. Don't add a way round it
 - Nobody can trade on a price older than 10 seconds. Missed minutes are filled in and played back, so stops and limits still happen. If the last prices can't be recovered, the fee comes back
 - Seconds before you opened the page aren't published, so a match opens on 1m when the short timeframes are empty
 - An evaluation against bots is saved in the browser (`Running` in `js/play.js`), so closing the page doesn't lose it. Only one tab can have it open. Friend matches need the page open

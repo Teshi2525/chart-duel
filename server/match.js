@@ -6,6 +6,10 @@ import { Bot, END_WAIT, HIGH_FROM, LiveMarket, MAX_POSITION, POINTS, Problem, RI
 
 const LEAD = 3000; // time to load the chart before the clock starts
 const PATIENCE = 120000; // how long to wait for the last prices before calling it off
+// Everything a trader asks for waits this long, then uses the price of that moment.
+// Someone with a faster feed sees a move a little before the server does. By the
+// time their order fills, the server has seen it too.
+export const DELAY = 500;
 const TICK = 0.25; // the smallest step in price
 const toTick = (price) => Math.round(price / TICK) * TICK;
 const inCents = (dollars) => Math.round(dollars * 100);
@@ -88,6 +92,7 @@ export class Match {
     if (seconds) Object.assign(timing, { seconds, ends: this.starts + seconds * 1000 });
     this.ends = timing.ends;
     this.terms = evaluationFor(fee, size, { market: market.id, weekend: timing.weekend });
+    this.orders = []; // waiting for their moment, in the order they came
     this.players = new Map(users.map((user) => [user.id, new Player(user, this)]));
     const seed = randomBytes(4).readInt32LE();
     this.bots = bots.map((bot, i) => ({ ...bot, trader: new Bot(market, seed, i, this.terms, { starts: this.starts, seconds: timing.seconds }) }));
@@ -124,7 +129,30 @@ export class Match {
     }
   }
 
-  // Runs something a trader asked for, at the price right now.
+  // Runs something a trader asked for, DELAY after they asked. Gives a promise
+  // of how they stand afterwards, or of why it didn't happen.
+  ask(user, now, work) {
+    return new Promise((resolve, reject) => {
+      if (this.orders.filter((o) => o.user === user).length >= 20) throw new Problem("Too many orders at once. Wait a moment.", 429);
+      if (this.over || now >= this.ends) throw new Problem("That evaluation has ended.", 409);
+      this.orders.push({ user, work, resolve, reject, due: now + DELAY });
+    });
+  }
+  // Does everything that's due. Call it before taking a new price, because that
+  // one came after them.
+  fill(now) {
+    while (this.orders.length && this.orders[0].due <= now) {
+      const { user, work, resolve, reject, due } = this.orders.shift();
+      try {
+        if (due >= this.ends) throw new Problem("Time ran out before that went through.", 409);
+        resolve(this.act(user, now < this.ends ? now : due, work));
+      } catch (error) { reject(error); }
+    }
+  }
+  // Nothing more can happen, so whoever is still waiting is told.
+  drop() { for (const { reject } of this.orders.splice(0)) reject(new Problem("The evaluation ended before that went through.", 409)); }
+
+  // Runs something at the price right now.
   act(user, now, work) {
     const player = this.players.get(user);
     if (this.over || now >= this.ends || player.left) throw new Problem("That evaluation has ended.", 409);

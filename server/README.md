@@ -128,7 +128,7 @@ They aren't here, on purpose. Request Network covers the technical part, and onl
 
 1. Legal advice that says this exact format is allowed where the owners and the customers live, and which licences it needs: charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too
 2. The seller's name, business address, email and phone number on the site
-3. A short delay on orders, as explained below, or people with faster prices will use them to take real money
+3. ~~A short delay on orders.~~ Done: see "Faster prices" below
 4. The reward fund in real money, put in by the owners and kept apart from fees and from people's balances. The rules and terms promise this
 5. **Wipe every test balance, payment and fund entry, or start with a new database.** They're all marked `cash`, so they would turn into real money
 6. Decide what happens to a payment from someone who should have been refused, such as from a closed country, because crypto that has been sent can't be turned away
@@ -140,6 +140,6 @@ Never put a private key or recovery phrase in this project.
 ## Still to do
 
 - Host it. Someone has to make the Cloudflare account
-- **Faster prices.** Everyone trades at the server's price, so nobody can look ahead. But someone with a quicker connection to the exchange can see a move a fraction of a second before the server does. Before real money, fill each order at the first price that arrives after it
+- **Faster prices.** Someone with a quicker connection to the exchange can see a move before the server does. So everything a trader asks for waits half a second (`DELAY` in `match.js`), then uses the price of that moment. Half a second is a choice, not a measurement. Before real money, measure how far behind the exchange the server runs
 - Names only go through a short filter. People need a way to report one
 - Backups, and something that warns us when it stops
