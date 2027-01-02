@@ -5,7 +5,11 @@
 // any other mode. README.md lists what has to be done before that can change.
 //
 // It's kept apart from demo credits: its own balance, its own code to get in, and
-// only evaluations between people, so every reward comes out of fees already paid.
+// only evaluations between people.
+//
+// The firm pays every reward from a fund the owner fills. Fees are the firm's income
+// and never go into it. An evaluation can't start until the most it could pay has
+// been set aside, so a reward never waits for, or depends on, anyone's fee.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { FIRM } from "./store.js";
 import * as moonpay from "./moonpay.js";
@@ -16,6 +20,7 @@ export const CASH = {
   COINS: ["BTC", "SOL", "ETH", "USDC"],
   LEAST: 500, // the smallest payment in or out, in cents
   DAILY: 100_00, // the most someone can add in a day
+  MOST_FUND: 10_000_00, // the most the owner can put into the reward fund at once
   MOST_FEE: 100, // the largest evaluation, in dollars
   RULES: "2027-01-02", // change it to ask everyone to agree again
 };
@@ -193,6 +198,15 @@ export class Cash {
     });
     return this.books(user);
   }
+  // The owner puts more into the reward fund.
+  fill(user, { amount }) {
+    this.owner(user);
+    if (this.mode !== "test") throw new Problem("Only test money can be pretended.", 403);
+    const cents = this.cents(amount);
+    if (cents > CASH.MOST_FUND) throw new Problem(`Add up to $${CASH.MOST_FUND / 100} at a time.`);
+    this.store.addToFund(cents);
+    return this.books(user);
+  }
   // Where every cent is. off should always be 0.
   books(user) {
     this.owner(user);
@@ -201,10 +215,12 @@ export class Cash {
     const moved = (kind, state) => sum("t.amount), 0) AS n FROM transfers t JOIN matches m ON m.id = t.match_id WHERE t.money = 'cash' AND t.kind = ? AND m.state = ?", kind, state);
     const added = paid("in", "done"), out = paid("out", "done"), leaving = paid("out", "waiting");
     const balances = sum("cash), 0) AS n FROM users WHERE id != 0"), held = moved("fee", "running");
-    const earned = moved("fee", "done") - moved("reward", "done");
+    const fees = moved("fee", "done"), rewards = moved("reward", "done");
+    const filled = sum("amount), 0) AS n FROM fund WHERE kind = ?", "added"), fund = this.store.fund();
+    const aside = sum("-f.amount), 0) AS n FROM fund f JOIN matches m ON m.id = f.match_id WHERE f.kind = 'set aside' AND m.state = ?", "running");
     const wrong = this.store.audit().length, inDollars = (o) => Object.fromEntries(Object.entries(o).map(([key, n]) => [key, n / 100]));
     return {
-      ...inDollars({ added, out, leaving, balances, held, earned, off: added - out - leaving - balances - held - earned }), wrong,
+      ...inDollars({ added, out, leaving, balances, held, fees, rewards, filled, fund, aside, off: added + filled - out - leaving - balances - held - fees - fund - aside }), wrong,
       evaluations: this.store.get("SELECT count(*) AS n FROM matches WHERE money = 'cash' AND state = 'done'").n,
       requests: this.store.all("SELECT p.id, p.amount, p.coin, p.made, u.name FROM payments p JOIN users u ON u.id = p.user_id WHERE p.way = 'out' AND p.state = 'waiting' ORDER BY p.id").map((p) => ({ ...p, amount: p.amount / 100 })),
       people: this.store.all("SELECT name, cash FROM users WHERE cash_in = 1 AND id != 0 ORDER BY cash DESC, id LIMIT 100").map((p) => ({ name: p.name, balance: p.cash / 100 })),

@@ -83,6 +83,18 @@ const SCHEMA = `
     token TEXT PRIMARY KEY,
     expires INTEGER NOT NULL
   ) STRICT;
+  -- The money rewards are paid from in the private section. The owner puts it in.
+  -- Fees never go here. What's in it is the sum of every line.
+  CREATE TABLE IF NOT EXISTS fund (
+    id INTEGER PRIMARY KEY,
+    amount INTEGER NOT NULL CHECK (amount != 0),
+    kind TEXT NOT NULL CHECK (kind IN ('added', 'set aside', 'put back')),
+    match_id INTEGER REFERENCES matches (id),
+    made INTEGER NOT NULL
+  ) STRICT;
+  CREATE UNIQUE INDEX IF NOT EXISTS fund_once ON fund (match_id, kind) WHERE match_id IS NOT NULL;
+  CREATE TRIGGER IF NOT EXISTS keep_fund BEFORE UPDATE ON fund BEGIN SELECT RAISE(ABORT, 'the fund is permanent'); END;
+  CREATE TRIGGER IF NOT EXISTS keep_whole_fund BEFORE DELETE ON fund BEGIN SELECT RAISE(ABORT, 'the fund is permanent'); END;
   CREATE TABLE IF NOT EXISTS transfers (
     id INTEGER PRIMARY KEY,
     from_user INTEGER NOT NULL REFERENCES users (id),
@@ -111,6 +123,11 @@ export class Store {
     this.db = db;
     db.script(SCHEMA);
     this.run("INSERT OR IGNORE INTO users (id, name, name_key, password, recovery, created) VALUES (0, 'DualTrading', 'dualtrading', '', '', ?)", Date.now());
+    // Test evaluations from before there was a fund: as if the owner had put in
+    // exactly what each one paid, so the books still add up.
+    for (const [kind, sign] of [["added", ""], ["set aside", "-"]]) this.run(`INSERT OR IGNORE INTO fund (amount, kind, match_id, made)
+      SELECT ${sign}sum(t.amount), '${kind}', t.match_id, max(t.made) FROM transfers t WHERE t.money = 'cash' AND t.kind = 'reward'
+      AND NOT EXISTS (SELECT 1 FROM fund WHERE match_id = t.match_id AND kind IN (${kind === "added" ? "'added', 'set aside'" : "'set aside'"})) GROUP BY t.match_id`);
   }
   // Values always go in separately from the SQL, never inside it.
   all(sql, ...values) { return this.db.all(sql, values); }
@@ -132,6 +149,7 @@ export class Store {
     this.run(`UPDATE users SET ${purse} = ${purse} + ? WHERE id = ?`, amount, to);
     this.run("INSERT INTO transfers (from_user, to_user, amount, money, kind, match_id, payment_id, made) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", from, to, amount, money, kind, match, payment, Date.now());
   }
+  static NO_FUND = "The reward for this one can't be set aside right now, so it can't start. Nobody was charged.";
   static short(money) { return money === "cash" ? "You don't have enough test money." : "You don't have enough demo credits."; }
 
   // Checks every balance against the transfers. Returns what doesn't add up.
@@ -142,10 +160,25 @@ export class Store {
 
   // ---------- Matches ----------
 
+  // ---------- The reward fund ----------
+
+  fund() { return this.get("SELECT coalesce(sum(amount), 0) AS has FROM fund").has; }
+  addToFund(amount, kind = "added", match = null) { if (amount) this.run("INSERT INTO fund (amount, kind, match_id, made) VALUES (?, ?, ?, ?)", amount, kind, match, Date.now()); }
+  // Once a match is over, puts back what was set aside for it and not paid out.
+  settleFund(match, paid) {
+    const aside = this.get("SELECT amount FROM fund WHERE match_id = ? AND kind = 'set aside'", match);
+    if (!aside) return;
+    if (paid > -aside.amount) throw new Error(`Match ${match} would pay more than was set aside`);
+    this.addToFund(-aside.amount - paid, "put back", match);
+  }
+
   // Takes every fee at the same moment. players: [{ id, name }], bots: [name].
-  openMatch({ mode, fee, size, money = "demo", started, players, bots }) {
+  // aside: the most it could pay, which leaves the fund before anyone is charged.
+  openMatch({ mode, fee, size, money = "demo", started, players, bots, aside = 0 }) {
     return this.together(() => {
+      if (money === "cash" && !(aside > 0 && this.fund() >= aside)) throw new Problem(Store.NO_FUND, 409);
       const id = Number(this.run("INSERT INTO matches (mode, fee, size, money, state, started) VALUES (?, ?, ?, ?, 'running', ?)", mode, fee, size, money, started).lastInsertRowid);
+      if (money === "cash") this.addToFund(-aside, "set aside", id);
       for (const player of players) {
         this.move(player.id, FIRM, fee, "fee", id, { money });
         this.run("INSERT INTO seats (match_id, user_id, name) VALUES (?, ?, ?)", id, player.id, player.name);
@@ -171,6 +204,7 @@ export class Store {
         this.run("UPDATE users SET played = played + 1, passed = passed + ?, streak = ?, best_streak = ?, rating = ?, points = points + ? WHERE id = ?",
           Number(seat.result === "Won"), streak, Math.max(streak, user.best_streak), seat.rating, seat.points ?? 0, seat.id);
       }
+      this.settleFund(match, seats.reduce((sum, seat) => sum + (seat.id === null ? 0 : seat.payment), 0));
     });
   }
 
@@ -180,6 +214,7 @@ export class Store {
       const { fee, money, state } = this.get("SELECT fee, money, state FROM matches WHERE id = ?", match);
       if (state !== "running") return;
       for (const { user_id } of this.all("SELECT user_id FROM seats WHERE match_id = ? AND user_id IS NOT NULL", match)) this.move(FIRM, user_id, fee, "refund", match, { money });
+      this.settleFund(match, 0);
       this.run("UPDATE matches SET state = 'void' WHERE id = ?", match);
     });
   }

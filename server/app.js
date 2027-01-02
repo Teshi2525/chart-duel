@@ -74,8 +74,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     // A tester's way into a country the site is closed in. It's one of the checkout's codes.
     "POST /api/access": ({ body, address }) => {
       limits.check(`code ${address}`, 10, 15 * MINUTE);
-      cash.check(body.code);
-      return Response.json({ ok: true }, { headers: { "Set-Cookie": access.let() } });
+      return Response.json({ ok: true }, { headers: { "Set-Cookie": access.let(cash.check(body.code)) } });
     },
   };
   // These need someone logged in. Each gets { user, token, body, address, url }.
@@ -115,6 +114,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     "POST /api/cash/cancel": ({ user, body }) => cash.cancel(user, body),
     "POST /api/cash/withdraw": withPassword((user, body) => cash.withdraw(user, body)),
     "GET /api/cash/books": ({ user }) => cash.books(user),
+    "POST /api/cash/fill": ({ user, body }) => cash.fill(user, body),
     "POST /api/cash/decide": ({ user, body }) => cash.decide(user, body),
     "POST /api/practice": ({ user, body }) => arena.practice(user, body),
     "POST /api/wait": ({ user, body }) => arena.wait(user, body),

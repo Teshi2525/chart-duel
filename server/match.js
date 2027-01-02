@@ -210,8 +210,8 @@ export class Match {
     const placed = (s) => (!s.met || s.score < best ? "Lost" : first > 1 ? "Tied" : "Won");
     return seats.map((s) => {
       const result = placed(s);
-      // Traders who tie for the highest profit share the whole payout.
-      const payment = { Won: inCents(this.terms.reward), Tied: Math.floor(inCents(this.terms.payout) / first), Lost: 0 }[result];
+      // Traders who tie for the highest profit share a reward.
+      const payment = { Won: inCents(this.terms.reward), Tied: Math.floor(inCents(this.terms.shared) / first), Lost: 0 }[result];
       return { id: s.id, name: s.name, score: inCents(s.score), met: s.met, left: s.left, broke: s.broke, rules: s.rules, result, payment,
         points: s.left ? 0 : POINTS.match + (result === "Won" ? POINTS.win : 0),  rating: this.mode === "friends" ? s.rating : Match.rate(s, seats.filter((o) => o !== s)) };
     });

@@ -72,6 +72,8 @@ export class Arena {
   fixedFee(fee) { if (!FEES.includes(fee)) throw new Problem("That isn't one of the evaluations."); return fee; }
 
   market(market) { if (!Object.hasOwn(MARKETS, market)) throw new Problem("Choose nas or btc."); return market; }
+  // The most an evaluation could pay, in cents.
+  aside(fee, size, market) { return Math.round(this.terms(fee, size, market).shared * 100); }
   terms(fee, size, market) { return evaluationFor(fee, size, { market, weekend: newYork(this.now()).weekend }); }
   // Larger evaluations only start while the session is open, and nothing starts
   // without live prices.
@@ -109,6 +111,7 @@ export class Arena {
     } else if (this.fixedFee(most) !== least) throw new Problem("Evaluations of $100 and under have one size.");
     this.canStart(most, this.market(market));
     this.afford(user, most, money);
+    if (money === "cash" && this.store.fund() < this.aside(most, this.size(size), market)) throw new Problem(Store.NO_FUND, 409);
     const wait = { user, most, least, size: this.size(size), larger, market, money };
     this.places.set(user, { kind: "wait", wait });
     this.waits.push(wait);
@@ -247,9 +250,14 @@ export class Arena {
       for (const id of users) this.tellPlace(id);
       throw new Problem(`Someone no longer had enough ${money === "cash" ? "test money" : "demo credits"}. Nobody was charged.`, 409);
     }
+    const aside = money === "cash" ? this.aside(fee, size, market) : 0;
+    if (aside && this.store.fund() < aside) {
+      for (const id of users) this.tellPlace(id);
+      throw new Problem(Store.NO_FUND, 409);
+    }
     const bots = Match.botsFor(people, size, names);
     const now = this.now();
-    const id = this.store.openMatch({ mode, fee: fee * 100, size, money, started: now, players: people, bots: bots.map((b) => b.name) });
+    const id = this.store.openMatch({ mode, fee: fee * 100, size, money, started: now, players: people, bots: bots.map((b) => b.name), aside });
     const match = new Match({ id, mode, fee, size, money, users: people, bots, market: this.markets[market], now: this.now(), ...this.timing });
     this.matches.add(match);
     for (const user of users) { this.places.set(user, { kind: "match", match }); this.tellPlace(user); }

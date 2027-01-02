@@ -80,7 +80,7 @@ const Checkout = {
       el("ul", {},
         el("li", {}, "All the money here is pretend. It can't be bought, sent, withdrawn or swapped for anything."),
         el("li", {}, "It's kept apart from your demo credits, and only used in evaluations with other people who are testing this."),
-        el("li", {}, "The rules for passing, the fees and the rewards are the same as in the rest of the site. Most people don't pass, and the fee isn't returned if you don't."),
+        el("li", {}, "The rules for passing, the fees and the rewards are the same as in the rest of the site. We pay the rewards from a fund of our own, never from anyone's fee. Most people don't pass, and the fee isn't returned if you don't."),
         el("li", {}, "This only tests whether a checkout works. Real money would need its own terms, which you'd be asked to accept first.")),
       tick("adult", "I'm 18 or older"), tick("rules", "I understand that this is test money"),
     ], "Go on", (form) => this.send("agree", { adult: form.has("adult"), rules: form.has("rules") }));
@@ -177,6 +177,15 @@ const Checkout = {
 
   // ---------- For the owner ----------
 
+  fill() {
+    return el("form", { class: "checkout-fill", onsubmit: async (event) => {
+      event.preventDefault();
+      const go = event.target.querySelector("button"), amount = Number(new FormData(event.target).get("amount"));
+      go.disabled = true;
+      try { this.books = await Online.ask("cash/fill", { amount }); this.show(); this.news(`${money(amount)} in test money is in the reward fund.`); } catch (error) { go.disabled = false; this.news(error.message); }
+      document.getElementById("checkout-news")?.scrollIntoView({ block: "center" });
+    } }, this.amount(this.data.least), el("button", { class: "button" }, "Put test money in the fund"));
+  },
   owner() {
     const { books: b } = this;
     const decide = (id, sent, done) => this.button(sent ? "Mark as sent" : "Refuse", "decide", { id, sent }, done, sent ? "" : "secondary");
@@ -184,8 +193,13 @@ const Checkout = {
       el("h3", {}, "Withdrawals to handle"),
       ...(b.requests.length ? b.requests.map((q) => el("div", { class: "checkout-seat" }, el("p", {}, `${q.name} asked for ${money(q.amount)} in ${q.coin}, ${this.when(q.made)}.`),
         el("div", { class: "button-row" }, decide(q.id, true, "Marked as sent."), decide(q.id, false, "Refused. The test money went back.")))) : [el("p", { class: "muted" }, "None.")]),
+      el("h3", {}, "The reward fund"),
+      el("p", {}, `${money(b.fund)} is free. Another ${money(b.aside)} is set aside for evaluations being traded now.`),
+      el("p", { class: "muted" }, `The firm pays rewards from this. Fees never go into it. Each evaluation sets aside its reward before it starts, and can't start without it. The biggest, ${money(this.data.mostFee)} with ${Math.max(...GROUPS)} traders, needs ${money(evaluationFor(this.data.mostFee, Math.max(...GROUPS)).shared)}.`),
+      this.fill(),
       el("h3", {}, "The books"),
-      this.table(["Where the test money is", "Amount"], [["Added", b.added], ["In people's balances", b.balances], ["In evaluations", b.held], ["Waiting to be sent", b.leaving], ["Sent out", b.out], [`Kept by the firm, from ${b.evaluations} ${b.evaluations === 1 ? "evaluation" : "evaluations"}`, b.earned]].map(([name, n]) => [name, money(n)])),
+      this.table(["Reward fund", "Amount"], [["Put in by you", b.filled], ["Paid in rewards", b.rewards], ["Set aside now", b.aside], ["Free", b.fund]].map(([name, n]) => [name, money(n)])),
+      this.table(["Everything else", "Amount"], [["Added by people", b.added], ["In people's balances", b.balances], ["Fees for evaluations being traded", b.held], [`Fees the firm has earned, from ${b.evaluations} ${b.evaluations === 1 ? "evaluation" : "evaluations"}`, b.fees], ["Waiting to be sent", b.leaving], ["Sent out", b.out]].map(([name, n]) => [name, money(n)])),
       el("p", { class: b.off || b.wrong ? "error" : "message" }, b.off || b.wrong ? `The books are off by ${money(b.off)}. Stop and find out why.` : "Everything adds up."),
       el("h3", {}, "People in this section"), this.table(["Name", "Test balance"], b.people.map((p) => [p.name, money(p.balance)]), "Nobody yet."));
   },

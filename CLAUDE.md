@@ -140,9 +140,11 @@ Tiers, points and badges are in `js/pass.js`. Finishing an evaluation earns 5 DP
 
 ## Evaluations
 
-The numbers all come from `evaluationFor(fee, size)` in `js/market.js`. Each trader has a simulated account worth 100 times their fee. To pass: 5% profit, never down more than 4%, at least 3 trades, and ahead of the other trader if they did all that too. The payout is 20% of the profit target for each trader in the evaluation, so 40% one on one. The trader gets 95% of it and the firm keeps 5% (`SHARE`). Evaluations over $100 have easier rules, see below.
+The numbers all come from `evaluationFor(fee, size)` in `js/market.js`. Each trader has a simulated account worth 100 times their fee. To pass: 5% profit, never down more than 4%, at least 3 trades, and ahead of the other trader if they did all that too. The reward is 19% of the profit target for each trader in the evaluation, so 38% one on one. If several tie for it, they split 20% for each trader instead (`REWARD` and `TIED`). Evaluations over $100 have easier rules, see below.
 
-- A $20 evaluation is a $2,000 account: $100 target, $80 loss limit, $40 payout, $38 to the wallet. The payout still comes to exactly everyone's fees added together, so changing how it's worked out doesn't settle the gambling question
+- A $20 evaluation is a $2,000 account: $100 target, $80 loss limit, $38 reward
+- **The firm pays the reward itself.** It isn't made of fees and there's no cut taken from it, so don't bring back a split such as 95/5. In the private checkout that's how the money really moves: the owner fills a reward fund, fees never go into it, and an evaluation can't start until its reward is set aside (`fund` in `server/store.js`). Keep that true with real money too, or `rules.html` and `terms.html` would be false
+- The amounts didn't change, so a reward still equals everyone's fees less 5%. Whether paying it from a separate fund is enough is a question for the lawyer
 - `GROUPS` lists the group sizes. Only one trader passes in each. On the old made-up chart, in a simulation of 600 evaluations against our bots, a simple trend method passed 33% of the time one on one, 24% with 4 traders, 16% with 6 and 10% with 10. Guessing passed 15%, 11%, 7% and 4%. So skill helps, but big groups pay out rarely, which looks more like a prize draw. Letting several places pass would help
 - What a point is worth comes from `swing` in `MARKETS`: the usual move over that length, with 2 contracts, makes the profit target. Measured in December 2026, from under a month of weekends, so measure again now and then
 - Losing more than 4% stops someone's trading, but not the timer. They wait for it to end to see the result
@@ -177,7 +179,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 
 ## Countries
 
-Closed in Malaysia since January 2, 2027, until the owner says otherwise. `server/access.js` holds the list, and `server/cloudflare/worker.js` checks where each visit comes from. Invited testers there get in with a checkout code. The GitHub copy goes by the device's time zone (`Closed` in `js/look.js`), and has no way in. A copy on your own computer isn't blocked, except through `wrangler dev`. Blocking visitors doesn't settle what the law asks of the people running the site.
+Closed in Malaysia since January 2, 2027, until the owner says otherwise. `server/access.js` holds the list, and `server/cloudflare/worker.js` checks where each visit comes from. The owner and invited testers there get in by entering a checkout code once, which lasts a year for the owner's and 30 days for the other. The GitHub copy goes by the device's time zone (`Closed` in `js/look.js`), and has no way in. A copy on your own computer isn't blocked, except through `wrangler dev`. Blocking visitors doesn't settle what the law asks of the people running the site.
 
 ## File layout
 

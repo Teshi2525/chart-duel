@@ -94,6 +94,8 @@ The whole repository has to be there, because the server reads the rules from `j
 
 `checkout.html` and `cash.js`, with test money only. Someone with `CASH_CODE` can add pretend money, use it in evaluations against others in there, and ask to take it out. The owner marks each withdrawal as sent or refused, and the books show where every cent is. They should always add up.
 
+The firm pays rewards from a **reward fund**, which the owner fills from the same page. Fees are the firm's income and never go into it. Before an evaluation starts, the most it could pay is set aside, and if there isn't enough the evaluation can't start and nobody is charged. What isn't paid goes back. A new server starts with an empty fund, so the owner has to fill it first.
+
 It shows that the money side works before any real money is near it. `CASH_MODE` accepts `off` and `test`, and anything else keeps it off. Don't add a real mode before the steps below are done.
 
 ### The MoonPay rehearsal
@@ -117,6 +119,8 @@ They aren't here, on purpose. A database can write down that someone has $50. It
 3. A way to know who paid. Each person needs their own deposit address, and something has to watch the blockchain and wait until each payment is final
 4. A way to send withdrawals. That means a wallet's private key on a server, where anyone who breaks in can take everything. A payment provider does this, and step 3, without us holding the key
 5. A short delay on orders, as explained below, or people with faster prices will use them to take real money
+
+6. The reward fund in real money, put in by the owners and kept apart from fees and from people's balances. The rules and terms promise this
 
 When those are done, a payment provider's message that money has arrived takes the place of `Cash.pretend()`. Check that message really came from them, and that it's for the right amount and hasn't been used before. The provider has to agree to this kind of business first, and many don't.
 

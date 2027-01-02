@@ -202,7 +202,7 @@ describe("results", () => {
     assert.deepEqual(store.audit(), []);
     assert.equal(arena.places.size + arena.matches.size, 0);
   });
-  test("three tie in a group of six and share the payout", () => {
+  test("three tie in a group of six and share a reward", () => {
     const { arena, store, users, finish, money } = setUp(6);
     for (const id of users) arena.wait(id, { fee: 20, size: 6 });
     finish([...arena.matches][0], Object.fromEntries(users.map((id, i) => [id, [i < 3 ? 200 : 110, 3]])));
@@ -578,7 +578,8 @@ describe("friends again, and deleting an account", () => {
 describe("the private section", () => {
   const CODES = { mode: "test", code: "come on in", ownerCode: "the owner's own" };
   // An arena with the section switched on, and everyone inside with $50 in it.
-  function inside(people = 2, each = 50) {
+  // fund: what the owner has put in to pay rewards from.
+  function inside(people = 2, each = 50, fund = 1000) {
     const s = setUp(people), cash = s.arena.cash = new Cash(s.store, CODES);
     for (const user of s.users) {
       cash.unlock(user, { code: CODES.code });
@@ -586,6 +587,7 @@ describe("the private section", () => {
       if (each) cash.pretend(user, { id: cash.deposit(user, { amount: each, coin: "BTC" }).payments[0].id });
     }
     const books = () => { cash.unlock(s.users[0], { code: CODES.ownerCode }); return cash.books(s.users[0]); };
+    if (fund) { books(); cash.fill(s.users[0], { amount: fund }); }
     return { ...s, cash, books, held: (user) => s.store.balance(user, "cash") / 100 };
   }
   test("there is no real money, and no way to switch it on", () => {
@@ -673,8 +675,51 @@ describe("the private section", () => {
     assert.deepEqual([held(a), held(b), money(a), money(b)], [68, 30, 1000, 1000]);
     assert.deepEqual([last(a, "result").money, last(a, "result").payment, last(a, "result").account.cash.balance], ["cash", 38, 68]);
     const now = books();
-    assert.deepEqual([now.added, now.balances, now.held, now.earned, now.off, now.evaluations], [100, 98, 0, 2, 0, 1]);
+    assert.deepEqual([now.added, now.balances, now.held, now.fees, now.off, now.evaluations], [100, 98, 0, 40, 0, 1]);
+    assert.deepEqual([now.filled, now.fund, now.aside, now.rewards], [1000, 962, 0, 38], "the reward came from the fund, and both fees are the firm's");
     assert.deepEqual(store.audit(), []);
+  });
+  test("an evaluation can't start until its reward is set aside", () => {
+    const { arena, cash, users: [a, b], held, finish, books, store } = inside(2, 50, 0);
+    refuses(() => arena.wait(a, { fee: 20, money: "cash" }), /can't be set aside/);
+    assert.equal(arena.where(a)?.kind ?? "none", "none");
+    books(); cash.fill(a, { amount: 40 });
+    const [free, aside] = [() => books().fund, () => books().aside];
+    for (const user of [a, b]) arena.wait(user, { fee: 20, money: "cash" });
+    assert.deepEqual([free(), aside(), books().off], [0, 40, 0]);
+    finish(arena.places.get(a).match, { [a]: [10, 3], [b]: [10, 3] }); // nobody passes
+    assert.deepEqual([free(), aside(), books().fees, held(a), books().off], [40, 0, 40, 30, 0], "fees don't go into the fund");
+    for (const user of [a, b]) arena.wait(user, { fee: 20, money: "cash" });
+    finish(arena.places.get(a).match, { [a]: [150, 3], [b]: [150, 3] }); // a tie
+    assert.deepEqual([free(), held(a), held(b), books().off], [0, 30, 30, 0]);
+    refuses(() => arena.wait(a, { fee: 20, money: "cash" }), /can't be set aside/);
+    assert.throws(() => store.run("UPDATE fund SET amount = 1"), /permanent/);
+    assert.throws(() => store.run("DELETE FROM fund"), /permanent/);
+  });
+  test("if the fund runs out while people wait, nobody is charged", () => {
+    const { arena, cash, users, held, books } = inside(4, 50, 40), [a, b, c, d] = users;
+    arena.wait(a, { fee: 20, money: "cash" });
+    arena.wait(b, { fee: 20, money: "cash", market: "btc" });
+    arena.wait(c, { fee: 20, money: "cash" }); // takes the $40
+    refuses(() => arena.wait(d, { fee: 20, money: "cash", market: "btc" }), /can't be set aside/);
+    assert.deepEqual([held(b), held(d)], [50, 50]);
+    refuses(() => arena.start({ mode: "people", fee: 20, size: 2, market: "btc", money: "cash", users: [b, d] }), /Nobody was charged/);
+    assert.deepEqual([held(b), held(d), books().aside, books().off], [50, 50, 40, 0]);
+  });
+  test("only the owner can fill the fund, with a sensible amount", () => {
+    const { cash, users: [a, b], books } = inside();
+    refuses(() => cash.fill(b, { amount: 50 }), /owner/);
+    for (const amount of [0, -5, 4.99, "50", null, NaN, 10000.01]) assert.throws(() => cash.fill(a, { amount }), { name: "Error", message: /amount|at a time/ });
+    assert.equal(books().filled, 1000);
+  });
+  test("evaluations from before the fund still add up", () => {
+    const { arena, users: [a, b], finish, books, store } = inside();
+    for (const user of [a, b]) arena.wait(user, { fee: 20, money: "cash" });
+    finish(arena.places.get(a).match, { [a]: [150, 3], [b]: [10, 3] });
+    store.run("DROP TRIGGER keep_whole_fund");
+    store.run("DELETE FROM fund");
+    for (let i = 0; i < 2; i++) new Store(store.db);
+    assert.deepEqual([books().filled, books().fund, books().rewards, books().off], [38, 0, 38, 0]);
   });
   test("demo credits and test money are never matched with each other", () => {
     const { arena, users: [a, b, c] } = inside(3);
@@ -776,6 +821,7 @@ describe("countries it isn't open in", () => {
     assert.equal(good.status, 200);
     assert.match(cookie, /^dualtrading-access=[\w-]{43}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/);
     assert.equal(good.headers.get("cache-control"), "no-store");
+    assert.match((await ask("the owner's own")).headers.get("set-cookie"), /; Max-Age=31536000; HttpOnly; Secure;/, "the owner stays in for a year");
     const token = cookieFrom(new Request("http://x/", { headers: { cookie: `other=1; ${cookie.split(";")[0]}; more=2` } }));
     assert.ok(access.has(token));
     for (const wrong of [null, "", "x".repeat(43), token.toLowerCase()]) assert.equal(access.has(wrong), false);

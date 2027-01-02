@@ -8,10 +8,11 @@ const MAX_POSITION = 10; // most contracts a trader can hold
 // An evaluation is bought for a fee, and the fee sets its size. size: how many
 // traders take it together, counting you. Passing takes
 // all the rules below, and finishing ahead of the other trader if they met them
-// too. The payout is a share of the profit target, and is known before it starts.
+// too. The reward is a share of the profit target, known before it starts. The firm
+// pays it, and it doesn't come out of anyone's fee.
 const FEES = [5, 10, 20, 25, 50, 100];
 const HIGH_FROM = 101; // the smallest larger evaluation, which has its own rules
-const SHARE = 0.95; // the trader's part of the payout. The firm keeps the rest
+const REWARD = 0.19, TIED = 0.2; // of the profit target, for each trader in the evaluation
 const GROUPS = [2, 4, 6, 10]; // how many traders can take one together
 const cents = (amount) => Math.round(amount * 100) / 100;
 // The markets to trade. "coin" is the name Hyperliquid uses. "swing" is how far
@@ -25,15 +26,16 @@ const lengthOf = (fee) => (fee >= HIGH_FROM ? "day" : fee >= 50 ? "medium" : "sh
 // market and weekend only change what a point is worth.
 function evaluationFor(fee, size = 2, { market = "nas", weekend = false } = {}) {
   const larger = fee >= HIGH_FROM;
-  const account = fee * 100, target = cents(account * 0.05), payout = cents(target * 0.2 * size);
+  const account = fee * 100, target = cents(account * 0.05);
   return {
-    account, target, payout,
+    account, target,
     loss: larger ? null : cents(account * 0.04), // losing more stops their trading until the timer ends. null: no limit
     trades: larger ? 1 : 3, // the fewest they can make
     // Dollars per point for one contract. The usual move with 2 contracts is
     // worth the profit target, so every size, market and length is equally hard.
     point: Math.max(0.01, cents(target / 2 / MARKETS[market].swing[lengthOf(fee)][Number(weekend)])),
-    reward: cents(payout * SHARE), // what reaches the wallet
+    reward: cents(target * REWARD * size), // for the one who passes
+    shared: cents(target * TIED * size), // split equally instead, if several tie for it
   };
 }
 

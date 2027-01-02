@@ -10,7 +10,7 @@ export const BLOCKED = ["MY"]; // Malaysia
 export const COOKIE = "dualtrading-access";
 // People there can still read these, and the page that explains it.
 const ALWAYS = ["/terms.html", "/privacy.html", "/cookies.html", "/rules.html", "/blocked.html", "/api/access", "/api/health"];
-const STAY = 30 * 24 * 3600 * 1000;
+const DAY = 24 * 3600 * 1000, STAY = { owner: 365 * DAY, visitor: 30 * DAY };
 const scrambled = (token) => createHash("sha256").update(token).digest("hex");
 
 export const shut = (country, path) => BLOCKED.includes(country) && !ALWAYS.includes(path);
@@ -18,12 +18,12 @@ export const cookieFrom = (request) => request.headers.get("cookie")?.match(/(?:
 
 export class Access {
   constructor(store) { this.store = store; }
-  // Call once the code has been checked. Returns the cookie to send.
-  let() {
-    const token = randomBytes(32).toString("base64url"), now = Date.now();
+  // who: whose code it was, once it's been checked. Returns the cookie to send.
+  let(who) {
+    const token = randomBytes(32).toString("base64url"), now = Date.now(), stay = STAY[who];
     this.store.run("DELETE FROM access WHERE expires < ?", now);
-    this.store.run("INSERT INTO access (token, expires) VALUES (?, ?)", scrambled(token), now + STAY);
-    return `${COOKIE}=${token}; Path=/; Max-Age=${STAY / 1000}; HttpOnly; Secure; SameSite=Lax`;
+    this.store.run("INSERT INTO access (token, expires) VALUES (?, ?)", scrambled(token), now + stay);
+    return `${COOKIE}=${token}; Path=/; Max-Age=${stay / 1000}; HttpOnly; Secure; SameSite=Lax`;
   }
   has(token) { return !!token && !!this.store.get("SELECT 1 AS found FROM access WHERE token = ? AND expires > ?", scrambled(token), Date.now()); }
 }
