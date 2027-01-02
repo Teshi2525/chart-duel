@@ -137,13 +137,13 @@ From `server/cloudflare`:
 
 ### Your own real money
 
-`wrangler.own.jsonc` puts up one more private copy, `dualtrading-own`. It's the same site and the same wallet, but takes **real USDC on Base**, so the owners can try paying in and out with their own money before there are customers. Only the owner's code opens it. The server refuses to start there with a code for anyone else, or without the door. It has its own database, because one with test money in it can't be used.
+`wrangler.own.jsonc` puts up one more private copy, `dualtrading-own`. It's the same site and the same wallet, but takes **real USDC on Base**, so the owners can try paying in and out with their own money before there are customers. There's no separate code for the door: `/developer.html` opens the owner's account, **Soup**, with one code, which is also its password. Soup is made the first time and can't be renamed or deleted. It's in the copy's database, so deploying again leaves it and its balance alone. Forgotten codes are changed with step 2. Only that code opens this copy. The server refuses to start there with a code for anyone else, or without the door. It has its own database, because one with test money in it can't be used.
 
 1. `wrangler deploy -c wrangler.own.jsonc`, from `server/cloudflare`
-2. `zsh tools/review-codes.sh own`, for the code
+2. `zsh tools/review-codes.sh own`, for Soup's code
 3. `zsh tools/connect-request.sh own`, for a Client ID and a Destination ID for USDC on Base
 
-Never give its code to a customer. This isn't the launch: customers need everything in the next section first.
+Never run `wrangler delete` on it or rename it: that loses Soup and the record of its balance. Never give its code to a customer. This isn't the launch: customers need everything in the next section first.
 
 ## Real deposits and withdrawals
 

@@ -41,15 +41,21 @@ change("index.html", 'href="tickduel/"', `href="${TICKDUEL}"`);
 change("index.html", /^.*js\/version\.js.*\n/m, "");
 if (review) {
   change("js/pass.js", CLOSED, "const OPEN = true;");
-  change("blocked.html", "<title>Not available here", own ? "<title>Private copy" : "<title>Private review copy");
-  change("blocked.html", "DualTrading isn't available in Malaysia", own ? "This is a private copy" : "This is a private review copy");
-  change("blocked.html", "We've paused the site there while we work through the local rules.", "It isn't open to customers. Enter the code you were given.");
+  change("blocked.html", "<title>Not available here", own ? "<title>Developer page" : "<title>Private review copy");
+  change("blocked.html", "DualTrading isn't available in Malaysia", own ? "Developer page" : "This is a private review copy");
+  change("blocked.html", "We've paused the site there while we work through the local rules.", own ? "This copy takes real money, so only the owner's account can open it." : "It isn't open to customers. Enter the code you were given.");
+  if (own) {
+    change("blocked.html", "Have a code?", "Log in as Soup");
+    change("blocked.html", "If you run or test DualTrading, enter your code once and this browser is let in.", "Enter your code. It opens your account, with your balance, payments and books.");
+    change("blocked.html", "Let me in", "Open my account");
+  }
   change("blocked.html", /^.*(If you already have an account|Not in Malaysia\?).*\n/m, "");
   for (const name of readdirSync(site)) if (name.endsWith(".html") && wanted(name)) {
     change(name, "</head>", '  <meta name="robots" content="noindex">\n</head>');
     change(name, "</body>", `  <p class="review-note">${own ? "Private copy. Real money, owners only." : "Private review copy. Practice coins only."}</p>\n</body>`);
   }
 }
+if (own) cpSync(join(site, "blocked.html"), join(site, "developer.html"));
 if (opened) change("index.html", "Evaluations open soon. ", "");
 // The pages have wording for the copy without a server too, hidden on the screen.
 // Here it goes completely, so that nobody reads two answers to one question.

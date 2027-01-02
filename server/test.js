@@ -1040,6 +1040,33 @@ describe("real money, once it's switched on", () => {
     assert.equal((await s.ask("POST", "/api/cash/deposit", { token, body: { amount: 96 } })).status, 409);
     assert.throws(() => new Cash(s.store, { mode: "review" }), /has live money in it/);
   });
+  test("Soup is the owner's permanent account, and survives a restart", async (t) => {
+    const folder = mkdtempSync(join(tmpdir(), "soup-")), file = join(folder, "own.db");
+    const cash = { mode: "own", door: true, ownerCode: "the owner's own", request: { clientId: "cli_test", destination: `${WALLET}@eip155:8453#80B12379:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, ask: live().settings.request.ask } };
+    const open = (s, code) => s.ask("POST", "/api/access", { body: { code } });
+    let s = await online({ file, cash });
+    t.after(async () => { await s.stop(); rmSync(folder, { recursive: true }); });
+    assert.equal((await open(s, "a wrong code")).status, 403);
+    for (const name of ["Soup", "s-o-u-p"]) assert.match((await s.ask("POST", "/api/account", { body: { name, password: "correct horse" } })).body.error, /isn't available/);
+    const first = (await open(s, " the owner's own ")).body;
+    assert.deepEqual([first.account.name, first.account.cash.mode, first.account.balance], ["Soup", "own", 0]);
+    const { token } = first, password = "the owner's own";
+    assert.equal((await s.ask("GET", "/api/cash/books", { token })).status, 200);
+    for (const [path, body] of [["name", { name: "Broth" }], ["account/delete", { password }], ["password", { password, next: "another one" }]]) assert.match((await s.ask("POST", `/api/${path}`, { token, body })).body.error, /permanent/, path);
+    s.store.together(() => s.store.move(0, first.account.id, 500, "deposit", null, { money: "cash" }));
+    await s.stop();
+    // The same after an update, and with a new code.
+    s = await online({ file, cash });
+    const again = (await open(s, password)).body;
+    assert.deepEqual([again.account.id, again.account.cash.balance], [first.account.id, 5]);
+    assert.equal((await s.ask("GET", "/api/account", { token })).body.name, "Soup"); // still logged in
+    await s.stop();
+    s = await online({ file, cash: { ...cash, ownerCode: "a brand new code" } });
+    assert.equal((await open(s, password)).status, 403);
+    assert.equal((await open(s, "a brand new code")).body.account.cash.balance, 5);
+    assert.equal((await s.ask("POST", "/api/login", { body: { name: "Soup", password } })).status, 401);
+    assert.equal((await s.ask("POST", "/api/login", { body: { name: "Soup", password: "a brand new code" } })).status, 200);
+  });
   test("only people in the listed countries can pay, and anyone can still take money out", async (t) => {
     const s = await online({ cash: live().settings });
     t.after(s.stop);

@@ -9,7 +9,7 @@ WRANGLER="${WRANGLER:-wrangler}"
 COPY="${1:-review}"
 [[ "$COPY" == (review|own) ]] || { print 'Use "own", or nothing.'; exit 1; }
 TITLE="DualTrading $COPY copy"
-[[ "$COPY" == own ]] && TITLE="DualTrading, real money" first="Choose the code for your REAL MONEY copy. Make it a new one, and never give it to customers or your lawyer. At least 12 characters." || first="1 of 2. Choose YOUR code. It opens the owner's books too, so keep it to yourself and Kanin. At least 12 characters."
+[[ "$COPY" == own ]] && TITLE="DualTrading, real money" first="Choose the code for your developer account, Soup. It holds REAL MONEY, so make it a new one and tell nobody. At least 12 characters." || first="1 of 2. Choose YOUR code. It opens the owner's books too, so keep it to yourself and Kanin. At least 12 characters."
 cd "${0:A:h}/../server/cloudflare" || exit 1
 
 box() { # the words, then "hidden" to show dots
