@@ -29,8 +29,8 @@ const termsNow = (fee, size = 2, market = Layout.data.market) => evaluationFor(f
 $("fees").insertAdjacentHTML("beforeend", '<a href="#larger">Over $100</a>');
 // Writes an evaluation's numbers into the spots for them inside a box.
 function fillTerms(box, fee, size = 2) {
-  const { account, target, loss, trades, point, payout, reward } = termsNow(fee, size);
-  const words = { account: money(account), target: `${money(target)} (5%)`, loss: loss === null ? "None" : money(loss), trades: `At least ${trades}`, point: money(point), time: lastsFor(fee), reward: `${money(reward)} (${SHARE * 100}% of ${money(payout)})` };
+  const { account, target, loss, trades, point, reward } = termsNow(fee, size);
+  const words = { account: money(account), target: `${money(target)} (5%)`, loss: loss === null ? "None" : money(loss), trades: `At least ${trades}`, point: money(point), time: lastsFor(fee), reward: money(reward) };
   for (const spot of box.querySelectorAll("[data-rule]")) spot.textContent = words[spot.dataset.rule];
 }
 // Whether you want real people, which needs a server, or practice bots.
@@ -576,9 +576,9 @@ function endMatch({ left = false } = {}) {
   const passers = rivals.filter((r) => r.met);
   const top = passers.reduce((best, r) => (!best || r.score > best.score ? r : best), null);
   const result = !met ? "Lost" : !top || mine > top.score ? "Won" : mine < top.score ? "Lost" : "Tied";
-  // Traders with the same highest profit share the whole payout.
+  // Traders with the same highest profit share a reward.
   const tied = 1 + passers.filter((r) => r.score === mine).length;
-  const payout = { Won: terms.reward, Tied: cents(terms.payout / tied), Lost: 0 }[result];
+  const payout = { Won: terms.reward, Tied: cents(terms.shared / tied), Lost: 0 }[result];
   const { name } = rivals[0];
   if (!friend) Running.clear();
   if (payout) Wallet.change(payout);
@@ -607,12 +607,12 @@ function showResult({ result, left, broke, terms, mine, theirs, rules, met, top,
   const score = left ? line(false, "You left early, so this evaluation isn't passed.")
     : broke ? line(false, `You lost more than the ${money(terms.loss)} limit, so this evaluation isn't passed.`)
     : group ? line(false, "You ", el("strong", {}, money(mine, true)), ". ", place, {
-      Won: `${rows[0].you ? "" : "Nobody above you met the rules. "}${money(payout)} is in your ${purse}, ${SHARE * 100}% of the ${money(terms.payout)} payout.`,
-      Tied: `${tied} of you met every rule with the same highest profit, so you share the ${money(terms.payout)} payout. ${money(payout)} is in your ${purse}.`,
+      Won: `${rows[0].you ? "" : "Nobody above you met the rules. "}Your ${money(payout)} reward is in your ${purse}.`,
+      Tied: `${tied} of you met every rule with the same highest profit, so you share a ${money(terms.shared)} reward. ${money(payout)} is in your ${purse}.`,
       Lost: top ? `${nameOf(top)} passed with ${money(top.score, true)}.` : "Nobody met every rule, so nobody passed.",
     }[result])
     : line(false, "You ", el("strong", {}, money(mine, true)), `, ${other} `, el("strong", {}, money(theirs, true)), ". ",
-      { Won: `${theyMet ? "" : `${name} didn't meet the rules. `}${money(payout)} is in your ${purse}, ${SHARE * 100}% of the ${money(terms.payout)} payout.`, Tied: `You both met every rule with the same result, so your ${money(fee)} fee is back.`, Lost: met ? `You met every rule, and ${name} finished ahead.` : "" }[result]);
+      { Won: `${theyMet ? "" : `${name} didn't meet the rules. `}Your ${money(payout)} reward is in your ${purse}.`, Tied: `You both met every rule with the same result, so you share the reward. ${money(payout)} is in your ${purse}.`, Lost: met ? `You met every rule, and ${name} finished ahead.` : "" }[result]);
   // The report: which rules were met.
   const report = left ? null : el("ul", { class: "report" }, ...[
     [rules.target, `${money(terms.target)} target`], ...(terms.loss === null ? [] : [[rules.loss, "Loss limit"]]), [rules.trades, `${terms.trades} ${terms.trades === 1 ? "trade" : "trades"}`], ...(met && theyMet ? [[result === "Won", group ? "Highest profit" : `Finished ahead of ${name}`]] : []),

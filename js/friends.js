@@ -23,8 +23,7 @@ function inviteLink(code, group) {
   return [el("div", { class: "invite-link" }, field, copy, share), copied];
 }
 function rewardText(fee, size) {
-  const { payout, reward } = evaluationFor(fee, size);
-  return `If you pass, ${money(reward)} goes to your wallet in demo credits. That's ${SHARE * 100}% of the ${money(payout)} payout.`;
+  return `If you pass, we add a ${money(evaluationFor(fee, size).reward)} reward to your wallet, in demo credits.`;
 }
 // What someone sees when they open an invite: [title, parts]. join() says yes.
 function inviteOffer({ name, fee, size, market, terms }, join) {

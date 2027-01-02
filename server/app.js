@@ -115,6 +115,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     "POST /api/cash/cancel": ({ user, body }) => cash.cancel(user, body),
     "POST /api/cash/withdraw": withPassword((user, body) => cash.withdraw(user, body)),
     "GET /api/cash/books": ({ user }) => cash.books(user),
+    "POST /api/cash/fill": ({ user, body }) => cash.fill(user, body),
     "POST /api/cash/decide": ({ user, body }) => cash.decide(user, body),
     "POST /api/practice": ({ user, body }) => arena.practice(user, body),
     "POST /api/wait": ({ user, body }) => arena.wait(user, body),

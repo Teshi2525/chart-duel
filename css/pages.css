@@ -112,6 +112,9 @@ tbody tr + tr { border-top: 1px solid var(--line); }
 .checkout-form .tick input { flex: none; }
 .checkout-form input:is([type="number"], [type="password"]) { width: 100%; max-width: 20rem; padding: .7rem .9rem; font-size: 1.15rem; }
 .checkout-form .error { margin-bottom: 0; }
+.checkout-fill { display: flex; flex-wrap: wrap; align-items: end; gap: .8rem 1.2rem; margin-bottom: 1.4rem; }
+.checkout-owner td:first-child { white-space: normal; }
+.checkout-fill label { display: grid; flex: 0 1 16rem; gap: .35rem; }
 .checkout-owner { margin-top: 2.6rem; }
 .checkout-wait, .checkout-seat { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1.6rem; }
 .checkout-wait { margin-bottom: 1.2rem; padding: 1.1rem 1.4rem; }
