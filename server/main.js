@@ -39,7 +39,7 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
     server.close(() => { store.close(); done(); });
     server.closeAllConnections();
   });
-  return new Promise((done, fail) => server.once("error", fail).listen(port, host, () => done({ server, store, arena: app.arena, cash: app.cash, stop, port: server.address().port })));
+  return new Promise((done, fail) => server.once("error", fail).listen(port, host, () => done({ server, app, store, arena: app.arena, cash: app.cash, stop, port: server.address().port })));
 }
 
 // Started from the command line, and not by a test.

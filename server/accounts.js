@@ -51,7 +51,7 @@ export class Accounts {
     const name = cleanName(body.name), password = await hashPassword(cleanPassword(body.password)), recovery = code(20);
     const id = this.unlessTaken(() => this.store.together(() => {
       const made = Number(this.store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES (?, ?, ?, ?, ?)", name, nameKey(name), password, quickHash(recovery), Date.now()).lastInsertRowid);
-      if (this.opened) this.store.move(FIRM, made, START, "demo");
+      if (this.opened && !this.cash.live) this.store.move(FIRM, made, START, "demo");
       return made;
     }));
     return { token: this.open(id), recovery, account: this.show(id) };

@@ -22,7 +22,7 @@ const Wallet = {
   read() {
     if (Online.on) {
       const { balance = 0, played = 0, passed = 0, streak = 0, bestStreak = 0, bestPercent = null, rating = 1000 } = Online.account ?? {};
-      return { balance, history: [], stats: { played, wins: passed, streak, bestStreak, bestPercent, rating } };
+      return { balance: Online.live ? Online.account.cash.balance : balance, history: [], stats: { played, wins: passed, streak, bestStreak, bestPercent, rating } };
     }
     if (this.memory) return this.memory;
     let data = null;

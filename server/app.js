@@ -12,6 +12,8 @@ import { OPEN, Problem } from "./rules.js";
 
 const MINUTE = 60000;
 const HEARS = "POST /api/request-network"; // where Request Network sends its messages
+// Paying, and agreeing to. Only from the countries in launch.js, with real money.
+const PAYING = new Set(["POST /api/cash/agree", "POST /api/cash/deposit"]);
 // Everything that leads to an evaluation. Refused while they're closed (OPEN in js/pass.js).
 const EVALUATING = new Set(["practice", "wait", "agree", "rooms", "rooms/join", "rooms/again", "rooms/start"].map((name) => `POST /api/${name}`));
 
@@ -108,7 +110,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     "POST /api/badges": ({ user, body }) => accounts.badges(user, body),
     "GET /api/wallet": ({ user }) => accounts.wallet(user),
     "GET /api/history": ({ user }) => accounts.history(user),
-    "GET /api/cash": async ({ user }) => { await cash.lookFor(user); return ({ ...cash.show(user), open: cash.brief(user).agreed ? arena.openSeats(user) : [] }); },
+    "GET /api/cash": async ({ user, country }) => { await cash.lookFor(user); return ({ ...cash.show(user), serves: cash.serves(country), open: cash.brief(user).agreed ? arena.openSeats(user) : [] }); },
     "POST /api/cash/unlock": ({ user, body, address }) => {
       limits.check(`code ${address}`, 10, 15 * MINUTE);
       limits.check(`code #${user}`, 10, 15 * MINUTE);
@@ -166,12 +168,12 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     return new Response(body, { headers: { ...headers, "Content-Type": "application/x-ndjson", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" } });
   }
 
-  async function answer(request, from, headers) {
+  async function answer(request, from, country, headers) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...headers, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "600" } });
     const address = network(from);
     limits.check(`any ${address}`, 1200, MINUTE);
     const url = new URL(request.url), route = `${request.method} ${url.pathname}`;
-    const asked = { address, url, token: request.headers.get("authorization")?.match(/^Bearer ([\w-]{43})$/)?.[1] };
+    const asked = { address, url, country, token: request.headers.get("authorization")?.match(/^Bearer ([\w-]{43})$/)?.[1] };
     let work = Object.hasOwn(open, route) ? open[route] : null;
     if (!work && route !== HEARS) {
       if (route !== "GET /api/stream" && !Object.hasOwn(closed, route)) throw new Problem("There's nothing here.", 404);
@@ -183,6 +185,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
         return stream(asked, headers);
       }
       if (!opened && EVALUATING.has(route)) throw new Problem("Evaluations aren't open yet.", 403);
+      if ((PAYING.has(route) || EVALUATING.has(route)) && !cash.serves(country)) throw new Problem("Paid evaluations aren't available in your country yet.", 451);
       work = closed[route];
     }
     // Signed on the exact text, so that one is kept as it came.
@@ -199,11 +202,12 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     // Whether anyone is here or anything is running.
     get busy() { return streams.size > 0 || arena.matches.size > 0; },
     step() { arena.step(); cash.step(); },
-    // from: the internet address it came from, for the limits.
-    async handle(request, from) {
+    // from: the internet address it came from, for the limits. country: two letters,
+    // if the host knows. Never take it from the visitor.
+    async handle(request, from, country = null) {
       const headers = { "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", Vary: "Origin" }, origin = request.headers.get("origin");
       if (origins.includes(origin)) headers["Access-Control-Allow-Origin"] = origin;
-      try { return await answer(request, from, headers); } catch (error) {
+      try { return await answer(request, from, country, headers); } catch (error) {
         const ours = !(error instanceof Problem);
         if (ours) console.error(error);
         return Response.json({ error: ours ? "Something went wrong on our side." : error.message }, { status: ours ? 500 : error.status, headers });

@@ -82,6 +82,13 @@ const SCHEMA = `
     wallet TEXT,
     tx TEXT
   ) STRICT;
+  -- Whether the cash in here is test or real. It can never change.
+  CREATE TABLE IF NOT EXISTS cash_kind (
+    only_one INTEGER PRIMARY KEY CHECK (only_one = 1),
+    kind TEXT NOT NULL CHECK (kind IN ('test', 'live'))
+  ) STRICT;
+  CREATE TRIGGER IF NOT EXISTS keep_cash_kind BEFORE UPDATE ON cash_kind BEGIN SELECT RAISE(ABORT, 'test money never turns into real money'); END;
+  CREATE TRIGGER IF NOT EXISTS keep_cash_mark BEFORE DELETE ON cash_kind BEGIN SELECT RAISE(ABORT, 'test money never turns into real money'); END;
   -- Testers let in from a country the site is closed in (see access.js).
   CREATE TABLE IF NOT EXISTS access (
     token TEXT PRIMARY KEY,
@@ -142,6 +149,13 @@ export class Store {
   // All of it happens, or none of it. work must not wait for anything.
   together(work) { return this.db.together(work); }
 
+  // Marks what the cash in this database is, and refuses the other kind for good.
+  cashIs(kind) {
+    const used = this.get("SELECT (SELECT count(*) FROM payments) + (SELECT count(*) FROM fund) + (SELECT count(*) FROM transfers WHERE money = 'cash') AS n").n;
+    this.run("INSERT OR IGNORE INTO cash_kind (only_one, kind) VALUES (1, ?)", used ? "test" : kind);
+    const is = this.get("SELECT kind FROM cash_kind").kind;
+    if (is !== kind) throw new Error(`This database has ${is} money in it, so it can't be used for ${kind} money. Start a new one.`);
+  }
   balance(user, money = "demo") { return this.get(`SELECT ${PURSE[money]} AS has FROM users WHERE id = ?`, user).has; }
 
   // Call inside together().
@@ -154,7 +168,7 @@ export class Store {
     this.run("INSERT INTO transfers (from_user, to_user, amount, money, kind, match_id, payment_id, made) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", from, to, amount, money, kind, match, payment, Date.now());
   }
   static NO_FUND = "The reward for this one can't be set aside right now, so it can't start. Nobody was charged.";
-  static short(money) { return money === "cash" ? "You don't have enough test money." : "You don't have enough demo credits."; }
+  static short(money) { return money === "cash" ? "You don't have enough money in your balance." : "You don't have enough demo credits."; }
 
   // Checks every balance against the transfers. Returns what doesn't add up.
   audit() {

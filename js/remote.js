@@ -115,8 +115,8 @@ const Remote = {
     const test = this.fromCheckout();
     if (test) { this.test(test); return; }
     const code = location.hash.match(/^#friend=([a-z0-9]{6,40})$/)?.[1];
-    if (code) this.visit(code);
-    else if (location.hash === "#larger") Larger.open();
+    if (code && !Online.live) this.visit(code);
+    else if (location.hash === "#larger" && !Online.live) Larger.open();
     else showOnly("lobby");
   },
   // An evaluation chosen in the private checkout (js/checkout.js), once.
@@ -173,8 +173,8 @@ const Remote = {
     else this.buy(terms, mode === "people");
   },
   waiting({ most: fee, size, market, money: kind }) {
-    const test = kind === "cash";
-    const bots = test ? null : el("button", { type: "button", class: "button", onclick: async () => { if (await this.quit()) this.buy({ fee, size }, false); } }, "Use practice bots instead");
+    const test = kind === "cash" && !Online.live;
+    const bots = test || Online.live ? null : el("button", { type: "button", class: "button", onclick: async () => { if (await this.quit()) this.buy({ fee, size }, false); } }, "Use practice bots instead");
     this.say(size > 2 ? `Looking for ${size - 1} traders` : "Looking for a trader", [
       el("p", { role: "status" }, `Waiting for ${size > 2 ? `${size - 1} other people who want` : "someone else who wants"} a ${money(fee)} evaluation on ${MARKETS[market].label}. It starts as soon as they're here, and your ${money(fee)} ${test ? "test " : ""}fee is taken then. Keep this page open.`),
       bots,
@@ -337,7 +337,7 @@ const Remote = {
     try { past = (await Online.ask("history")).find((m) => m.id === id); } catch { /* the Wallet page has it */ }
     if (match || this.place.kind !== "none") return;
     this.say("Your evaluation has ended", [el("p", { role: "status" }, past
-      ? `${{ Won: "You passed", Lost: "You didn't pass", Tied: "You tied" }[past.result]} the ${money(past.fee)} evaluation, with a result of ${money(past.mine, true)}. ${past.change + past.fee > 0 ? `${money(past.change + past.fee)} is in your ${past.money === "cash" ? "test balance" : "wallet"}.` : ""}`
+      ? `${{ Won: "You passed", Lost: "You didn't pass", Tied: "You tied" }[past.result]} the ${money(past.fee)} evaluation, with a result of ${money(past.mine, true)}. ${past.change + past.fee > 0 ? `${money(past.change + past.fee)} is in your ${past.money === "cash" && !Online.live ? "test balance" : "wallet"}.` : ""}`
       : "It finished while this page was away, was left in another tab, or was called off with your fee returned."),
     el("a", { class: "button", href: "wallet.html" }, "See it in your wallet")], "Choose an evaluation", () => openRoom(""));
   },

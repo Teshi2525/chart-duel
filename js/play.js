@@ -34,7 +34,7 @@ function fillTerms(box, fee, size = 2) {
   for (const spot of box.querySelectorAll("[data-rule]")) spot.textContent = words[spot.dataset.rule];
 }
 // Whether you want real people, which needs a server, or practice bots.
-const withPeople = () => Online.on && new FormData($("lobby-form")).get("with") === "people";
+const withPeople = () => Online.live || Online.on && new FormData($("lobby-form")).get("with") === "people";
 const groupSize = () => Number(new FormData($("lobby-form")).get("size"));
 // What the chosen evaluation costs and takes, before anyone buys it.
 function showTerms() {
@@ -92,7 +92,7 @@ function showRivals() {
   const { rating } = Wallet.read().stats, size = groupSize();
   others = [rival, ...RIVALS.filter((r) => r !== rival).sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating))].slice(0, size - 1);
   if (withPeople()) {
-    $("rival-line").textContent = `You'll be compared with ${size > 2 ? `${size - 1} other people` : "another person"} on the same live market. Your rating is ${rating}. The fee is only taken when ${size > 2 ? "everyone is" : "they're"} here, and the credits are pretend.`;
+    $("rival-line").textContent = `You'll be compared with ${size > 2 ? `${size - 1} other people` : "another person"} on the same live market. Your rating is ${rating}. The fee is only taken when ${size > 2 ? "everyone is" : "they're"} here${Online.live ? "" : ", and the credits are pretend"}.`;
     return;
   }
   if (size > 2) {
@@ -104,7 +104,13 @@ function showRivals() {
 meetRival();
 $("sizes").addEventListener("change", () => { showTerms(); showRivals(); });
 $("with").addEventListener("change", () => { showTerms(); showRivals(); });
-addEventListener("account", showRivals);
+// With real money there's only one way in: against other people who are waiting.
+function showWays() {
+  $("with").hidden = $("invite").hidden = Online.live;
+  document.querySelector('#fees [href="#larger"]').hidden = Online.live;
+}
+showWays();
+addEventListener("account", () => { showWays(); showTerms(); showRivals(); });
 restKoi();
 
 const setups = Presets.all();
@@ -159,7 +165,7 @@ function start({ fee = 0, size = 2, high = false, free = false, friends = null, 
   const market = free ? new Market(seed) : Live.markets[marketId];
   match = {
     market, marketId, fee, high, free, size, seed, friend: !!friends, me: new Trader(terms), starts, ends,
-    online: !!online, id: online?.id, mode: online?.mode, test: online?.money === "cash", // paid for with test money
+    online: !!online, id: online?.id, mode: online?.mode, test: online?.money === "cash" && !Online.live, // paid for with test money
     rivals: free ? [] : online ? Remote.rivals(online.traders) : lineUp({ size, high, friends, seed, terms, market, saved, clock: { starts, seconds: timing.seconds } }),
     last: online?.you.price ?? market.price, // the last live price inside the evaluation
     get price() { return free ? market.price : this.last; },
@@ -191,7 +197,7 @@ function start({ fee = 0, size = 2, high = false, free = false, friends = null, 
   $("bot-score").hidden = $("goals").hidden = free;
   $("leave").textContent = free ? "Exit" : "Leave";
   $("chart-name").textContent = free ? "Mystery NQ chart" : `${market.label}, live`;
-  $("chart-badge").textContent = free ? "No timer" : `${money(fee)} evaluation${size > 2 ? `, ${size} traders` : ""}, ${match.test ? "test money" : "demo credits"}`;
+  $("chart-badge").textContent = free ? "No timer" : `${money(fee)} evaluation${size > 2 ? `, ${size} traders` : ""}, ${match.test ? "test money" : Online.live ? "paid" : "demo credits"}`;
   $("quantity").value = clampQuantity(Layout.data.quantity);
   if (saved) replay(market.minutes.filter((bar) => bar.time + 60 > saved.seen));
   updatePosition();
@@ -635,7 +641,7 @@ function showResult({ result, left, broke, terms, mine, theirs, rules, met, top,
     else if (!afford) location.href = test ? "checkout.html" : "wallet.html";
     else if (friend) openRoom("");
     else enter({ fee, size });
-  } }, short ? (test ? "Add test money" : "Add demo credits") : friend && left ? "Choose an evaluation" : "New evaluation");
+  } }, short ? (test ? "Add test money" : Online.live ? "Add money" : "Add demo credits") : friend && left ? "Choose an evaluation" : "New evaluation");
   if (!high && afford && !(friend && left)) again.append(el("small", {}, `${money(fee)} ${test ? "test " : ""}fee, ${money(terms.reward)} to your ${purse} if you pass`));
   const content = el("div", {}, score, report, everyone, record, earned?.box, el("div", { class: "finish-go" }, again, el("p", { class: "line small", id: "friend-news", role: "status" }), el("div", { class: "ways" },
     high ? null : el("button", { type: "button", onclick: () => { if (test) { location.href = "checkout.html"; return; } Friend.end(); closeFinish(); openRoom(""); } }, "Change the evaluation"),

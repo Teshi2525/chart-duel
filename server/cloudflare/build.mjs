@@ -15,9 +15,9 @@ for (const folder of ["css", "js"]) cpSync(join(root, folder), join(site, folder
 mkdirSync(join(site, "art"));
 for (const name of readdirSync(join(root, "art"))) if (name.endsWith(".webp") && wanted(name)) cpSync(join(root, "art", name), join(site, "art", name));
 
-// The test checkout only goes along while it's switched on, or with CHECKOUT=yes to
+// The private test page only goes along while it's switched on, or with CHECKOUT=yes to
 // try it on your own computer. The server there goes by .dev.vars instead.
-if (process.env.CHECKOUT !== "yes" && /"CASH_MODE": "off"/.test(readFileSync(join(here, "wrangler.jsonc"), "utf8"))) for (const name of ["checkout.html", "js/checkout.js"]) rmSync(join(site, name));
+if (process.env.CHECKOUT !== "yes" && !/"CASH_MODE": "test"/.test(readFileSync(join(here, "wrangler.jsonc"), "utf8"))) rmSync(join(site, "checkout.html"));
 
 writeFileSync(join(here, "website.js"), asModule());
 

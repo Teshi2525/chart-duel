@@ -1,18 +1,28 @@
-// The private checkout: adding, taking out and using TEST money, and the owner's
-// books. The server (server/cash.js) decides everything. Payments open on Request
-// Network's own page, on a practice network where coins are free and worth nothing.
-// Keep the word "test" on every button that seems to move money, and never ask for
-// an address, a card or a key here. Withdrawals go back to the wallet that paid.
+// Adding and taking out money, and the owner's books. Two pages use it: the
+// customers' wallet.html, for real money once that's switched on, and the private
+// checkout.html, for TEST money on a practice network where coins are free and worth
+// nothing. The server (server/cash.js) decides everything, and says which it is.
+// Payments open on Request Network's own page. With test money, keep the word "test"
+// on every button that seems to move money. Never ask for an address, a card or a key
+// here. Withdrawals go back to the wallet that paid.
 const Checkout = {
   box: document.getElementById("checkout"),
   data: null, // what the server last said
   books: null, // the same for the owner's part
   pick: { fee: 20, size: 2, market: "nas" },
-  KINDS: { deposit: "Test money added", withdraw: "Taken out", returned: "Withdrawal refused, returned", fee: "Evaluation fee", reward: "Reward", refund: "Fee returned" },
+  customers: document.body.dataset.page === "wallet",
+  get live() { return this.data?.mode === "live"; },
+  // "test " with test money, and nothing with real money.
+  get test() { return this.live ? "" : "test "; },
+  KINDS: { deposit: "Added", withdraw: "Taken out", returned: "Withdrawal refused, returned", fee: "Evaluation fee", reward: "Reward", refund: "Fee returned" },
 
   async open() {
+    if (this.customers && !OPEN) return; // the page says that it isn't open yet
+    this.box.hidden = false;
+    document.getElementById("wallet-closed")?.remove();
+    document.getElementById("wallet-title")?.removeAttribute("hidden");
     if (!Online.on) { this.say("This section needs our server, which isn't switched on for this copy of the site."); return; }
-    if (!Online.account) { this.say("Log in first. This section is private.", el("a", { class: "button red", href: "play.html" }, "Log in")); return; }
+    if (!Online.account) { this.say(this.customers ? "Log in to see your wallet." : "Log in first. This section is private.", el("a", { class: "button red", href: "play.html" }, "Log in")); return; }
     try {
       await this.load();
       this.show();
@@ -23,15 +33,15 @@ const Checkout = {
     this.books = this.data.owner ? await Online.ask("cash/books") : null;
   },
   take(data) {
-    this.data = { open: this.data?.open ?? [], ...data };
+    this.data = { open: this.data?.open ?? [], serves: this.data?.serves ?? true, ...data };
     const { mode, inside, agreed = false, balance = 0 } = data;
     Online.take({ cash: { mode, inside, agreed, balance } });
   },
   say(text, ...more) { this.box.replaceChildren(el("p", { role: "status" }, text), ...more); },
   show() {
     const { mode, inside, agreed } = this.data;
-    if (mode === "off") { this.say("This section is switched off."); return; }
-    this.box.replaceChildren(...(!inside ? [this.locked()] : !agreed ? [this.rules()] : this.all()));
+    if (mode === "off" || this.customers !== this.live) { this.say(this.customers ? "The wallet isn't open yet. There's nothing to pay." : "This section is switched off."); return; }
+    this.box.replaceChildren(...(!inside || (this.live && !this.data.owner && location.hash === "#owner") ? [this.locked()] : !agreed ? [this.rules()] : this.all()));
     this.watch();
   },
 
@@ -76,7 +86,7 @@ const Checkout = {
       const before = this.state();
       if (!document.hidden) try { await this.load(); } catch { /* tried again below */ }
       // Left alone if nothing changed, so a half-filled form isn't lost.
-      if (this.state() !== before) { this.show(); this.news("A test payment has gone through."); } else this.watch();
+      if (this.state() !== before) { this.show(); this.news(`A ${this.test}payment has gone through.`); } else this.watch();
     }, 6000);
   },
   state() { return JSON.stringify([this.data?.balance, this.data?.payments?.map((p) => p.id), this.books?.requests.map((q) => q.id)]); },
@@ -84,13 +94,25 @@ const Checkout = {
   // ---------- Getting in ----------
 
   locked() {
-    return this.form("This section is private", [
-      el("p", {}, "It's for the people testing it. Enter the code you were given."),
+    return this.form(this.live ? "For the owner" : "This section is private", [
+      el("p", {}, this.live ? "Enter the owner's code to see the books and send withdrawals." : "It's for the people testing it. Enter the code you were given."),
       el("label", {}, "Code", el("input", { type: "password", name: "code", required: true, autocomplete: "off" })),
-    ], "Open", (form) => this.send("unlock", { code: form.get("code") }));
+    ], "Open", async (form) => { await this.send("unlock", { code: form.get("code") }); if (this.live) { history.replaceState(null, "", location.pathname); this.show(); } });
   },
   rules() {
     const tick = (name, text) => el("label", { class: "tick" }, el("input", { type: "checkbox", name, required: true }), el("span", {}, text));
+    if (this.live) {
+      if (!this.data.serves) return el("section", { class: "panel checkout-form" }, el("h2", {}, "Not in your country yet"), el("p", {}, "Paid evaluations aren't available where you are. The practice chart is free everywhere the site is open."));
+      return this.form("Before you add money", [
+        el("ul", {},
+          el("li", {}, "This is real money. An evaluation costs its fee, and the fee isn't returned if you don't pass or if you leave early. Most people don't pass."),
+          el("li", {}, "We pay rewards from a fund of our own, never from another trader's fee."),
+          el("li", {}, `You pay in ${this.data.coin} on ${this.data.network}, on Request Network's own page, from a crypto wallet that you control. Payments like these can't be reversed.`),
+          el("li", {}, "Withdrawals go back to the wallet you last paid from. We send each one by hand, so it isn't instant."),
+          el("li", {}, "Only add what you can afford to spend. ", el("a", { href: "rules.html" }, "Read how to pass"), " and ", el("a", { href: "terms.html" }, "the terms"), " first.")),
+        tick("adult", "I'm 18 or older"), tick("rules", "I've read this, and I agree to the terms"),
+      ], "Open my wallet", (form) => this.send("agree", { adult: form.has("adult"), rules: form.has("rules") }));
+    }
     return this.form("Read this once", [
       el("ul", {},
         el("li", {}, "All the money here is test money. Its coins come free from a practice network called Sepolia, and are worth nothing."),
@@ -105,23 +127,31 @@ const Checkout = {
   // ---------- The checkout ----------
 
   all() {
-    const { balance, held, owner, least, left, log, ready, coin, wallet } = this.data;
+    const { balance, held, owner, least, left, log, ready, coin, network, wallet, serves } = this.data, { test, live } = this;
     const news = el("p", { id: "checkout-news", class: "message", role: "status" });
+    const panel = (title, text) => el("section", { class: "panel checkout-form" }, el("h2", {}, title), el("p", {}, text));
     return [
-      el("dl", { class: "test-balance" }, ...[["Test balance", balance], ["In evaluations", held]].map(([name, amount]) => el("div", {}, el("dt", {}, name), el("dd", {}, money(amount))))),
+      el("dl", { class: "test-balance" }, ...[[live ? "Your balance" : "Test balance", balance], ["In evaluations", held]].map(([name, amount]) => el("div", {}, el("dt", {}, name), el("dd", {}, money(amount))))),
       news,
       ...this.waiting(),
       el("div", { class: "checkout-pair" },
-        ready ? this.form("Add test money", [this.amount(least), el("p", { class: "muted" }, `You pay in ${coin} on the Sepolia practice network. ${left >= least ? `You can add ${money(left)} more today.` : "You've reached today's limit."}`)], "Make a test payment page",
-          (form) => this.send("deposit", { amount: Number(form.get("amount")) }, "Your test payment page is ready. Open it below."))
-          : el("section", { class: "panel checkout-form" }, el("h2", {}, "Add test money"), el("p", {}, "Request Network isn't set up yet, so nothing can be added.")),
-        wallet ? this.form("Take out test money", [this.amount(least), el("p", { class: "muted" }, `It goes back to the wallet you last paid from, ${this.short(wallet)}.`), el("label", {}, "Your DualTrading password", el("input", { type: "password", name: "password", required: true, autocomplete: "current-password" }))], "Ask for a test withdrawal",
-          (form) => this.send("withdraw", { amount: Number(form.get("amount")), password: form.get("password") }, "The owner will send it from their wallet."), "")
-          : el("section", { class: "panel checkout-form" }, el("h2", {}, "Take out test money"), el("p", {}, "Withdrawals go back to the wallet you paid from. Add some first."))),
-      this.evaluations(),
+        !serves ? panel("Add money", "Adding money isn't available where you are. You can still take yours out.")
+          : ready ? this.form(`Add ${test}money`, [this.amount(least), el("p", { class: "muted" }, `You pay in ${coin} on ${network}. ${left >= least ? `You can add ${money(left)} more today.` : "You've reached today's limit."}`)], `Make a ${test}payment page`,
+            (form) => this.send("deposit", { amount: Number(form.get("amount")) }, `Your ${test}payment page is ready. Open it below.`))
+            : panel(`Add ${test}money`, "Request Network isn't set up yet, so nothing can be added."),
+        wallet ? this.form(`Take out ${test}money`, [this.amount(least), el("p", { class: "muted" }, `It goes back to the wallet you last paid from, ${this.short(wallet)}.`), el("label", {}, "Your DualTrading password", el("input", { type: "password", name: "password", required: true, autocomplete: "current-password" }))], `Ask for a ${test}withdrawal`,
+          (form) => this.send("withdraw", { amount: Number(form.get("amount")), password: form.get("password") }, live ? "We'll send it to your wallet, and check it by hand first." : "The owner will send it from their wallet."), "")
+          : panel(`Take out ${test}money`, "Withdrawals go back to the wallet you paid from. Add some first.")),
+      live ? el("p", { class: "button-row" }, el("a", { class: "button red big", href: "play.html" }, "Choose an evaluation"), el("a", { class: "button secondary", href: "rules.html" }, "How to pass")) : this.evaluations(),
       el("section", {}, el("h2", {}, "What has moved"), this.table(["Amount", "What", "When"], log.map((m) => [money(m.amount, true), this.KINDS[m.kind] ?? m.kind, this.when(m.made)]), "Nothing yet.")),
+      ...(live ? [this.seller()] : []),
       ...(owner && this.books ? [this.owner()] : []),
     ];
+  },
+  // Who customers are paying, and how to reach them.
+  seller() {
+    const { name, address, email, phone } = this.data.seller;
+    return el("section", {}, el("h2", {}, "Who you're paying"), el("p", {}, `${name}, ${address}`), el("p", {}, el("a", { href: `mailto:${email}` }, email), `, ${phone}`));
   },
   when: (time) => new Date(time).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }),
   table(heads, rows, none) {
@@ -132,9 +162,9 @@ const Checkout = {
   // Payments that haven't finished.
   waiting() {
     return this.data.payments.map(({ id, way, amount, coin, url, wallet }) => el("div", { class: "panel checkout-wait" },
-      el("p", {}, el("strong", {}, way === "in" ? `Test payment of ${money(amount)} in ${coin}` : `Test withdrawal of ${money(amount)} in ${coin}`),
-        way === "in" ? " It's added here by itself once Request Network says it's paid. That can take a minute or two." : ` Waiting for the owner to send it${wallet ? ` to ${this.short(wallet)}` : ""}.`),
-      way === "in" ? el("div", { class: "button-row" }, this.page(url, "Open the test payment page"), this.button("Cancel", "cancel", { id }, "Test payment cancelled. Don't pay its page now.")) : null));
+      el("p", {}, el("strong", {}, `${this.live ? "" : "Test "}${way === "in" ? "payment" : "withdrawal"} of ${money(amount)} in ${coin}`.replace(/^./, (c) => c.toUpperCase())),
+        way === "in" ? " It's added here by itself once Request Network says it's paid. That can take a minute or two." : ` Waiting for ${this.live ? "us" : "the owner"} to send it${wallet ? ` to ${this.short(wallet)}` : ""}.`),
+      way === "in" ? el("div", { class: "button-row" }, this.page(url, `Open the ${this.test}payment page`), this.button("Cancel", "cancel", { id }, "Payment cancelled. Don't pay its page now.")) : null));
   },
 
   // ---------- Evaluations with test money ----------
@@ -172,9 +202,9 @@ const Checkout = {
       event.preventDefault();
       const go = event.target.querySelector("button"), amount = Number(new FormData(event.target).get("amount"));
       go.disabled = true;
-      try { this.books = await Online.ask("cash/fill", { amount }); this.show(); this.news(`${money(amount)} in test money is in the reward fund.`); } catch (error) { go.disabled = false; this.news(error.message); }
+      try { this.books = await Online.ask("cash/fill", { amount }); this.show(); this.news(`${money(amount)} ${this.live ? "" : "in test money "}is in the reward fund.`); } catch (error) { go.disabled = false; this.news(error.message); }
       document.getElementById("checkout-news")?.scrollIntoView({ block: "center" });
-    } }, this.amount(this.data.least), el("button", { class: "button" }, "Put test money in the fund"));
+    } }, this.amount(this.data.least), el("button", { class: "button" }, this.live ? "Record money put in the fund" : "Put test money in the fund"));
   },
   owner() {
     const { books: b } = this;
@@ -186,25 +216,26 @@ const Checkout = {
       const go = event.target;
       if (q.url && !go.dataset.sure) { go.dataset.sure = "yes"; go.textContent = "Refuse, and never sign its page"; return; }
       go.disabled = true;
-      try { this.books = await Online.ask("cash/refuse", { id: q.id }); await this.load(); this.show(); this.news("Refused. The test money went back to their balance."); } catch (error) { go.disabled = false; this.news(error.message); }
+      try { this.books = await Online.ask("cash/refuse", { id: q.id }); await this.load(); this.show(); this.news(`Refused. The ${this.test}money went back to their balance.`); } catch (error) { go.disabled = false; this.news(error.message); }
     } }, "Refuse");
     const { setUp } = b;
     return el("section", { class: "panel checkout-form checkout-owner" }, el("h2", {}, "For the owner"), el("p", { class: "muted" }, "Only you see this part."),
       el("h3", {}, "Request Network"),
-      el("p", {}, setUp.ready ? `Ready. Customers pay ${setUp.coin} into your wallet, ${this.short(setUp.wallet)}, on the Sepolia practice network.` : "Not set up yet. It needs RN_CLIENT_ID and RN_DESTINATION."),
+      el("p", {}, setUp.ready ? `Ready. Customers pay ${setUp.coin} into your wallet, ${this.short(setUp.wallet)}, on ${this.data.network}.` : "Not set up yet. It needs RN_CLIENT_ID and RN_DESTINATION."),
       setUp.ready && !setUp.messages ? el("p", { class: "muted" }, "Its messages aren't set up (RN_WEBHOOK_SECRET). Payments still arrive, but can take a minute longer to show.") : null,
       el("h3", {}, "Withdrawals to handle"),
       ...(b.requests.length ? b.requests.map((q) => el("div", { class: "checkout-seat" }, el("p", {}, `${q.name} asked for ${money(q.amount)} in ${q.coin}, ${this.when(q.made)}.${q.wallet ? ` It goes to ${this.short(q.wallet)}.` : " There's no wallet for it, so it can only be refused."}`),
         el("div", { class: "button-row" }, q.url ? this.page(q.url, "Open the page to sign") : q.wallet ? pay(q) : null, refuse(q)))) : [el("p", { class: "muted" }, "None.")]),
       el("h3", {}, "The reward fund"),
       el("p", {}, `${money(b.fund)} is free. Another ${money(b.aside)} is set aside for evaluations being traded now.`),
+      this.live ? el("p", { class: "muted" }, "Only record money that's really in your wallet. Together it has to hold this fund and everyone's balances.") : null,
       el("p", { class: "muted" }, `The firm pays rewards from this. Fees never go into it. Each evaluation sets aside its reward before it starts, and can't start without it. The biggest, ${money(this.data.mostFee)} with ${Math.max(...GROUPS)} traders, needs ${money(evaluationFor(this.data.mostFee, Math.max(...GROUPS)).shared)}.`),
       this.fill(),
       el("h3", {}, "The books"),
       this.table(["Reward fund", "Amount"], [["Put in by you", b.filled], ["Paid in rewards", b.rewards], ["Set aside now", b.aside], ["Free", b.fund]].map(([name, n]) => [name, money(n)])),
       this.table(["Everything else", "Amount"], [["Added by people", b.added], ["In people's balances", b.balances], ["Fees for evaluations being traded", b.held], [`Fees the firm has earned, from ${b.evaluations} ${b.evaluations === 1 ? "evaluation" : "evaluations"}`, b.fees], ["Waiting to be sent", b.leaving], ["Sent out", b.out]].map(([name, n]) => [name, money(n)])),
       el("p", { class: b.off || b.wrong ? "error" : "message" }, b.off || b.wrong ? `The books are off by ${money(b.off)}. Stop and find out why.` : "Everything adds up."),
-      el("h3", {}, "People in this section"), this.table(["Name", "Test balance"], b.people.map((p) => [p.name, money(p.balance)]), "Nobody yet."));
+      el("h3", {}, "People in this section"), this.table(["Name", "Balance"], b.people.map((p) => [p.name, money(p.balance)]), "Nobody yet."));
   },
 };
 // Logging in or out in another tab.

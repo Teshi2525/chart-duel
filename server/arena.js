@@ -64,6 +64,10 @@ export class Arena {
 
   // ---------- Starting ----------
 
+  // With real money there's only one way in: waiting for other people.
+  get live() { return this.cash.live; }
+  onlyPeople() { if (this.live) throw new Problem("Evaluations are only against other traders who are waiting, for now.", 403); }
+
   person(user) { return this.store.get("SELECT id, name, rating, balance, cash FROM users WHERE id = ?", user); }
   has(user, money = "demo") { return this.store.balance(user, money); }
   free(user) { if (this.places.has(user)) throw new Problem("You're already in an evaluation or waiting for one.", 409); }
@@ -85,6 +89,7 @@ export class Arena {
 
   // Against practice bots, straight away.
   practice(user, { fee, size = 2, market = "nas", bots = null }) {
+    this.onlyPeople();
     this.free(user);
     const larger = Number.isInteger(fee) && fee >= HIGH_FROM && fee <= HIGHEST && size === 2;
     if (!larger) this.fixedFee(fee);
@@ -97,9 +102,9 @@ export class Arena {
   // Waits for other people. Up to $100 everyone has chosen the exact fee. Above
   // it, most and least are the sizes they'd take. money is "cash" for the private
   // section, where it's only ever between people who are in there.
-  wait(user, { fee, size = 2, most = fee, least = most, market = "nas", money = "demo" }) {
+  wait(user, { fee, size = 2, most = fee, least = most, market = "nas", money = this.live ? "cash" : "demo" }) {
     this.free(user);
-    if (!["demo", "cash"].includes(money)) throw new Problem("Choose demo or cash.");
+    if (!(this.live ? ["cash"] : ["demo", "cash"]).includes(money)) throw new Problem(this.live ? "Evaluations are paid from your balance." : "Choose demo or cash.");
     if (money === "cash") {
       this.cash.use(user);
       if (most > CASH.MOST_FEE) throw new Problem(`Evaluations here go up to $${CASH.MOST_FEE}.`);
@@ -177,6 +182,7 @@ export class Arena {
   // ---------- Friends ----------
 
   openRoom(user, { fee, size = 2, market = "nas" }) {
+    this.onlyPeople();
     this.free(user);
     this.afford(user, this.fixedFee(fee));
     const code = [...randomBytes(12)].map((n) => "abcdefghjkmnpqrstuvwxyz234567890"[n % 32]).join("");
@@ -248,7 +254,7 @@ export class Arena {
     if (poor.length) {
       if (users.length === 1) this.afford(users[0], fee);
       for (const id of users) this.tellPlace(id);
-      throw new Problem(`Someone no longer had enough ${money === "cash" ? "test money" : "demo credits"}. Nobody was charged.`, 409);
+      throw new Problem(`Someone no longer had enough ${money === "cash" ? "money" : "demo credits"}. Nobody was charged.`, 409);
     }
     const aside = money === "cash" ? this.aside(fee, size, market) : 0;
     if (aside && this.store.fund() < aside) {
