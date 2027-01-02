@@ -10,6 +10,7 @@ import { CASH, Cash } from "./cash.js";
 import { openFile } from "./file.js";
 import { start } from "./main.js";
 import { Match } from "./match.js";
+import * as moonpay from "./moonpay.js";
 import { Bot, FEES, GROUPS, LiveMarket, RIVALS, Trader, evaluationFor, timingFor } from "./rules.js";
 import { FIRM, Store } from "./store.js";
 
@@ -690,6 +691,49 @@ describe("the private section", () => {
     arena.fail(arena.places.get(a).match, new Error("test"));
     assert.deepEqual([held(a), held(b), books().off, books().held], [50, 50, 0, 0]);
     assert.deepEqual(store.audit(), []);
+  });
+  test("MoonPay rehearsal: a deposit counts once, less their fee", () => {
+    const { cash, users: [a, b], held, books, store } = inside(2, 0);
+    const { heard, balance } = cash.rehearse(a, { amount: 20, coin: "SOL", happens: "arrives" });
+    assert.deepEqual([heard, balance, held(b)], [[{ did: "added", amount: 19.6 }], 19.6, 0]);
+    assert.deepEqual(cash.rehearse(a, { amount: 10, coin: "BTC", happens: "twice" }).heard, [{ did: "added", amount: 9.8 }, { did: "repeat" }]);
+    for (const [happens, did] of [["fake", "refused"], ["small", "small"], ["review", "review"]]) assert.deepEqual(cash.rehearse(a, { amount: 20, coin: "ETH", happens }).heard, [{ did }]);
+    assert.deepEqual([held(a), books().added, books().off], [29.4, 29.4, 0]);
+    for (const happens of ["toString", "", null, 5, ["arrives"]]) refuses(() => cash.rehearse(a, { amount: 20, coin: "BTC", happens }), /should happen/);
+    refuses(() => cash.rehearse(a, { amount: 70.61, coin: "BTC", happens: "arrives" }), /70.6 more today/);
+    refuses(() => cash.rehearse(a, { amount: 1, coin: "BTC", happens: "arrives" }), /smallest/);
+    assert.deepEqual(store.audit(), []);
+  });
+  test("MoonPay rehearsal: messages that are changed, unsigned or make no sense add nothing", () => {
+    const { cash, users: [a, b], held, store } = inside(2, 0), event = "DEPOSIT_TX_CONFIRMED";
+    const real = moonpay.pretend(event, { user: a, cents: 2000, coin: "SOL" }, cash.secret), before = JSON.parse(real.text);
+    assert.equal(cash.hear(real.text.replace(`user-${a}`, `user-${b}`), real.signature).did, "refused");
+    for (const signature of [undefined, null, "", "0".repeat(64), real.signature.slice(1), real.signature.toUpperCase(), `${real.signature}00`]) assert.equal(cash.hear(real.text, signature).did, "refused", String(signature));
+    assert.equal(moonpay.genuine(real.text, moonpay.sign(real.text, ""), ""), false, "no secret means nothing is genuine");
+    // Signed properly, but not something to act on.
+    const say = (changes) => { const text = typeof changes === "string" ? changes : JSON.stringify({ ...before, ...changes }); return cash.hear(text, moonpay.sign(text, cash.secret)).did; };
+    for (const amount of ["-5", "1e9", "", "0", "9999", 19600000, null, "9".repeat(16)]) assert.equal(say({ amount }), "refused", String(amount));
+    for (const customerId of ["user-0", "user--1", "user-1 OR 1", "1", null, {}]) assert.equal(say({ customerId }), "refused", String(customerId));
+    for (const change of [{ symbol: "SOL" }, { decimals: 2 }, { mintAddress: "a fake USDC" }]) assert.equal(say({ currency: { ...before.currency, ...change } }), "refused");
+    assert.equal(say({ transactionObject: { meta: { transactionStatus: "FAILED" } } }), "refused");
+    for (const txIdempotencyKey of ["", null, "x".repeat(201)]) assert.equal(say({ txIdempotencyKey }), "refused");
+    for (const text of ["", "{", "null", "[]"]) assert.notEqual(say(text), "added", text);
+    for (const other of ["DEPOSIT_TX_SUBMITTED", "DEPOSIT_TX_ENRICHED", "constructor", "toString"]) assert.notEqual(say({ event: other }), "added", other);
+    assert.equal(say({ customerId: "user-99999" }), "unknown");
+    assert.deepEqual([held(a), held(b), store.all("SELECT * FROM payments").length], [0, 0, 0]);
+    // The real one still works after all that, and a part of a cent is left out.
+    assert.equal(cash.hear(real.text, real.signature).did, "added");
+    assert.equal(say({ txIdempotencyKey: "another", amount: "5019999" }), "added");
+    assert.equal(held(a), 24.61);
+    cash.mode = "off";
+    refuses(() => cash.hear(real.text, real.signature), /Only test money/);
+  });
+  test("MoonPay isn't connected to anything", async (t) => {
+    const s = await online({ cash: CODES }), token = (await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } })).body.token;
+    t.after(s.stop);
+    for (const path of ["/api/moonpay", "/api/cash/hear", "/api/webhook"]) assert.equal((await s.ask("POST", path, { token })).status, 404, path);
+    assert.equal((await s.ask("POST", "/api/cash/rehearse", { token, body: { amount: 20, coin: "BTC", happens: "arrives" } })).status, 403);
+    for (const file of ["moonpay.js", "cash.js"]) assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /fetch\(|WebSocket|process\.env/, file);
   });
   test("over the internet: the codes, the password and the limits", async (t) => {
     const s = await online({ cash: CODES });

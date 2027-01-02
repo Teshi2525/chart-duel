@@ -100,6 +100,7 @@ const Checkout = {
           (form) => this.send("deposit", { amount: Number(form.get("amount")), coin: form.get("coin") }, "Test payment started. It's waiting above.")),
         this.form("Take out test money", [this.amount(least), this.coins("coin"), el("label", {}, "Your DualTrading password", el("input", { type: "password", name: "password", required: true, autocomplete: "current-password" }))], "Ask for a test withdrawal",
           (form) => this.send("withdraw", { amount: Number(form.get("amount")), coin: form.get("coin"), password: form.get("password") }, "The owner will handle it. Nothing real is sent."), "")),
+      this.moonpay(least, left),
       this.evaluations(),
       el("section", {}, el("h2", {}, "What has moved"), this.table(["Amount", "What", "When"], log.map((m) => [money(m.amount, true), this.KINDS[m.kind] ?? m.kind, this.when(m.made)]), "Nothing yet.")),
       ...(owner && this.books ? [this.owner()] : []),
@@ -117,6 +118,33 @@ const Checkout = {
       el("p", {}, el("strong", {}, way === "in" ? `Test payment of ${money(amount)} in ${coin}` : `Test withdrawal of ${money(amount)} in ${coin}`),
         way === "in" ? " A payment company's page would open here. Press the button to stand in for paying." : " Waiting for the owner."),
       way === "in" ? el("div", { class: "button-row" }, this.button("Pretend it was paid", "pretend", { id }, `${money(amount)} in test money added.`, ""), this.button("Cancel", "cancel", { id }, "Test payment cancelled.")) : null));
+  },
+
+  // ---------- A rehearsal of MoonPay ----------
+
+  // What the server did with each pretend message, in words.
+  HEARD: {
+    added: ({ amount }) => `The message was genuine, so ${money(amount)} in test money was added. That's what's left after MoonPay's 2% fee.`,
+    repeat: () => "The same message came again, and was ignored. Nothing was added twice.",
+    refused: () => "The message wasn't signed by MoonPay, so it was refused. Nothing was added.",
+    small: () => "Too little was sent for MoonPay to pass on. Nothing is added until the rest arrives.",
+    review: () => "MoonPay is holding this deposit while they check it. Nothing is added.",
+  },
+  moonpay(least, left) {
+    const ways = { arrives: "It arrives", twice: "MoonPay tells us twice", fake: "Someone fakes the message", small: "Too little is sent", review: "MoonPay holds it for checks" };
+    return this.form("Rehearse a MoonPay deposit", [
+      el("p", {}, "MoonPay isn't connected. This plays out the messages it would send our server, so you can see what the server does with each one."),
+      this.amount(least), this.coins("coin"),
+      el("fieldset", {}, el("legend", {}, "What happens"), el("div", { class: "choices" }, ...Object.entries(ways).map(([id, text], i) => el("label", {}, el("input", { type: "radio", name: "happens", value: id, defaultChecked: !i }), text)))),
+      el("p", { class: "muted" }, left >= least ? `You can add ${money(left)} more today.` : "You've reached today's limit."),
+    ], "Run the test deposit", async (form) => {
+      const { heard, ...data } = await Online.ask("cash/rehearse", { amount: Number(form.get("amount")), coin: form.get("coin"), happens: form.get("happens") });
+      this.take(data);
+      try { await this.load(); } catch { /* it still worked, so show what we have */ }
+      this.show();
+      this.news(heard.map((h) => this.HEARD[h.did]?.(h) ?? "Nothing was added.").join(" "));
+      document.getElementById("checkout-news")?.scrollIntoView({ block: "center" });
+    });
   },
 
   // ---------- Evaluations with test money ----------

@@ -81,6 +81,7 @@ The whole repository has to be there, because the server reads the rules from `j
 - `main.js` and `file.js`: run it on an ordinary computer, with the database in a file
 - `cloudflare/`: run it on Cloudflare instead
 - `cash.js`: the private checkout, its codes, limits and books
+- `moonpay.js`: checks and reads MoonPay's messages. A rehearsal, not connected
 - `accounts.js`: names, passwords, staying logged in, and the demo wallet
 - `arena.js`: waiting for others, larger evaluations, invites, and starting and ending matches
 - `match.js`: one evaluation: its price, orders, stops, ending early and results
@@ -93,6 +94,18 @@ The whole repository has to be there, because the server reads the rules from `j
 `checkout.html` and `cash.js`, with test money only. Someone with `CASH_CODE` can add pretend money, use it in evaluations against others in there, and ask to take it out. The owner marks each withdrawal as sent or refused, and the books show where every cent is. They should always add up.
 
 It shows that the money side works before any real money is near it. `CASH_MODE` accepts `off` and `test`, and anything else keeps it off. Don't add a real mode before the steps below are done.
+
+### The MoonPay rehearsal
+
+The owner picked [MoonPay Commerce](https://dev.commerce.moonpay.com/docs/deposits.md) for deposits, if the steps below get done. The private checkout can play out the messages it sends: a deposit arriving, the same message twice, a faked one, too little sent, and one held for checks. `moonpay.js` reads them in MoonPay's own format and checks their signature, and `Cash.hear()` adds the money once.
+
+It isn't connected. There's no key, no wallet address and no web address for MoonPay to send to, and only test money moves. Still to do before it could be, after the steps below:
+
+- An address for their messages, and their `sharedToken` as a secret. Check the signature on the exact text that arrives
+- Ask MoonPay's own server about each deposit before adding it, and look for any we weren't told about, because their messages can go missing
+- A deposit address for each person, including what to do when MoonPay replaces one
+- Withdrawals, signed by hand from the owner's wallet, so that its key never comes near the server
+- The daily limit can't stop crypto that has already been sent, so decide what happens to it
 
 ## Real deposits and withdrawals
 
