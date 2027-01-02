@@ -13,6 +13,8 @@ const ALWAYS = ["/terms.html", "/privacy.html", "/cookies.html", "/rules.html", 
 const DAY = 24 * 3600 * 1000, STAY = { owner: 365 * DAY, visitor: 30 * DAY };
 const scrambled = (token) => createHash("sha256").update(token).digest("hex");
 
+// The review copy is private, so there everyone needs a code.
+export const PRIVATE = (path) => !["/blocked.html", "/api/access", "/api/health", "/api/request-network"].includes(path);
 export const shut = (country, path) => BLOCKED.includes(country) && !ALWAYS.includes(path);
 export const cookieFrom = (request) => request.headers.get("cookie")?.match(/(?:^|;\s*)dualtrading-access=([\w-]{43})(?:;|$)/)?.[1] ?? null;
 

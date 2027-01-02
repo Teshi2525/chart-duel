@@ -19,7 +19,12 @@ for (const name of readdirSync(join(root, "art"))) if (name.endsWith(".webp") &&
 // try it on your own computer. The server there goes by .dev.vars instead.
 if (process.env.CHECKOUT !== "yes" && !/"CASH_MODE": "test"/.test(readFileSync(join(here, "wrangler.jsonc"), "utf8"))) rmSync(join(site, "checkout.html"));
 
-writeFileSync(join(here, "website.js"), asModule());
+// COPY=review makes the private copy, where evaluations are open (wrangler.review.jsonc).
+const review = process.env.COPY === "review", CLOSED = "const OPEN = false;";
+const rules = asModule();
+if (review && !rules.includes(CLOSED)) throw new Error("build.mjs can't find OPEN in js/pass.js");
+writeFileSync(join(here, "website.js"), review ? rules.replace(CLOSED, "const OPEN = true;") : rules);
+const opened = review || !rules.includes(CLOSED);
 
 // Stops the build if the thing it changes isn't there any more.
 function change(name, before, after) {
@@ -33,14 +38,29 @@ const TICKDUEL = "https://teshi2525.github.io/chart-duel/tickduel/";
 change("js/site.js", 'href: "tickduel/"', `href: "${TICKDUEL}"`);
 change("index.html", 'href="tickduel/"', `href="${TICKDUEL}"`);
 change("index.html", /^.*js\/version\.js.*\n/m, "");
+if (review) {
+  change("js/pass.js", CLOSED, "const OPEN = true;");
+  change("blocked.html", "<title>Not available here", "<title>Private review copy");
+  change("blocked.html", "DualTrading isn't available in Malaysia", "This is a private review copy");
+  change("blocked.html", "We've paused the site there while we work through the local rules.", "It isn't open to customers. Enter the code you were given.");
+  change("blocked.html", /^.*(If you already have an account|Not in Malaysia\?).*\n/m, "");
+  for (const name of readdirSync(site)) if (name.endsWith(".html") && wanted(name)) {
+    change(name, "</head>", '  <meta name="robots" content="noindex">\n</head>');
+    change(name, "</body>", '  <p class="review-note">Private review copy. Practice coins only.</p>\n</body>');
+  }
+}
+if (opened) change("index.html", "Evaluations open soon. ", "");
 // The pages have wording for the copy without a server too, hidden on the screen.
 // Here it goes completely, so that nobody reads two answers to one question.
 for (const name of readdirSync(site)) {
-  if (!name.endsWith(".html")) continue;
-  const path = join(site, name), text = readFileSync(path, "utf8")
-    .replace(/^[ \t]*<(li|p|tr) class="(?:[\w-]+ )*offline-only">.*?<\/\1>\n/gm, "")
-    .replace(/<span class="offline-only">.*?<\/span>/g, "");
-  if (text.includes("offline-only")) throw new Error(`build.mjs left some offline-only wording in ${name}`);
+  if (!name.endsWith(".html") || !wanted(name)) continue;
+  const path = join(site, name);
+  let text = readFileSync(path, "utf8");
+  // And the same for before and after evaluations open.
+  for (const gone of ["offline-only", opened ? "soon-only" : "open-only"]) {
+    text = text.replace(new RegExp(`^[ \\t]*<(li|p|tr) class="(?:[\\w-]+ )*${gone}(?: [\\w-]+)*">.*?</\\1>\\n`, "gm"), "").replace(new RegExp(`<span class="${gone}">.*?</span>`, "g"), "");
+    if (text.includes(gone)) throw new Error(`build.mjs left some ${gone} wording in ${name}`);
+  }
   writeFileSync(path, text);
 }
 // Files with a ?v= code can be kept, because the code changes when they do.

@@ -10,6 +10,8 @@
 // balances or credits of any kind, on the pages or the server. It's here because
 // every page and the server load this file. See "Opening evaluations" in CLAUDE.md.
 const OPEN = false;
+// Pages have wording for both: soon-only before, and open-only after.
+if (typeof document !== "undefined") document.documentElement.classList.toggle("selling", OPEN);
 
 const BADGES = {
   s1: { name: "S1", about: "Here since Season 1" },

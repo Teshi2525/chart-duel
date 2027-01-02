@@ -65,7 +65,7 @@ export class Arena {
   // ---------- Starting ----------
 
   // With real money there's only one way in: waiting for other people.
-  get live() { return this.cash.live; }
+  get live() { return this.cash.customers; }
   onlyPeople() { if (this.live) throw new Problem("Evaluations are only against other traders who are waiting, for now.", 403); }
 
   person(user) { return this.store.get("SELECT id, name, rating, balance, cash FROM users WHERE id = ?", user); }

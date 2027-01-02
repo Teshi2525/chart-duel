@@ -38,7 +38,7 @@ const Online = {
     Object.assign(this, { token: saved.token ?? "", name: saved.name ?? "", account: saved.token ? saved.account ?? null : null, board: saved.board ?? [], playing: saved.playing ?? 0 });
   },
   // Whether evaluations cost real money. The server says so once you're logged in.
-  get live() { return this.on && this.account?.cash?.mode === "live"; },
+  get live() { return this.on && ["live", "review"].includes(this.account?.cash?.mode); },
   save() {
     const { url, token, name, account, board, playing } = this;
     try { localStorage.setItem(this.KEY, JSON.stringify({ url, token, name, account, board, playing })); } catch { /* storage is blocked: it lasts until the page closes */ }

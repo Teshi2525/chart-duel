@@ -8,10 +8,11 @@
 const Checkout = {
   box: document.getElementById("checkout"),
   data: null, // what the server last said
+  PAGES: "https://pay.request.network/",
   books: null, // the same for the owner's part
   pick: { fee: 20, size: 2, market: "nas" },
   customers: document.body.dataset.page === "wallet",
-  get live() { return this.data?.mode === "live"; },
+  get live() { return ["live", "review"].includes(this.data?.mode); }, // review: the private copy, with practice coins
   // "test " with test money, and nothing with real money.
   get test() { return this.live ? "" : "test "; },
   KINDS: { deposit: "Added", withdraw: "Taken out", returned: "Withdrawal refused, returned", fee: "Evaluation fee", reward: "Reward", refund: "Fee returned" },
@@ -58,11 +59,14 @@ const Checkout = {
     } }, el("h2", {}, title), ...fields, go, news);
   },
   // Sends one thing and shows the page again. done is read out afterwards.
-  async send(path, body, done) {
+  // pay: go straight on to the new payment page.
+  async send(path, body, done, pay = false) {
     this.take(await Online.ask(`cash/${path}`, body));
     try { await this.load(); } catch { /* it still worked, so show what we have */ }
     this.show();
     this.news(done);
+    const url = pay && this.data.payments.find((p) => p.way === "in")?.url;
+    if (url?.startsWith(this.PAGES)) location.href = url;
   },
   news(text = "") { const line = document.getElementById("checkout-news"); if (line) line.textContent = text; },
   button(text, path, body, done, kind = "secondary") {
@@ -75,8 +79,17 @@ const Checkout = {
   short: (wallet) => `${wallet.slice(0, 6)}...${wallet.slice(-4)}`,
   // Only ever Request Network's own page, in a tab of its own.
   page(url, text) {
-    if (!url?.startsWith("https://pay.request.network/")) return null;
+    if (!url?.startsWith(this.PAGES)) return null;
     return el("a", { class: "button", href: url, target: "_blank", rel: "noopener noreferrer" }, text);
+  },
+  // For anyone who doesn't want to wait for the page to notice.
+  paid() {
+    return el("button", { type: "button", class: "button secondary", onclick: async (event) => {
+      event.target.disabled = true;
+      const before = this.state();
+      try { await this.load(); } catch (error) { this.news(error.message); event.target.disabled = false; return; }
+      if (this.state() === before) { event.target.disabled = false; this.news("It hasn't arrived yet. That can take a minute or two, and this page keeps checking."); } else { this.show(); this.news(`Your ${this.test}payment has arrived.`); }
+    } }, "I've paid");
   },
   // While something is waiting, asks the server now and then whether it's been paid.
   watch() {
@@ -105,9 +118,10 @@ const Checkout = {
       if (!this.data.serves) return el("section", { class: "panel checkout-form" }, el("h2", {}, "Not in your country yet"), el("p", {}, "Paid evaluations aren't available where you are. The practice chart is free everywhere the site is open."));
       return this.form("Before you add money", [
         el("ul", {},
+          this.data.mode === "review" ? el("li", {}, el("strong", {}, "This is the review copy, so the coins are practice ones, worth nothing. Customers would see the rest as it is.")) : null,
           el("li", {}, "This is real money. An evaluation costs its fee, and the fee isn't returned if you don't pass or if you leave early. Most people don't pass."),
           el("li", {}, "We pay rewards from a fund of our own, never from another trader's fee."),
-          el("li", {}, `You pay in ${this.data.coin} on ${this.data.network}, on Request Network's own page, from a crypto wallet that you control. Payments like these can't be reversed.`),
+          el("li", {}, `You pay in ${this.data.coin ? `${this.data.coin} on ${this.data.network}` : "a crypto coin"}, on Request Network's own page, from a crypto wallet that you control. Payments like these can't be reversed.`),
           el("li", {}, "Withdrawals go back to the wallet you last paid from. We send each one by hand, so it isn't instant."),
           el("li", {}, "Only add what you can afford to spend. ", el("a", { href: "rules.html" }, "Read how to pass"), " and ", el("a", { href: "terms.html" }, "the terms"), " first.")),
         tick("adult", "I'm 18 or older"), tick("rules", "I've read this, and I agree to the terms"),
@@ -137,7 +151,7 @@ const Checkout = {
       el("div", { class: "checkout-pair" },
         !serves ? panel("Add money", "Adding money isn't available where you are. You can still take yours out.")
           : ready ? this.form(`Add ${test}money`, [this.amount(least), el("p", { class: "muted" }, `You pay in ${coin} on ${network}. ${left >= least ? `You can add ${money(left)} more today.` : "You've reached today's limit."}`)], `Make a ${test}payment page`,
-            (form) => this.send("deposit", { amount: Number(form.get("amount")) }, `Your ${test}payment page is ready. Open it below.`))
+            (form) => this.send("deposit", { amount: Number(form.get("amount")) }, `Your ${test}payment page is ready. Opening it now.`, true))
             : panel(`Add ${test}money`, "Request Network isn't set up yet, so nothing can be added."),
         wallet ? this.form(`Take out ${test}money`, [this.amount(least), el("p", { class: "muted" }, `It goes back to the wallet you last paid from, ${this.short(wallet)}.`), el("label", {}, "Your DualTrading password", el("input", { type: "password", name: "password", required: true, autocomplete: "current-password" }))], `Ask for a ${test}withdrawal`,
           (form) => this.send("withdraw", { amount: Number(form.get("amount")), password: form.get("password") }, live ? "We'll send it to your wallet, and check it by hand first." : "The owner will send it from their wallet."), "")
@@ -150,6 +164,7 @@ const Checkout = {
   },
   // Who customers are paying, and how to reach them.
   seller() {
+    if (!this.data.seller) return el("section", {}, el("h2", {}, "Who you're paying"), el("p", {}, "The seller's name, business address, email and phone number go here before this opens."));
     const { name, address, email, phone } = this.data.seller;
     return el("section", {}, el("h2", {}, "Who you're paying"), el("p", {}, `${name}, ${address}`), el("p", {}, el("a", { href: `mailto:${email}` }, email), `, ${phone}`));
   },
@@ -164,7 +179,7 @@ const Checkout = {
     return this.data.payments.map(({ id, way, amount, coin, url, wallet }) => el("div", { class: "panel checkout-wait" },
       el("p", {}, el("strong", {}, `${this.live ? "" : "Test "}${way === "in" ? "payment" : "withdrawal"} of ${money(amount)} in ${coin}`.replace(/^./, (c) => c.toUpperCase())),
         way === "in" ? " It's added here by itself once Request Network says it's paid. That can take a minute or two." : ` Waiting for ${this.live ? "us" : "the owner"} to send it${wallet ? ` to ${this.short(wallet)}` : ""}.`),
-      way === "in" ? el("div", { class: "button-row" }, this.page(url, `Open the ${this.test}payment page`), this.button("Cancel", "cancel", { id }, "Payment cancelled. Don't pay its page now.")) : null));
+      way === "in" ? el("div", { class: "button-row" }, this.page(url, `Open the ${this.test}payment page`), this.paid(), this.button("Cancel", "cancel", { id }, "Payment cancelled. Don't pay its page now.")) : null));
   },
 
   // ---------- Evaluations with test money ----------

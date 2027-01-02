@@ -4,7 +4,7 @@
 // Everything runs in one Durable Object: a small always-in-one-place program with
 // its own database. Two copies would not see each other's traders.
 import { DurableObject } from "cloudflare:workers";
-import { cookieFrom, shut } from "../access.js";
+import { PRIVATE, cookieFrom, shut } from "../access.js";
 import { makeApp } from "../app.js";
 import { Live } from "../rules.js";
 import { Store } from "../store.js";
@@ -76,11 +76,12 @@ async function tester(request, server) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), server = env.SERVER.get(env.SERVER.idFromName("main"));
-    if (shut(request.cf?.country, url.pathname) && !await tester(request, server)) {
+    const review = env.REVIEW === "yes";
+    if ((review ? PRIVATE(url.pathname) : shut(request.cf?.country, url.pathname)) && !await tester(request, server)) {
       const headers = { "Cache-Control": "no-store" };
-      if (url.pathname.startsWith("/api/")) return Response.json({ error: "DualTrading isn't available in Malaysia for now." }, { status: 451, headers });
+      if (url.pathname.startsWith("/api/")) return Response.json({ error: review ? "This copy is private." : "DualTrading isn't available in Malaysia for now." }, { status: review ? 403 : 451, headers });
       const page = await env.ASSETS.fetch(new Request(new URL("/blocked.html", url)));
-      return new Response(page.body, { status: 451, headers: { ...Object.fromEntries(page.headers), ...headers } });
+      return new Response(page.body, { status: review ? 403 : 451, headers: { ...Object.fromEntries(page.headers), ...headers } });
     }
     if (url.pathname === "/") { url.pathname = "/index.html"; return env.ASSETS.fetch(new Request(url, request)); }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);

@@ -1,7 +1,8 @@
 // The private money section: paying in, taking out, and the owner's books.
 //
-// It has three modes. "test" uses free coins on Sepolia, a practice network, through
-// Request Network (request.js), for people with a code. "live" is for customers and
+// It has four modes. "test" uses free coins on Sepolia, a practice network, through
+// Request Network (request.js), for people with a code. "review" uses the same coins,
+// but works the way it will for customers, for the private review copy. "live" is for customers and
 // real money, and refuses to start until launch.js and README.md are done.
 //
 // Customers pay into the owner's own wallet. Nothing is added to a balance until
@@ -28,22 +29,24 @@ export const CASH = {
   DAILY: 100_00, // the most someone can add in a day
   MOST_FUND: 10_000_00, // the most the owner can put into the reward fund at once
   MOST_FEE: 100, // the largest evaluation, in dollars
-  RULES: { off: "", test: "2027-01-02-request", live: "2027-01-02-live" }, // change it to ask everyone to agree again
+  RULES: { off: "", test: "2027-01-02-request", review: "2027-01-02-live", live: "2027-01-02-live" }, // change it to ask everyone to agree again
 };
 const digest = (text) => createHash("sha256").update(text).digest();
 
 export class Cash {
   constructor(store, { mode = "off", code = "", ownerCode = "", request, launch = LAUNCH } = {}) {
-    if (!["off", "test", "live"].includes(mode)) throw new Error(`There is no "${mode}" money. It can be off or test, and live once server/README.md is done.`);
+    if (!["off", "test", "review", "live"].includes(mode)) throw new Error(`There is no "${mode}" money. It can be off or test, and live once server/README.md is done.`);
     const not = mode === "live" ? missing(launch) : [];
     if (not.length) throw new Error(`Real money can't be switched on yet. Missing in server/launch.js: ${not.join(", ")}.`);
     for (const secret of [code, ownerCode]) if (secret && secret.length < 8) throw new Error("Use at least 8 characters for CASH_CODE and OWNER_CODE.");
     if (code && code === ownerCode) throw new Error("CASH_CODE and OWNER_CODE have to be different.");
     Object.assign(this, { store, mode, code, ownerCode, launch, request: new RequestNetwork(mode === "off" ? {} : { ...request, real: mode === "live" }), asked: new Map(), opening: new Set() });
     if (mode === "live" && !(this.request.ready && this.request.secret)) throw new Error("Real money needs RN_CLIENT_ID, RN_DESTINATION and RN_WEBHOOK_SECRET.");
-    if (mode !== "off") store.cashIs(mode);
+    if (mode !== "off") store.cashIs(this.live ? "live" : "test");
   }
   get live() { return this.mode === "live"; }
+  // Whether it works the way it will for customers: no code, and no free credits.
+  get customers() { return this.live || this.mode === "review"; }
   // Whether someone there may pay or take a paid evaluation. Taking money out is
   // never stopped by this. country comes from Cloudflare, and a VPN can hide it.
   serves(country) { return !this.live || this.launch.countries.includes(country); }
@@ -52,7 +55,7 @@ export class Cash {
   // What a page needs to know before showing anything about it.
   brief(user) {
     const { cash, cash_in: inside, cash_agreed: agreed } = this.person(user);
-    return { mode: this.mode, inside: this.live || !!inside, agreed: agreed === CASH.RULES[this.mode], balance: cash / 100 };
+    return { mode: this.mode, inside: this.customers || !!inside, agreed: agreed === CASH.RULES[this.mode], balance: cash / 100 };
   }
   // Only someone who has the code, and agreed to the rules, while it's switched on.
   use(user) {
@@ -92,7 +95,7 @@ export class Cash {
     const payments = this.store.all("SELECT p.id, p.way, p.amount, p.coin, p.made, g.url, g.wallet FROM payments p LEFT JOIN pages g ON g.payment_id = p.id WHERE p.user_id = ? AND p.state = 'waiting' ORDER BY p.id DESC", user);
     const log = this.store.all("SELECT * FROM transfers WHERE money = 'cash' AND (from_user = ?1 OR to_user = ?1) ORDER BY id DESC LIMIT 50", user);
     return {
-      ...brief, owner: !!this.person(user).cash_owner, held: held / 100, ready: this.request.ready, coin: this.request.coin, network: this.request.network?.label, seller: this.live ? this.launch.seller : null, wallet: this.wallet(user), least: CASH.LEAST / 100, daily: CASH.DAILY / 100, left: Math.max(0, CASH.DAILY - this.added(user)) / 100, mostFee: CASH.MOST_FEE,
+      ...brief, owner: !!this.person(user).cash_owner, held: held / 100, ready: this.request.ready, coin: this.request.coin, network: this.request.network?.label, seller: this.launch.seller.name ? this.launch.seller : null, wallet: this.wallet(user), least: CASH.LEAST / 100, daily: CASH.DAILY / 100, left: Math.max(0, CASH.DAILY - this.added(user)) / 100, mostFee: CASH.MOST_FEE,
       // A withdrawal's page is only for the owner.
       payments: payments.map((p) => ({ ...p, amount: p.amount / 100, url: p.way === "in" ? p.url : null })),
       log: log.map((m) => ({ kind: m.kind, amount: (m.to_user === user ? 1 : -1) * m.amount / 100, made: m.made })),
@@ -111,7 +114,8 @@ export class Cash {
   added(user) { return this.store.get("SELECT coalesce(sum(amount), 0) AS n FROM payments WHERE user_id = ? AND way = 'in' AND state IN ('waiting', 'done') AND made > ?", user, Date.now() - DAY).n; }
 
   // Makes a payment page. Nothing is added until it's paid.
-  async deposit(user, { amount }) {
+  // back: where their page's "back" button goes.
+  async deposit(user, { amount }, back = null) {
     this.use(user);
     if (!this.request.ready) throw new Problem("Adding money isn't set up yet.", 503);
     const cents = this.cents(amount), left = CASH.DAILY - this.added(user);
@@ -119,7 +123,7 @@ export class Cash {
     // Counted towards the limit before asking, so that asking twice at once can't pass it.
     const id = Number(this.store.run("INSERT INTO payments (user_id, way, amount, coin, state, made) VALUES (?, 'in', ?, ?, 'waiting', ?)", user, cents, this.request.coin, Date.now()).lastInsertRowid);
     try {
-      const { request, url } = await this.request.page(cents, `deposit-${id}`);
+      const { request, url } = await this.request.page(cents, `deposit-${id}`, back);
       this.store.run("INSERT INTO pages (payment_id, request_id, url) VALUES (?, ?, ?)", id, request, url);
     } catch (error) { this.finish({ id }, "cancelled"); throw error; }
     return this.show(user);
