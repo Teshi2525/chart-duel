@@ -3,3 +3,4 @@
 CASH_MODE=test
 CASH_CODE=practice visitor
 OWNER_CODE=practice owner
+# zsh tools/connect-request.sh adds RN_CLIENT_ID and RN_DESTINATION, from Request Network.

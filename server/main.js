@@ -44,11 +44,11 @@ export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(ne
 
 // Started from the command line, and not by a test.
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const { PORT, HOST, DATABASE, ORIGINS, TRUST_PROXY, CASH_MODE, CASH_CODE, OWNER_CODE } = process.env;
+  const { PORT, HOST, DATABASE, ORIGINS, TRUST_PROXY, CASH_MODE, CASH_CODE, OWNER_CODE, RN_CLIENT_ID, RN_DESTINATION, RN_WEBHOOK_SECRET } = process.env;
   const running = await start({
     port: Number(PORT) || 8787, host: HOST || "127.0.0.1", file: DATABASE || undefined, proxy: TRUST_PROXY === "1",
     origins: (ORIGINS || "https://teshi2525.github.io,http://localhost:8124,http://127.0.0.1:8124").split(",").map((o) => o.trim()),
-    cash: { mode: CASH_MODE, code: CASH_CODE, ownerCode: OWNER_CODE },
+    cash: { mode: CASH_MODE, code: CASH_CODE, ownerCode: OWNER_CODE, request: { clientId: RN_CLIENT_ID, destination: RN_DESTINATION, secret: RN_WEBHOOK_SECRET } },
   });
   console.log(`DualTrading server on port ${running.port}`);
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => running.stop().then(() => process.exit(0)));

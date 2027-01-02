@@ -11,6 +11,7 @@ import { Cash } from "./cash.js";
 import { OPEN, Problem } from "./rules.js";
 
 const MINUTE = 60000;
+const HEARS = "POST /api/request-network"; // where Request Network sends its messages
 // Everything that leads to an evaluation. Refused while they're closed (OPEN in js/pass.js).
 const EVALUATING = new Set(["practice", "wait", "agree", "rooms", "rooms/join", "rooms/again", "rooms/start"].map((name) => `POST /api/${name}`));
 
@@ -30,16 +31,20 @@ class Limits {
 // One home connection has billions of IPv6 addresses, so those count by their first half.
 const network = (address) => (address.startsWith("::ffff:") ? address.slice(7) : address.includes(":") ? address.split(":").slice(0, 4).join(":") : address);
 
-async function readBody(request) {
-  if (!/^application\/json\b/.test(request.headers.get("content-type") ?? "")) throw new Problem("Send JSON.", 415);
+async function readText(request, most = 4096) {
   let text = "";
   if (request.body) {
     const decoder = new TextDecoder();
     for await (const part of request.body) {
       text += decoder.decode(part, { stream: true });
-      if (text.length > 4096) throw new Problem("That's too much at once.", 413);
+      if (text.length > most) throw new Problem("That's too much at once.", 413);
     }
   }
+  return text;
+}
+async function readBody(request) {
+  if (!/^application\/json\b/.test(request.headers.get("content-type") ?? "")) throw new Problem("Send JSON.", 415);
+  const text = await readText(request);
   try {
     const body = JSON.parse(text);
     if (body && typeof body === "object" && !Array.isArray(body)) return body;
@@ -103,21 +108,20 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     "POST /api/badges": ({ user, body }) => accounts.badges(user, body),
     "GET /api/wallet": ({ user }) => accounts.wallet(user),
     "GET /api/history": ({ user }) => accounts.history(user),
-    "GET /api/cash": ({ user }) => ({ ...cash.show(user), open: cash.brief(user).agreed ? arena.openSeats(user) : [] }),
+    "GET /api/cash": async ({ user }) => { await cash.lookFor(user); return ({ ...cash.show(user), open: cash.brief(user).agreed ? arena.openSeats(user) : [] }); },
     "POST /api/cash/unlock": ({ user, body, address }) => {
       limits.check(`code ${address}`, 10, 15 * MINUTE);
       limits.check(`code #${user}`, 10, 15 * MINUTE);
       return cash.unlock(user, body);
     },
     "POST /api/cash/agree": ({ user, body }) => cash.agree(user, body),
-    "POST /api/cash/deposit": ({ user, body }) => cash.deposit(user, body),
-    "POST /api/cash/pretend": ({ user, body }) => cash.pretend(user, body),
-    "POST /api/cash/rehearse": ({ user, body }) => cash.rehearse(user, body),
+    "POST /api/cash/deposit": ({ user, body }) => { limits.check(`pay #${user}`, 20, 60 * MINUTE); return cash.deposit(user, body); },
     "POST /api/cash/cancel": ({ user, body }) => cash.cancel(user, body),
     "POST /api/cash/withdraw": withPassword((user, body) => cash.withdraw(user, body)),
     "GET /api/cash/books": ({ user }) => cash.books(user),
     "POST /api/cash/fill": ({ user, body }) => cash.fill(user, body),
-    "POST /api/cash/decide": ({ user, body }) => cash.decide(user, body),
+    "POST /api/cash/pay": ({ user, body }) => cash.payOut(user, body),
+    "POST /api/cash/refuse": ({ user, body }) => cash.refuse(user, body),
     "POST /api/practice": ({ user, body }) => arena.practice(user, body),
     "POST /api/wait": ({ user, body }) => arena.wait(user, body),
     "POST /api/agree": ({ user, body }) => arena.agree(user, body),
@@ -169,7 +173,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     const url = new URL(request.url), route = `${request.method} ${url.pathname}`;
     const asked = { address, url, token: request.headers.get("authorization")?.match(/^Bearer ([\w-]{43})$/)?.[1] };
     let work = Object.hasOwn(open, route) ? open[route] : null;
-    if (!work) {
+    if (!work && route !== HEARS) {
       if (route !== "GET /api/stream" && !Object.hasOwn(closed, route)) throw new Problem("There's nothing here.", 404);
       asked.user = accounts.who(asked.token);
       limits.check(`user ${asked.user}`, 600, MINUTE);
@@ -181,6 +185,8 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
       if (!opened && EVALUATING.has(route)) throw new Problem("Evaluations aren't open yet.", 403);
       work = closed[route];
     }
+    // Signed on the exact text, so that one is kept as it came.
+    if (route === HEARS) return Response.json(await cash.hear(await readText(request, 20000), request.headers.get("x-request-network-signature")), { headers });
     if (request.method === "POST") asked.body = await readBody(request);
     const result = await work(asked);
     if (!(result instanceof Response)) return Response.json(result, { headers });
@@ -192,7 +198,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     store, arena, accounts, cash, access,
     // Whether anyone is here or anything is running.
     get busy() { return streams.size > 0 || arena.matches.size > 0; },
-    step() { arena.step(); },
+    step() { arena.step(); cash.step(); },
     // from: the internet address it came from, for the limits.
     async handle(request, from) {
       const headers = { "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", Vary: "Origin" }, origin = request.headers.get("origin");

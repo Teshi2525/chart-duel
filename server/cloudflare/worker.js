@@ -30,11 +30,11 @@ const database = (storage) => {
 export class Server extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    const { ORIGINS = "", CASH_MODE, CASH_CODE, OWNER_CODE } = env;
+    const { ORIGINS = "", CASH_MODE, CASH_CODE, OWNER_CODE, RN_CLIENT_ID, RN_DESTINATION, RN_WEBHOOK_SECRET } = env;
     this.app = makeApp({
       store: new Store(database(ctx.storage)), markets: Live.markets, now: () => Live.now(),
       origins: ORIGINS.split(",").map((o) => o.trim()).filter(Boolean),
-      cash: { mode: CASH_MODE, code: CASH_CODE, ownerCode: OWNER_CODE },
+      cash: { mode: CASH_MODE, code: CASH_CODE, ownerCode: OWNER_CODE, request: { clientId: RN_CLIENT_ID, destination: RN_DESTINATION, secret: RN_WEBHOOK_SECRET } },
     });
   }
   // Starts the prices and the clock, and keeps them going while they're needed.
