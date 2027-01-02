@@ -18,7 +18,7 @@ export class Arena {
     Object.assign(this, { store, now, markets, cash, timing: { seconds, lead } });
     for (const market of Object.values(markets)) {
       const tell = (work) => (news) => { for (const match of this.matches) if (match.market === market) this.safely(match, () => { work(match, news); this.report(match); }); };
-      market.listeners.add({ price: tell((match, bar) => { match.hear(bar); this.tellPrice(match, bar); }), gap: tell((match, minutes) => match.missed(minutes)) });
+      market.listeners.add({ price: tell((match, bar) => { match.fill(this.now()); match.hear(bar); this.tellPrice(match, bar); }), gap: tell((match, minutes) => match.missed(minutes)) });
     }
     this.places = new Map(); // where each person is: { kind: "wait" | "offer" | "room" | "match", ... }
     this.waits = []; // people looking for others, longest first
@@ -269,9 +269,14 @@ export class Arena {
     return place.match;
   }
   act(user, work) {
-    const you = this.playing(user).act(user, this.now(), work);
-    this.tell(user, { t: "you", you }); // their other tabs
-    return you;
+    return this.told(user, this.playing(user).act(user, this.now(), work));
+  }
+  told(user, you) { this.tell(user, { t: "you", you }); return you; } // their other tabs
+  // What the pages use. Everyone's orders wait the same short time (see match.js).
+  async ask(user, work) { return this.told(user, await this.playing(user).ask(user, this.now(), work)); }
+  askLater(user, ending) {
+    const match = this.playing(user);
+    return match.ask(user, this.now(), (player) => { match[ending](player, this.now()); this.tellEnding(match); }).then(() => match.show(user));
   }
   // Asks to end a larger evaluation early, or accepts when the other has asked.
   askToEnd(user) { return this.ends(user, (match, player) => match.askToEnd(player, this.now())); }
@@ -296,6 +301,7 @@ export class Arena {
     }
   }
   finish(match) {
+    match.drop();
     const seats = match.results();
     this.store.closeMatch(match.id, seats);
     this.matches.delete(match);
@@ -334,6 +340,7 @@ export class Arena {
     const now = this.now(), score = now - this.scored >= 1000;
     if (score) this.scored = now;
     for (const match of this.matches) this.safely(match, () => {
+      match.fill(now);
       const over = match.step(now);
       if (match.end !== (match.told ?? null)) this.tellEnding(match);
       if (over) this.finish(match);
@@ -353,6 +360,7 @@ export class Arena {
   // Calls a match off and gives every fee back.
   fail(match, error) {
     console.error(`Match ${match.id} failed:`, error);
+    match.drop();
     this.matches.delete(match);
     for (const [id, player] of match.players) if (!player.left) { this.places.delete(id); this.tell(id, { t: "void" }); this.tellPlace(id); }
     this.store.refund(match.id);

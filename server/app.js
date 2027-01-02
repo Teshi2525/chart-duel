@@ -86,7 +86,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     },
   };
   // These need someone logged in. Each gets { user, token, body, address, url }.
-  const trade = (work) => ({ user, body }) => arena.act(user, (player) => work(player, body));
+  const trade = (work) => ({ user, body }) => arena.ask(user, (player) => work(player, body));
   // The same, for anything that asks for the account's own password.
   const withPassword = (work) => async ({ user, body, address }) => {
     const fine = guess(address, `#${user}`);
@@ -133,8 +133,8 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     "POST /api/leave": ({ user }) => { arena.leave(user); return { ok: true }; },
     "POST /api/match/order": trade((player, body) => player.order(body.side, body.quantity)),
     "POST /api/match/levels": trade((player, body) => player.setLevels(body)),
-    "POST /api/match/end": ({ user }) => arena.askToEnd(user),
-    "POST /api/match/accept": ({ user }) => arena.accept(user),
+    "POST /api/match/end": ({ user }) => arena.askLater(user, "askToEnd"),
+    "POST /api/match/accept": ({ user }) => arena.askLater(user, "accept"),
   };
 
   const streams = new Set(); // what closes each one
