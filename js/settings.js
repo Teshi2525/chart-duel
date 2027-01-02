@@ -97,7 +97,7 @@ function showControls() {
   );
 
   byId("match-fields").replaceChildren(
-    row("Usual evaluation fee", pickOne(FEES.map((s) => [s, `$${s}`]), d.fee, (v) => { d.fee = v; Layout.save(); })),
+    ...(OPEN ? [row("Usual evaluation fee", pickOne(FEES.map((s) => [s, `$${s}`]), d.fee, (v) => { d.fee = v; Layout.save(); }))] : []),
     row("Contracts for each click", number(d.quantity, 1, MAX_POSITION, 1, (v) => { d.quantity = Math.round(v); Layout.save(); })),
   );
 

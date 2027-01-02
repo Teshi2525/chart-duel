@@ -69,7 +69,7 @@ const restKoi = () => { if (koi) koi.paused = !!match || !roomForKoi.matches; };
 roomForKoi.addEventListener("change", restKoi);
 
 function showOnly(id) {
-  for (const section of ["sign-in", "lobby", "high-room", "friend-room", "match", "result"]) $(section).hidden = section !== id;
+  for (const section of ["sign-in", "closed", "lobby", "high-room", "friend-room", "match", "result"]) $(section).hidden = section !== id;
   // The result covers the whole window, so the page behind it holds still.
   document.body.classList.toggle("trading", id === "match" || id === "result");
   restKoi();
@@ -128,6 +128,7 @@ $("lobby-form").addEventListener("submit", (event) => {
   enter({ fee, size: groupSize() });
 });
 $("free-chart").addEventListener("click", () => { if (chartReady()) start({ free: true }); });
+$("closed-chart").addEventListener("click", () => { if (chartReady("closed-error")) start({ free: true }); });
 
 // Charges the fee and starts, or says why it can't.
 async function enter(terms) {
@@ -747,6 +748,7 @@ function showRoom() {
   if (match) return;
   closeFinish();
   Larger.close();
+  if (!OPEN) { showClosed(); return; }
   if (Account.open) Live.start();
   const code = location.hash.match(/^#friend=([a-z0-9]{6,40})$/)?.[1];
   if (!Account.open) { showOnly("sign-in"); SignIn.show(!!code); return; }
@@ -756,11 +758,19 @@ function showRoom() {
   else if (location.hash === "#larger") Larger.open();
   else showOnly(Friend.code ? "friend-room" : "lobby");
 }
+// While evaluations are closed there's only the practice chart, and logging in.
+function showClosed() {
+  Running.clear(); // one left over from before they closed
+  if (location.hash === "#log-in" && !Account.open) { showOnly("sign-in"); SignIn.show(false); return; }
+  if (location.hash) history.replaceState(null, "", location.pathname);
+  $("closed-log-in").hidden = Account.open;
+  showOnly("closed");
+}
 addEventListener("hashchange", showRoom);
 document.addEventListener("DOMContentLoaded", showRoom); // once every script has run
 
 $("leave").addEventListener("click", () => {
-  if (match.free) { cleanUp(); if (Online.on) showRoom(); else showOnly("lobby"); return; }
+  if (match.free) { cleanUp(); if (Online.on || !OPEN) showRoom(); else showOnly("lobby"); return; }
   const button = $("leave");
   if (button.dataset.sure && match.online) { Remote.leave(); return; }
   if (button.dataset.sure) { Friend.leave(); endMatch({ left: true }); return; }

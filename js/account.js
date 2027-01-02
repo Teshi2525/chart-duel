@@ -122,14 +122,14 @@ const SignIn = {
       if (forgot.dataset.sure) { Account.forget(); return; }
       forgot.dataset.sure = "yes";
       forgot.textContent = "Clear this trader and start again";
-      forgot.before(el("p", {}, "There's no email to send a reset to, so the only way on is a new account. That clears this browser's name, credits, records, DualPoints and badges."));
+      forgot.before(el("p", {}, "There's no email to send a reset to, so the only way on is a new account. That clears this browser's name, records, DualPoints and badges."));
     } }, "Forgot your password?");
     const foot = Online.on ? {
       create: [el("p", {}, "Already have one? ", other("Log in", "login")), el("p", { class: "muted" }, "Your account works on any device. Other traders can see your username.")],
       login: [el("p", {}, other("Forgot your password?", "recover")), el("p", {}, "New here? ", other("Create an account", "create"))],
       recover: [el("p", {}, "You were given this code when you made your account. Without it we can't check that the account is yours."), el("p", {}, other("Back to log in", "login"))],
     }[mode] : [fresh ? el("p", { class: "muted" }, "Your account is saved in this browser only, so it won't be on your other devices.") : forgot];
-    const why = mode === "login" ? "Welcome back." : recover ? "Use your recovery code to choose a new password." : !Online.on && Wallet.read().stats.played ? "You need one to trade. Your credits, records and DualPoints stay with you." : "You need one to play.";
+    const why = mode === "login" ? "Welcome back." : recover ? "Use your recovery code to choose a new password." : !Online.on && Wallet.read().stats.played ? "You need one to trade. Your records and DualPoints stay with you." : OPEN ? "You need one to play." : "It keeps your name and badges, and you'll need one when evaluations open.";
     box.replaceChildren(
       el("h1", {}, { create: "Create your account", login: "Log in", recover: "Reset your password" }[mode]),
       el("p", { class: "lead" }, `${invited && !recover ? "A friend has invited you to an evaluation. " : ""}${why}`), form, ...foot);

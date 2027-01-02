@@ -5,7 +5,7 @@ const banner = document.getElementById("profile");
 function fillProfile() {
   banner.style.setProperty("--picture", `url("../art/thumb-${Look.data.theme}.webp")`);
   if (!Account.open) {
-    banner.replaceChildren(el("span", { class: "profile-name" }, Account.exists ? "Log in" : "Create your account"), el("small", {}, "You need an account to trade"));
+    banner.replaceChildren(el("span", { class: "profile-name" }, Account.exists ? "Log in" : "Create your account"), el("small", {}, OPEN ? "You need an account to trade" : "It keeps your name and badges"));
     return;
   }
   banner.replaceChildren(
@@ -90,7 +90,7 @@ function leaveForGood(done) {
   const password = el("input", { type: "password", id: "delete-password", autocomplete: "current-password", required: true });
   const error = el("p", { class: "message", role: "alert" });
   return el("details", { class: "hub-delete" }, el("summary", {}, "Delete my account"),
-    el("p", { class: "muted" }, "This removes your name, password, credits, records, DualPoints and badges for good. Evaluations you took stay in other traders' histories without your name."),
+    el("p", { class: "muted" }, "This removes your name, password, records, DualPoints and badges for good. Evaluations you took stay in other traders' histories without your name."),
     el("form", { class: "hub-name", onsubmit: async (event) => {
       event.preventDefault();
       error.textContent = "";
@@ -104,6 +104,6 @@ function leaveForGood(done) {
 }
 banner.addEventListener("click", () => {
   Sound.play("choose");
-  if (Account.open) openHub(); else location.href = "play.html";
+  if (Account.open) openHub(); else location.href = OPEN ? "play.html" : "play.html#log-in";
 });
 fillProfile();

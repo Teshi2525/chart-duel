@@ -1,7 +1,7 @@
 // The same rules and the same live prices the website uses, so the two can't drift
 // apart. "#website" is website.js here, and a file cloudflare/build.mjs writes on
 // Cloudflare. package.json says which.
-export { FEES, HIGH_FROM, GROUPS, MARKETS, END_WAIT, MAX_POSITION, Trader, Bot, Live, LiveMarket, evaluationFor, agreedFee, timingFor, newYork, POINTS, TIERS, SLOTS } from "#website";
+export { FEES, HIGH_FROM, GROUPS, MARKETS, END_WAIT, MAX_POSITION, Trader, Bot, Live, LiveMarket, evaluationFor, agreedFee, timingFor, newYork, POINTS, TIERS, SLOTS, OPEN } from "#website";
 // The practice bots. Keep this the same as RIVALS in js/site.js.
 export const RIVALS = [
   { name: "Old Crane", rating: 1480 }, { name: "Salt Monk", rating: 1390 }, { name: "Night Heron", rating: 1310 },

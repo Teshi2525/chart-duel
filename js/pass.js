@@ -2,9 +2,14 @@
 // name and badges. Loaded in the head of every page, before look.js, which asks
 // it which themes are unlocked.
 //
-// Without a server this lives in the browser, like the demo wallet, and anyone can
+// Without a server this lives in the browser, and anyone can
 // edit it. With one (online.js), the server counts the points and decides what
-// they unlock, and this only shows it. The server reads TIERS and POINTS from here.
+// they unlock, and this only shows it. The server reads TIERS, POINTS and OPEN from here.
+
+// Whether evaluations are open. While they're closed there are no fees, rewards,
+// balances or credits of any kind, on the pages or the server. It's here because
+// every page and the server load this file. See "Opening evaluations" in CLAUDE.md.
+const OPEN = false;
 
 const BADGES = {
   s1: { name: "S1", about: "Here since Season 1" },
@@ -20,7 +25,7 @@ const Pass = {
   KEY: "dualtrading-pass",
   SEASON: 1,
   FREE: ["ink"], // themes everyone starts with
-  POINTS: { match: 5, win: 10, deposit: 50, withdraw: 20 },
+  POINTS: { match: 5, win: 10, withdraw: 20 },
   // "at" is the DP needed in all. Each step is a little longer than the last.
   TIERS: [
     { at: 10, badge: "s1" },
@@ -39,17 +44,17 @@ const Pass = {
   data: null,
 
   load() {
-    if (Online.on) { this.data = { points: Online.account?.points ?? 0, deposited: "", withdrew: false }; return; }
+    if (Online.on) { this.data = { points: Online.account?.points ?? 0, withdrew: false }; return; }
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(this.KEY)); } catch { /* use the defaults */ }
     if (Number.isFinite(saved?.points) && saved.points >= 0) {
-      this.data = { points: Math.floor(saved.points), deposited: typeof saved.deposited === "string" ? saved.deposited : "", withdrew: !!saved.withdrew };
+      this.data = { points: Math.floor(saved.points), withdrew: !!saved.withdrew };
       return;
     }
     // Matches played before the DuelPass existed count too.
     let played = 0, wins = 0;
     try { ({ played = 0, wins = 0 } = JSON.parse(localStorage.getItem("chart-duel-demo"))?.stats ?? {}); } catch { /* none yet */ }
-    this.data = { points: (played * this.POINTS.match + wins * this.POINTS.win) || 0, deposited: "", withdrew: false };
+    this.data = { points: (played * this.POINTS.match + wins * this.POINTS.win) || 0, withdrew: false };
     this.save();
   },
   save() {
@@ -66,15 +71,6 @@ const Pass = {
   earned(from, to) { return { gained: to - from, from, to, unlocked: this.TIERS.filter((tier) => tier.at > from && tier.at <= to) }; },
   // A finished evaluation. Passing earns the win points on top.
   finished(won) { return this.add(this.POINTS.match + (won ? this.POINTS.win : 0)); },
-  // Demo credits are free, so only the first deposit each day earns points.
-  deposited() {
-    this.load();
-    const today = new Date().toLocaleDateString("sv"); // like 2027-01-31
-    if (this.data.deposited === today) return null;
-    this.data.deposited = today;
-    this.save();
-    return this.add(this.POINTS.deposit);
-  },
   // Not used yet: the site has no withdrawals. Call it on someone's first one.
   withdrew() {
     this.load();

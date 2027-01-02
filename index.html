@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DualTrading: 1v1 trading evaluations</title>
-  <meta name="description" content="Two traders, one live market, one timer. Practice with demo credits.">
+  <meta name="description" content="Two traders, one live market, one timer. Evaluations open soon. The practice chart is free.">
   <script src="js/version.js?v=f3b4dacb"></script>
-  <script src="js/online.js?v=2c9e19d5"></script>
-  <script src="js/pass.js?v=fce8cc84"></script>
-  <script src="js/look.js?v=c5b6c944" data-open></script>
+  <script src="js/online.js?v=a8483bcf"></script>
+  <script src="js/pass.js?v=a0f9c410"></script>
+  <script src="js/look.js?v=b538bb9c" data-open></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
   <link rel="stylesheet" href="css/styles.css?v=1d9d1439">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
   <link rel="stylesheet" href="css/home.css?v=8dcb035e">
-  <script src="js/site.js?v=98d5c05b" defer></script>
+  <script src="js/site.js?v=72b1c25f" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
@@ -23,9 +23,9 @@
   <script src="js/piggy.js?v=1900acb5" defer></script>
   <script src="js/ui.js?v=12d4b25e" defer></script>
   <script src="js/badges.js?v=56f3676a" defer></script>
-  <script src="js/account.js?v=e502fb17" defer></script>
-  <script src="js/home.js?v=f33da6ee" defer></script>
-  <script src="js/profile.js?v=4f8de6af" defer></script>
+  <script src="js/account.js?v=dae10d58" defer></script>
+  <script src="js/home.js?v=00ffef53" defer></script>
+  <script src="js/profile.js?v=68f8ae0c" defer></script>
 </head>
 <body data-page="home" class="home">
   <canvas id="painting" aria-hidden="true"></canvas>
@@ -50,12 +50,12 @@
       <a class="option play" href="play.html"><span>Trade now</span></a>
       <a class="option" href="duelpass.html"><span>DuelPass</span><small id="pass-points"></small></a>
       <a class="option" href="settings.html"><span>Change settings</span><small id="now-theme"></small></a>
-      <a class="option" href="wallet.html"><span>Add to wallet</span><small data-balance></small></a>
+      <a class="option" href="wallet.html" data-open hidden><span>Add to wallet</span><small data-balance></small></a>
       <a class="option" href="rules.html"><span>Rules</span></a>
       <a class="option" href="tickduel/"><span>Switch to TickDuel</span></a>
     </nav>
 
-    <div class="bank">
+    <div class="bank" data-open hidden>
       <div id="piggy"></div>
       <p>Shake it or tip it over</p>
     </div>
@@ -84,7 +84,7 @@
     <button type="button" class="profile-banner" id="profile" aria-haspopup="dialog" aria-label="Your profile"></button>
     </div>
 
-    <p class="small-print">Practice version. Demo credits only, no real money, no gambling. <a href="terms.html">Terms</a> <a href="privacy.html">Privacy</a> <a href="cookies.html">Cookies</a></p>
+    <p class="small-print">Evaluations aren't open yet. Nothing to pay for, and no gambling. <a href="terms.html">Terms</a> <a href="privacy.html">Privacy</a> <a href="cookies.html">Cookies</a></p>
   </main>
 
   <canvas id="spill" hidden aria-hidden="true"></canvas>

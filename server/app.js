@@ -8,9 +8,11 @@ import { Access } from "./access.js";
 import { Accounts, nameKey } from "./accounts.js";
 import { Arena } from "./arena.js";
 import { Cash } from "./cash.js";
-import { Problem } from "./rules.js";
+import { OPEN, Problem } from "./rules.js";
 
 const MINUTE = 60000;
+// Everything that leads to an evaluation. Refused while they're closed (OPEN in js/pass.js).
+const EVALUATING = new Set(["practice", "wait", "agree", "rooms", "rooms/join", "rooms/again", "rooms/start"].map((name) => `POST /api/${name}`));
 
 // Counts what each visitor does, and refuses when it's too much.
 class Limits {
@@ -46,12 +48,13 @@ async function readBody(request) {
 }
 
 // store: from store.js. markets and now: the live prices and their clock.
-// origins: other websites that may use it. cash: settings for cash.js.
-export function makeApp({ store, markets, now, origins = [], timing = {}, cash: cashSettings = {} }) {
+// origins: other websites that may use it. cash: settings for cash.js. open: only
+// given by tests, which try evaluations whether or not the site has them open.
+export function makeApp({ store, markets, now, origins = [], timing = {}, cash: cashSettings = {}, open: opened = OPEN }) {
   // With wrong settings that section stays off, and everything else still works.
   let cash;
   try { cash = new Cash(store, cashSettings); } catch (error) { console.error(`The private section is off: ${error.message}`); cash = new Cash(store); }
-  const accounts = new Accounts(store, cash), limits = new Limits(), access = new Access(store);
+  const accounts = new Accounts(store, cash, opened), limits = new Limits(), access = new Access(store);
   const arena = new Arena(store, { markets, now, cash, ...timing });
   const cut = store.refundCutOff();
   if (cut) console.log(`Gave back the fees from ${cut} evaluation(s) that were cut off.`);
@@ -99,7 +102,6 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     "POST /api/hide": ({ user, body }) => accounts.hide(user, body),
     "POST /api/badges": ({ user, body }) => accounts.badges(user, body),
     "GET /api/wallet": ({ user }) => accounts.wallet(user),
-    "POST /api/wallet/demo": ({ user, body }) => accounts.addDemo(user, body),
     "GET /api/history": ({ user }) => accounts.history(user),
     "GET /api/cash": ({ user }) => ({ ...cash.show(user), open: cash.brief(user).agreed ? arena.openSeats(user) : [] }),
     "POST /api/cash/unlock": ({ user, body, address }) => {
@@ -176,6 +178,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
         if (places >= 5) throw new Problem("DualTrading is open in too many tabs.", 429);
         return stream(asked, headers);
       }
+      if (!opened && EVALUATING.has(route)) throw new Problem("Evaluations aren't open yet.", 403);
       work = closed[route];
     }
     if (request.method === "POST") asked.body = await readBody(request);

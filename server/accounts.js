@@ -1,9 +1,9 @@
-// Accounts: names, passwords, staying logged in, and the demo wallet.
+// Accounts: names, passwords, staying logged in, and the record of demo credits.
 import { Cash } from "./cash.js";
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { FIRM } from "./store.js";
-import { POINTS, Problem, RIVALS, SLOTS, TIERS } from "./rules.js";
+import { OPEN, Problem, RIVALS, SLOTS, TIERS } from "./rules.js";
 
 const stretch = promisify(scrypt);
 const COST = { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 };
@@ -11,9 +11,7 @@ const LEAST = 8; // characters in a password
 const MOST = 200;
 const NAME_CHANGES = 3;
 const STAY = 30 * 24 * 3600 * 1000; // how long someone stays logged in
-const START = 1000_00;
-const FULL = 100_000_00; // the most a demo wallet holds
-const AMOUNTS = [50, 100, 500]; // what can be added at once, in dollars
+const START = 1000_00; // demo credits for a new account, while evaluations are open
 
 const quickHash = (text) => createHash("sha256").update(text).digest("hex"); // only for long random codes, never for passwords
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
@@ -47,13 +45,13 @@ function cleanPassword(typed) {
 }
 
 export class Accounts {
-  constructor(store, cash = new Cash(store)) { Object.assign(this, { store, cash }); }
+  constructor(store, cash = new Cash(store), open = OPEN) { Object.assign(this, { store, cash, opened: open }); }
 
   async create(body) {
     const name = cleanName(body.name), password = await hashPassword(cleanPassword(body.password)), recovery = code(20);
     const id = this.unlessTaken(() => this.store.together(() => {
       const made = Number(this.store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES (?, ?, ?, ?, ?)", name, nameKey(name), password, quickHash(recovery), Date.now()).lastInsertRowid);
-      this.store.move(FIRM, made, START, "demo");
+      if (this.opened) this.store.move(FIRM, made, START, "demo");
       return made;
     }));
     return { token: this.open(id), recovery, account: this.show(id) };
@@ -157,19 +155,6 @@ export class Accounts {
 
   // ---------- Wallet ----------
 
-  // Demo credits only. Real deposits and withdrawals need the steps in README.md.
-  addDemo(user, body) {
-    if (!AMOUNTS.includes(body.amount)) throw new Problem("Choose $50, $100 or $500.");
-    // The first time each day earns DualPoints. Days change at midnight UTC.
-    const today = new Date().toISOString().slice(0, 10), first = this.store.get("SELECT deposited FROM users WHERE id = ?", user).deposited !== today;
-    this.store.together(() => {
-      const room = FULL - this.store.balance(user);
-      if (room <= 0) throw new Problem("Your wallet is full.", 409);
-      this.store.move(FIRM, user, Math.min(room, body.amount * 100), "demo");
-      if (first) this.store.run("UPDATE users SET deposited = ?, points = points + ? WHERE id = ?", today, POINTS.deposit, user);
-    });
-    return { account: this.show(user), gained: first ? POINTS.deposit : 0 };
-  }
   wallet(user) {
     const moves = this.store.all("SELECT * FROM transfers WHERE money = 'demo' AND (from_user = ?1 OR to_user = ?1) ORDER BY id DESC LIMIT 50", user);
     return { balance: this.store.balance(user) / 100, moves: moves.map((m) => ({ kind: m.kind, amount: (m.to_user === user ? 1 : -1) * m.amount / 100, match: m.match_id, made: m.made })) };

@@ -8,10 +8,10 @@ import { openFile } from "./file.js";
 import { Live } from "./rules.js";
 import { Store } from "./store.js";
 
-export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(new URL("data/dualtrading.db", import.meta.url)), origins = [], proxy = false, markets = null, timing = {}, cash = {} } = {}) {
+export function start({ port = 8787, host = "127.0.0.1", file = fileURLToPath(new URL("data/dualtrading.db", import.meta.url)), origins = [], proxy = false, markets = null, timing = {}, cash = {}, open } = {}) {
   // markets is only given by tests. Otherwise prices are live.
   if (!markets) Live.start();
-  const store = new Store(openFile(file)), app = makeApp({ store, origins, timing, cash, markets: markets ?? Live.markets, now: markets ? Date.now : () => Live.now() });
+  const store = new Store(openFile(file)), app = makeApp({ store, origins, timing, cash, open, markets: markets ?? Live.markets, now: markets ? Date.now : () => Live.now() });
 
   async function answer(incoming, outgoing) {
     // Only behind a proxy of our own can this header be believed, and then only its last part.
