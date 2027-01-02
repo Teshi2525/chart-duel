@@ -21,6 +21,7 @@
       history.replaceState(null, "", address);
     }
   } else if ((choice ?? FIRST) === "tickduel" && location.protocol !== "file:") {
+    window.goingToTickDuel = true; // so look.js leaves it alone
     location.replace("tickduel/"); // TickDuel can't run from a file, only from a website
   }
 })();

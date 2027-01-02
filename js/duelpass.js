@@ -217,7 +217,6 @@ part("earn").append(...[
   [Pass.POINTS.match, "Finish an evaluation", "Pass or not. Leaving early doesn't count."],
   [Pass.POINTS.win, "Pass it", "On top of the points for finishing."],
   [Pass.POINTS.deposit, "Add to your wallet", "The first time each day."],
-  [Pass.POINTS.withdraw, "Your first withdrawal", "Once withdrawals open. They don't exist yet."],
 ].map(([points, what, note]) => el("div", {}, el("dt", {}, `+${points}`), el("dd", {}, el("strong", {}, what), el("span", {}, note)))));
 
 // ---------- The win and lose screens ----------

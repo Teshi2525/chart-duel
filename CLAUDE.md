@@ -36,11 +36,13 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 | Play | `play.html` | The Trade page. Log in, pick an evaluation and preset, or invite a friend, trade live prices until the time runs out, then the result. Also a free made-up chart with no timer. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
-| Wallet | `wallet.html` | The piggy bank, ways to add to it, recent matches. Only demo credits work. Card, bank transfer and crypto (Bitcoin, Solana, Ethereum) say they aren't connected, with no fields and no address |
+| Wallet | `wallet.html` | The piggy bank, adding demo credits, and recent matches. Card, bank transfer and crypto were taken off, because listing them confused what people get. Put them back only when they work |
 | Test checkout | `checkout.html` | Private. Adding, using and taking out test money, and the owner's books. Needs the server and a code, and isn't in the menu. The Wallet page links to it when it's switched on |
 | Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
 | Rules | `rules.html` | How to pass, fees and rewards, scoring and rating |
-| Terms and Conditions | `terms.html` | What people agree to by entering, and privacy |
+| Terms and Conditions | `terms.html` | What people agree to by entering |
+| Privacy Policy, Cookie Policy | `privacy.html`, `cookies.html` | What is kept, where, why and for how long, and what's saved in the browser |
+| Not available here | `blocked.html` | What visitors in Malaysia get, with a way in for testers |
 
 ## Design choices
 
@@ -167,8 +169,15 @@ For any whole fee over $100. Each trader gives the size they want and the smalle
 People agree by clicking to enter, and the agreement is remembered in their browser. `js/look.js` sends anyone who hasn't agreed back to the entrance, except on pages whose `look.js` tag has `data-open` (entrance, rules, terms).
 
 - When `terms.html` changes in a way that matters, change its date and `Terms.VERSION` in `js/look.js`, so everyone is asked again
+- Only `privacy.html` and `cookies.html` say what is stored. Don't describe it in `terms.html` too, or the two will end up disagreeing
+- Wording for one copy of the site starts by naming it ("On the main site", "On the GitHub copy"), because people read the whole file and not just what's on screen. The Cloudflare build takes the other copy's wording out
+- If the site stores something new, or uses a new outside service, add it to both policies in the same pull request
 - Keep it true. If the site starts collecting data, using a new outside service or handling money, update the terms first
 - It was written without a lawyer. Have one review it before real opponents or real money
+
+## Countries
+
+Closed in Malaysia since January 2, 2027, until the owner says otherwise. `server/access.js` holds the list, and `server/cloudflare/worker.js` checks where each visit comes from. Invited testers there get in with a checkout code. The GitHub copy goes by the device's time zone (`Closed` in `js/look.js`), and has no way in. A copy on your own computer isn't blocked, except through `wrangler dev`. Blocking visitors doesn't settle what the law asks of the people running the site.
 
 ## File layout
 
@@ -201,6 +210,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 - `js/finish.js`: the win and lose screens
 - `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu
 - `js/larger.js`: evaluations over $100
+- `js/blocked.js`: the testers' code on the blocked page
 - `js/settings.js`, `js/wallet.js`, `js/checkout.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
 
 Scripts share one global scope, so two files on the same page can't use the same top-level name. Saved data keeps its old `chart-duel-` names so nobody loses their credits or setup.

@@ -4,6 +4,7 @@
 //
 // Pages ask for things with ordinary requests, and keep one long answer open at
 // /api/stream, where prices and results arrive as they happen, one per line.
+import { Access } from "./access.js";
 import { Accounts, nameKey } from "./accounts.js";
 import { Arena } from "./arena.js";
 import { Cash } from "./cash.js";
@@ -50,7 +51,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
   // With wrong settings that section stays off, and everything else still works.
   let cash;
   try { cash = new Cash(store, cashSettings); } catch (error) { console.error(`The private section is off: ${error.message}`); cash = new Cash(store); }
-  const accounts = new Accounts(store, cash), limits = new Limits();
+  const accounts = new Accounts(store, cash), limits = new Limits(), access = new Access(store);
   const arena = new Arena(store, { markets, now, cash, ...timing });
   const cut = store.refundCutOff();
   if (cut) console.log(`Gave back the fees from ${cut} evaluation(s) that were cut off.`);
@@ -70,6 +71,12 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     "POST /api/account": ({ body, address }) => { limits.check(`new ${address}`, 10, 60 * MINUTE); return accounts.create(body); },
     "POST /api/login": async ({ body, address }) => { const fine = guess(address, body.name); const result = await accounts.logIn(body); fine(); return result; },
     "POST /api/recover": async ({ body, address }) => { const fine = guess(address, body.name); const result = await accounts.recover(body); fine(); return result; },
+    // A tester's way into a country the site is closed in. It's one of the checkout's codes.
+    "POST /api/access": ({ body, address }) => {
+      limits.check(`code ${address}`, 10, 15 * MINUTE);
+      cash.check(body.code);
+      return Response.json({ ok: true }, { headers: { "Set-Cookie": access.let() } });
+    },
   };
   // These need someone logged in. Each gets { user, token, body, address, url }.
   const trade = (work) => ({ user, body }) => arena.act(user, (player) => work(player, body));
@@ -172,11 +179,14 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
       work = closed[route];
     }
     if (request.method === "POST") asked.body = await readBody(request);
-    return Response.json(await work(asked), { headers });
+    const result = await work(asked);
+    if (!(result instanceof Response)) return Response.json(result, { headers });
+    for (const [name, value] of Object.entries(headers)) result.headers.set(name, value);
+    return result;
   }
 
   return {
-    store, arena, accounts, cash,
+    store, arena, accounts, cash, access,
     // Whether anyone is here or anything is running.
     get busy() { return streams.size > 0 || arena.matches.size > 0; },
     step() { arena.step(); },

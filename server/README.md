@@ -81,6 +81,7 @@ The whole repository has to be there, because the server reads the rules from `j
 - `main.js` and `file.js`: run it on an ordinary computer, with the database in a file
 - `cloudflare/`: run it on Cloudflare instead
 - `cash.js`: the private checkout, its codes, limits and books
+- `access.js`: the countries the site is closed in, and letting testers in
 - `moonpay.js`: checks and reads MoonPay's messages. A rehearsal, not connected
 - `accounts.js`: names, passwords, staying logged in, and the demo wallet
 - `arena.js`: waiting for others, larger evaluations, invites, and starting and ending matches
@@ -111,10 +112,11 @@ It isn't connected. There's no key, no wallet address and no web address for Moo
 
 They aren't here, on purpose. A database can write down that someone has $50. It can't see that crypto has arrived, and it can't send any. That takes:
 
-1. Legal advice on charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too
-2. A way to know who paid. Each person needs their own deposit address, and something has to watch the blockchain and wait until each payment is final
-3. A way to send withdrawals. That means a wallet's private key on a server, where anyone who breaks in can take everything. A payment provider does this, and step 2, without us holding the key
-4. A short delay on orders, as explained below, or people with faster prices will use them to take real money
+1. Legal advice on charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too.
+2. The seller's name, business address, email and phone number on the site
+3. A way to know who paid. Each person needs their own deposit address, and something has to watch the blockchain and wait until each payment is final
+4. A way to send withdrawals. That means a wallet's private key on a server, where anyone who breaks in can take everything. A payment provider does this, and step 3, without us holding the key
+5. A short delay on orders, as explained below, or people with faster prices will use them to take real money
 
 When those are done, a payment provider's message that money has arrived takes the place of `Cash.pretend()`. Check that message really came from them, and that it's for the right amount and hasn't been used before. The provider has to agree to this kind of business first, and many don't.
 

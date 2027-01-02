@@ -4,6 +4,7 @@
 // Everything runs in one Durable Object: a small always-in-one-place program with
 // its own database. Two copies would not see each other's traders.
 import { DurableObject } from "cloudflare:workers";
+import { cookieFrom, shut } from "../access.js";
 import { makeApp } from "../app.js";
 import { Live } from "../rules.js";
 import { Store } from "../store.js";
@@ -51,17 +52,36 @@ export class Server extends DurableObject {
     this.clock = 0;
     Live.stop();
   }
+  letIn(token) { return this.app.access.has(token); }
   async fetch(request) {
     await this.wake();
     return this.app.handle(request, request.headers.get("CF-Connecting-IP") ?? "unknown");
   }
 }
 
+// Asked once in a while for each tester, and not for every file.
+const known = new Map();
+async function tester(request, server) {
+  const token = cookieFrom(request);
+  if (!token) return false;
+  if (known.get(token) > Date.now()) return true;
+  if (!await server.letIn(token)) return false;
+  if (known.size > 1000) known.clear();
+  known.set(token, Date.now() + 5 * 60000);
+  return true;
+}
+
 export default {
-  fetch(request, env) {
-    const url = new URL(request.url);
+  async fetch(request, env) {
+    const url = new URL(request.url), server = env.SERVER.get(env.SERVER.idFromName("main"));
+    if (shut(request.cf?.country, url.pathname) && !await tester(request, server)) {
+      const headers = { "Cache-Control": "no-store" };
+      if (url.pathname.startsWith("/api/")) return Response.json({ error: "DualTrading isn't available in Malaysia for now." }, { status: 451, headers });
+      const page = await env.ASSETS.fetch(new Request(new URL("/blocked.html", url)));
+      return new Response(page.body, { status: 451, headers: { ...Object.fromEntries(page.headers), ...headers } });
+    }
     if (url.pathname === "/") { url.pathname = "/index.html"; return env.ASSETS.fetch(new Request(url, request)); }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-    return env.SERVER.get(env.SERVER.idFromName("main")).fetch(request);
+    return server.fetch(request);
   },
 };
