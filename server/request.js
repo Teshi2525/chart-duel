@@ -24,9 +24,10 @@ const PRACTICE = {
     "0x370de27fdb7d1ff1e1baa7d11c5820a324cf623c": { coin: "FAU", id: "FAU-sepolia" },
   } },
 };
-// Real ones go here last, once everything in README.md is done. Empty means that
-// real money can't work, whatever the settings say.
-const REAL = {};
+// Real networks customers can pay with. Base USDC is the launch network.
+const REAL = {
+  8453: { name: "base", label: "the Base network", coins: { "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": { coin: "USDC", id: "USDC-base" } } },
+};
 // For the owners' own money, in their private copy.
 const OWN = {
   8453: { name: "base", label: "the Base network", coins: { "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": { coin: "USDC", id: "USDC-base" } } },

@@ -9,7 +9,7 @@
 // Whether evaluations are open. While they're closed there are no fees, rewards,
 // balances or credits of any kind, on the pages or the server. It's here because
 // every page and the server load this file. See "Opening evaluations" in CLAUDE.md.
-const OPEN = false;
+const OPEN = true;
 // Pages have wording for both: soon-only before, and open-only after.
 if (typeof document !== "undefined") document.documentElement.classList.toggle("selling", OPEN);
 

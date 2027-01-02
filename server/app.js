@@ -12,7 +12,7 @@ import { OPEN, Problem } from "./rules.js";
 
 const MINUTE = 60000;
 const HEARS = "POST /api/request-network"; // where Request Network sends its messages
-// Paying, and agreeing to. Only from the countries in launch.js, with real money.
+// Paying, and agreeing to. Country blocks are applied at the door (access.js).
 const PAYING = new Set(["POST /api/cash/agree", "POST /api/cash/deposit"]);
 // Everything that leads to an evaluation. Refused while they're closed (OPEN in js/pass.js).
 const EVALUATING = new Set(["practice", "wait", "agree", "rooms", "rooms/join", "rooms/again", "rooms/start"].map((name) => `POST /api/${name}`));

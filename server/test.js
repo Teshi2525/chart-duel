@@ -9,7 +9,6 @@ import { Accounts } from "./accounts.js";
 import { Arena } from "./arena.js";
 import { CASH, Cash } from "./cash.js";
 import { openFile } from "./file.js";
-import { LAUNCH, missing } from "./launch.js";
 import { start } from "./main.js";
 import { DELAY, Match } from "./match.js";
 import { RequestNetwork, genuine, sign } from "./request.js";
@@ -670,10 +669,10 @@ describe("the private section", () => {
     if (fund) { books(); cash.fill(s.users[0], { amount: fund }); }
     return { ...s, cash, net, books, held: (user) => s.store.balance(user, "cash") / 100 };
   }
-  test("there is no real money, and no way to switch it on", async () => {
+  test("real money needs its credentials, and wrong modes are refused", async () => {
     const { store } = setUp(0);
-    assert.throws(() => new Cash(store, { mode: "live" }), /can't be switched on yet/);
-    for (const mode of ["real", "on", "TEST", "LIVE"]) assert.throws(() => new Cash(store, { mode }), /off or test/);
+    assert.throws(() => new Cash(store, { mode: "live" }), /Real money needs/);
+    for (const mode of ["real", "on", "TEST", "LIVE"]) assert.throws(() => new Cash(store, { mode }), /There is no/);
     assert.throws(() => new Cash(store, { mode: "test", code: "short" }), /8 characters/);
     assert.throws(() => new Cash(store, { mode: "test", code: "the same one", ownerCode: "the same one" }), /different/);
     assert.equal(new Cash(store).mode, "off");
@@ -690,7 +689,7 @@ describe("the private section", () => {
     t.after(s.stop);
     const { body: { token } } = await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } });
     assert.equal((await s.ask("POST", "/api/cash/unlock", { token, body: { code: CODES.ownerCode } })).status, 403);
-    assert.match(told.mock.calls[0].arguments[0], /off or test/);
+    assert.match(told.mock.calls[0].arguments[0], /There is no/);
   });
   test("is closed without the code, the rules, or when switched off", async () => {
     const { store, users: [a], arena } = setUp(1), cash = arena.cash = new Cash(store, CODES);
@@ -950,22 +949,21 @@ describe("the private section", () => {
 describe("real money, once it's switched on", () => {
   const WALLET = "0x6923831ACf5c327260D7ac7C9DfF5b1c3cB3C7D7", THEIRS = "0x7A1F20C4D58E9B0A3C6D4E2F1B8A5C7D9E0F1234", TOKEN = `0x${"ab".repeat(20)}`;
   const networks = { 999999: { name: "made-up", label: "a made-up network", coins: { [TOKEN]: { coin: "USDC", id: "USDC-made-up" } } } };
-  const launch = { lawyer: "2027-01-31", countries: ["SG"], seller: { name: "Example Ltd", address: "1 Example Road", email: "help@example.com", phone: "+1 555 0100" } };
   function live(changes = {}, requests = {}) {
     const pages = new Map();
     const ask = async (url, { method }) => {
       if (method === "POST") { const id = `r${pages.size + 1}`; pages.set(id, false); return new Response(JSON.stringify({ requestIds: [id], securePaymentUrl: `https://pay.request.network/?token=${id}` })); }
       return new Response(JSON.stringify({ hasBeenPaid: pages.get(url.split("/").at(-1)), payerAddress: THEIRS, txHash: "0xabc" }));
     };
-    return { pages, settings: { mode: "live", code: "come on in", ownerCode: "the owner's own", launch, request: { clientId: "cli_test", destination: `${WALLET}@eip155:999999#80B12379:${TOKEN}`, secret: "signed", networks, ask, ...requests }, ...changes } };
+    return { pages, settings: { mode: "live", code: "come on in", ownerCode: "the owner's own", request: { clientId: "cli_test", destination: `${WALLET}@eip155:999999#80B12379:${TOKEN}`, secret: "signed", networks, ask, ...requests }, ...changes } };
   }
   const fresh = () => new Store(openFile(":memory:"));
-  test("is locked in this project, and says what's missing", () => {
-    assert.ok(missing(LAUNCH).length > 0);
-    assert.throws(() => new Cash(fresh(), live({ launch: LAUNCH }).settings), /lawyer's written yes.*countries.*seller's name/);
-    for (const wrong of [{ lawyer: "yes" }, { countries: [] }, { countries: ["Singapore"] }, { countries: ["SG", "MY"] }, { seller: { ...launch.seller, phone: " " } }]) assert.throws(() => new Cash(fresh(), live({ launch: { ...launch, ...wrong } }).settings), /switched on yet/, JSON.stringify(wrong));
-    // Even with all of that, no real network is known yet, and the practice one isn't accepted.
-    for (const destination of [`${WALLET}@eip155:8453#80B12379:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, `${WALLET}@eip155:11155111#80B12379:0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`]) assert.throws(() => new Cash(fresh(), live({}, { networks: undefined, destination }).settings), /isn't on a real network/);
+  test("real money needs a real network and credentials, and refuses the practice one", () => {
+    const base = `${WALLET}@eip155:8453#80B12379:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`;
+    // The practice network can't be used for real money, and unknown ones are refused.
+    assert.throws(() => new Cash(fresh(), live({}, { networks: undefined, destination: `${WALLET}@eip155:11155111#80B12379:0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` }).settings), /isn't on a real network/);
+    assert.throws(() => new Cash(fresh(), live({}, { networks: undefined, destination: `${WALLET}@eip155:999999#80B12379:${TOKEN}` }).settings), /isn't on a real network/);
+    assert.equal(new Cash(fresh(), live({}, { networks: undefined, destination: base }).settings).request.network.name, "base");
     for (const gone of [{ secret: "" }, { clientId: "", destination: "" }]) assert.throws(() => new Cash(fresh(), live({}, gone).settings), /Real money needs/);
     assert.equal(new Cash(fresh(), live().settings).live, true);
   });
@@ -1027,8 +1025,8 @@ describe("real money, once it's switched on", () => {
     for (const wrong of [{ door: false }, { code: "come on in" }]) assert.throws(() => new Cash(fresh(), { ...own, ...wrong }), /only works in a private copy/);
     for (const destination of [base(11155111, "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"), base(1, USDC)]) assert.throws(() => new Cash(fresh(), { ...own, request: { ...own.request, destination } }), /isn't on the Base network/);
     assert.throws(() => new Cash(fresh(), { ...own, request: { ...own.request, destination: base(8453, TOKEN) } }), /isn't for a coin/);
-    // Customers still can't use that network, and the practice copies can't either.
-    assert.throws(() => new Cash(fresh(), live({}, { networks: undefined, destination: own.request.destination }).settings), /isn't on a real network/);
+    // Customers now use the same Base network.
+    assert.equal(new Cash(fresh(), live({}, { networks: undefined, destination: own.request.destination }).settings).request.network.name, "base");
     for (const mode of ["test", "review"]) assert.throws(() => new Cash(fresh(), { ...own, mode }), /Real money isn't allowed/);
     const s = await online({ cash: own });
     t.after(s.stop);
@@ -1067,15 +1065,14 @@ describe("real money, once it's switched on", () => {
     assert.equal((await s.ask("POST", "/api/login", { body: { name: "Soup", password } })).status, 401);
     assert.equal((await s.ask("POST", "/api/login", { body: { name: "Soup", password: "a brand new code" } })).status, 200);
   });
-  test("only people in the listed countries can pay, and anyone can still take money out", async (t) => {
+  test("anyone can pay, wherever they are, and taking money out is never blocked", async (t) => {
     const s = await online({ cash: live().settings });
     t.after(s.stop);
     const { body: { token, account } } = await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } });
     assert.deepEqual([account.balance, account.cash.mode, account.cash.inside], [0, "live", true]);
-    const from = async (country, path, body = {}) => (await s.app.handle(new Request(`http://x/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "X-Visitor-Country": "SG" }, body: JSON.stringify(body) }), "1.2.3.4", country)).status;
-    for (const country of ["US", "MY", null, "", undefined]) for (const path of ["cash/agree", "cash/deposit", "wait"]) assert.equal(await from(country, path, { adult: true, rules: true, amount: 20, fee: 20 }), 451, `${country} ${path}`);
-    assert.equal(await from("SG", "cash/agree", { adult: true, rules: true }), 200);
-    assert.equal(await from("SG", "cash/deposit", { amount: 20 }), 200);
+    const from = async (country, path, body = {}) => (await s.app.handle(new Request(`http://x/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify(body) }), "1.2.3.4", country)).status;
+    for (const country of ["US", "MY", "SG", null, ""]) assert.equal(await from(country, "cash/agree", { adult: true, rules: true }), 200, `${country} cash/agree`);
+    assert.equal(await from("US", "cash/deposit", { amount: 20 }), 200);
     assert.equal(await from("US", "cash/withdraw", { amount: 20, password: "correct horse" }), 409, "refused for having no wallet, and not for where they are");
   });
 });

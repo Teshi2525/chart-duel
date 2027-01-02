@@ -75,7 +75,7 @@ async function tester(request, server) {
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url), server = env.SERVER.get(env.SERVER.idFromName("main"));
+    const url = new URL(request.url), server = env.SERVER.get(env.SERVER.idFromName(env.DO_NAME ?? "main"));
     // "yes" asks everyone for a code. "open" lets everyone in, from anywhere, and is
     // only for the copy with practice coins.
     const review = env.REVIEW === "yes", free = env.REVIEW === "open" && env.CASH_MODE === "review";
