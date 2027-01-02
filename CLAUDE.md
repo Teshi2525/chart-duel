@@ -8,7 +8,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 
 **This is not gambling, and must not look or work like it.** The owner wants a skill evaluation, not a casino. See Evaluations below.
 
-**Today:** a practice version, kept in the browser. The website can already use our server, but the server isn't hosted yet, so it's switched off (see Server). One trader compared with a named bot on real live prices, and an account, demo credits and DualPoints saved in the browser. People can also invite a friend by link, for demo credits.
+**Today:** a practice version, in two places. The one on Cloudflare (https://dualtrading.dualtrading.workers.dev) uses our server, with real accounts and real opponents for demo credits. The one on GitHub Pages is kept in the browser, with no server: one trader compared with a named bot on real live prices, and an account, demo credits and DualPoints saved in the browser. People can also invite a friend by link, for demo credits.
 
 **Planned:** real opponents for everyone, accounts on a server, and a wallet with deposits and withdrawals.
 
@@ -91,7 +91,7 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 
 ## Server
 
-`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices, scoring and a private checkout, in plain JavaScript with nothing to install. It runs in Node.js, or on Cloudflare from `server/cloudflare/`. It isn't hosted yet.
+`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices, scoring and a private checkout, in plain JavaScript with nothing to install. It runs in Node.js, or on Cloudflare from `server/cloudflare/`. It's live on Cloudflare at https://dualtrading.dualtrading.workers.dev since January 2, 2027, with the private checkout switched on for test money. Its two codes are set with `wrangler secret put`, by the owner only.
 
 **On Cloudflare** the website comes along, already switched to it, and the README has the steps. `app.js` is shared by both ways of running it, so keep anything that only works in Node.js in `main.js`, `file.js` or `website.js`.
 

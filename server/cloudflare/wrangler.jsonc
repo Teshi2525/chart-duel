@@ -11,6 +11,6 @@
   // Only the GitHub copy of the site, if its js/online.js ever points here.
   // CASH_MODE: "off", or "test" for pretend money. The codes are secrets, so they
   // are set with "wrangler secret put" and never written here.
-  "vars": { "ORIGINS": "https://teshi2525.github.io", "CASH_MODE": "off" },
+  "vars": { "ORIGINS": "https://teshi2525.github.io", "CASH_MODE": "test" },
   "observability": { "enabled": true }
 }
