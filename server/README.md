@@ -125,12 +125,12 @@ Their messages can't reach your own computer, so `RN_WEBHOOK_SECRET` isn't neede
 
 ### The review copy
 
-Online since January 2, 2027, at https://dualtrading-review.dualtrading.workers.dev. It's a private copy of the whole site as customers would see it once evaluations open, for the owners and their lawyer. It has its own address (`dualtrading-review`), database and codes, and uses practice coins on Sepolia. Nothing opens without a code, and every page says it's a review copy. The live site isn't touched.
+Online since January 2, 2027, at https://dualtrading-review.dualtrading.workers.dev. It's a copy of the whole site as customers would see it once evaluations open, so the owners' lawyer can try it like any customer. Anyone with the address can use it, from any country, without a code. The owner asked for that on January 2, 2027. It's hidden from search engines. It has its own address (`dualtrading-review`), database and codes, and uses practice coins on Sepolia. Every page says so. The owner's books at `wallet.html#owner` still need the owner's code. The live site isn't touched.
 
 From `server/cloudflare`:
 
 1. `wrangler deploy -c wrangler.review.jsonc`
-2. `zsh tools/review-codes.sh`, from the main folder. It asks for the owner's code and the one to give out, in pop-up boxes. Until they're set, nobody gets in. Running it again changes them, but browsers already let in stay in
+2. `zsh tools/review-codes.sh`, from the main folder. It asks for the owner's code and the one to give out, in pop-up boxes. The owner's opens the books. The other only matters if `REVIEW` goes back to `"yes"`, which asks everyone for a code
 3. `zsh tools/connect-request.sh review`, for the Client ID and Destination ID from the Sepolia setup above. Without them the wallet opens, but nothing can be paid in. `RN_WEBHOOK_SECRET` is optional: without it, the server asks about payments itself
 
 `COPY=review` in `build.mjs` turns evaluations on in this copy only. In the pages, `soon-only` wording is for before they open and `open-only` for after, so the review copy shows the terms, rules and policy planned for launch. To take it down: `wrangler delete -c wrangler.review.jsonc`.

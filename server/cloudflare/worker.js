@@ -76,8 +76,10 @@ async function tester(request, server) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), server = env.SERVER.get(env.SERVER.idFromName("main"));
-    const review = env.REVIEW === "yes";
-    if ((review ? PRIVATE(url.pathname) : shut(request.cf?.country, url.pathname)) && !await tester(request, server)) {
+    // "yes" asks everyone for a code. "open" lets everyone in, from anywhere, and is
+    // only for the copy with practice coins.
+    const review = env.REVIEW === "yes", free = env.REVIEW === "open" && env.CASH_MODE === "review";
+    if (!free && (review ? PRIVATE(url.pathname) : shut(request.cf?.country, url.pathname)) && !await tester(request, server)) {
       const headers = { "Cache-Control": "no-store" };
       if (url.pathname.startsWith("/api/")) return Response.json({ error: review ? "This copy is private." : "DualTrading isn't available in Malaysia for now." }, { status: review ? 403 : 451, headers });
       const page = await env.ASSETS.fetch(new Request(new URL("/blocked.html", url)));

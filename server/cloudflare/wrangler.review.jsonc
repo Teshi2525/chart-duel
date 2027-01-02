@@ -1,4 +1,4 @@
-// The private review copy: the whole site as customers would see it, with practice
+// The review copy: the whole site as customers would see it, with practice
 // coins. It has its own address, database and codes. See "The review copy" in ../README.md.
 {
   "name": "dualtrading-review",
@@ -9,7 +9,7 @@
   "assets": { "directory": "site", "binding": "ASSETS", "html_handling": "none", "run_worker_first": ["/", "/*.html", "/api/*"] },
   "durable_objects": { "bindings": [{ "name": "SERVER", "class_name": "Server" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Server"] }],
-  // Never "live" here. REVIEW asks everyone for a code before anything opens.
-  "vars": { "ORIGINS": "", "CASH_MODE": "review", "REVIEW": "yes" },
+  // Never "live" or "own" here: it's open to anyone, without a code.
+  "vars": { "ORIGINS": "", "CASH_MODE": "review", "REVIEW": "open" },
   "observability": { "enabled": true }
 }

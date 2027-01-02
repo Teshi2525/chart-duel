@@ -52,7 +52,7 @@ if (review) {
   change("blocked.html", /^.*(If you already have an account|Not in Malaysia\?).*\n/m, "");
   for (const name of readdirSync(site)) if (name.endsWith(".html") && wanted(name)) {
     change(name, "</head>", '  <meta name="robots" content="noindex">\n</head>');
-    change(name, "</body>", `  <p class="review-note">${own ? "Private copy. Real money, owners only." : "Private review copy. Practice coins only."}</p>\n</body>`);
+    change(name, "</body>", `  <p class="review-note">${own ? "Private copy. Real money, owners only." : "Review copy. Practice coins only, worth nothing."}</p>\n</body>`);
   }
 }
 if (own) cpSync(join(site, "blocked.html"), join(site, "developer.html"));
