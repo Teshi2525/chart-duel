@@ -5,9 +5,10 @@
 # They go in server/cloudflare/.dev.vars, which is never committed. With "review"
 # after it, they go to the private review copy on Cloudflare instead. Nothing is
 # printed, and the Client ID is only shown to Request Network, to check it works.
-# Only the Sepolia practice network is accepted.
+# Only the Sepolia practice network is accepted. "own" is for the owners' private
+# copy, which takes their own real USDC on Base, and accepts only that.
 WHERE="${1:-mac}"
-[[ "$WHERE" == (mac|review) ]] || { print 'Use "review", or nothing.'; exit 1; }
+[[ "$WHERE" == (mac|review|own) ]] || { print 'Use "review", "own", or nothing.'; exit 1; }
 WRANGLER="${WRANGLER:-wrangler}"
 FILE="${DEV_VARS:-${0:A:h}/../server/cloudflare/.dev.vars}"
 TITLE="Connect Request Network"
@@ -45,14 +46,18 @@ while true; do
   known "$client" && break
   wrong="Request Network doesn't know that Client ID. Copy it again."$'\n\n'
 done
-ask "2 of 2. Paste your Destination ID. It starts with 0x and has your wallet, the network and the coin in it." shown '^0x[0-9a-fA-F]{40}@eip155:11155111#[0-9A-Fa-f]{8}:0x(1[cC]7[dD]4[bB]196[cC][bB]0[cC]7[bB]01[dD]743[fF][bB][cC]6116[aA]902379[cC]7238|[fF]046[bB]3[cC][aA]5[aA][eE]2879[cC]6[bB][aA][cC][cC]4[dD]42[fF][aA][fF]363[eE][eE]8379[fF]78|370[dD][eE]27[fF][dD][bB]7[dD]1[fF][fF]1[eE]1[bB][aA][aA]7[dD]11[cC]5820[aA]324[cC][fF]623[cC])$' "That isn't a Destination ID for USDC or USDT on the Sepolia practice network. Copy all of it, and check the network is Sepolia."
+if [[ "$WHERE" == own ]]; then
+  ask "2 of 2. REAL MONEY. Paste your Destination ID for USDC on Base. It starts with 0x." shown '^0x[0-9a-fA-F]{40}@eip155:8453#[0-9A-Fa-f]{8}:0x833589[fF][cC][dD]6[eE][dD][bB]6[eE]08[fF]4[cC]7[cC]32[dD]4[fF]71[bB]54[bB][dD][aA]02913$' "That isn't a Destination ID for USDC on the Base network. Copy all of it, and check the network is Base."
+else
+  ask "2 of 2. Paste your Destination ID. It starts with 0x and has your wallet, the network and the coin in it." shown '^0x[0-9a-fA-F]{40}@eip155:11155111#[0-9A-Fa-f]{8}:0x(1[cC]7[dD]4[bB]196[cC][bB]0[cC]7[bB]01[dD]743[fF][bB][cC]6116[aA]902379[cC]7238|[fF]046[bB]3[cC][aA]5[aA][eE]2879[cC]6[bB][aA][cC][cC]4[dD]42[fF][aA][fF]363[eE][eE]8379[fF]78|370[dD][eE]27[fF][dD][bB]7[dD]1[fF][fF]1[eE]1[bB][aA][aA]7[dD]11[cC]5820[aA]324[cC][fF]623[cC])$' "That isn't a Destination ID for USDC or USDT on the Sepolia practice network. Copy all of it, and check the network is Sepolia."
+fi
 destination="$ANSWER"
 
-if [[ "$WHERE" == review ]]; then
+if [[ "$WHERE" != mac ]]; then
   cd "${0:A:h}/../server/cloudflare" || exit 1
   # Both at once, because the server won't start with only one of them.
-  if printf '{"RN_CLIENT_ID":"%s","RN_DESTINATION":"%s"}' "$client" "$destination" | "$WRANGLER" secret bulk -c wrangler.review.jsonc >/dev/null 2>&1; then
-    tell "Connected. Go back to Claude."; print "Saved to the review copy."; exit 0
+  if printf '{"RN_CLIENT_ID":"%s","RN_DESTINATION":"%s"}' "$client" "$destination" | "$WRANGLER" secret bulk -c "wrangler.$WHERE.jsonc" >/dev/null 2>&1; then
+    tell "Connected. Go back to Claude."; print "Saved to the $WHERE copy."; exit 0
   fi
   tell "That didn't save. Ask Claude to try again."; print "It didn't save."; exit 1
 fi

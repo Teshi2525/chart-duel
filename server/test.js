@@ -1021,6 +1021,25 @@ describe("real money, once it's switched on", () => {
     assert.throws(() => new Cash(fresh(), { ...real, mode: "review", request: { ...real.request, networks: undefined } }), /Real money isn't allowed/);
     assert.throws(() => new Cash(s.store, real), /has test money in it/);
   });
+  test("the owners can use their own real money, in a copy only their code opens", async (t) => {
+    const ask = live().settings.request.ask, base = (chain, token) => `${WALLET}@eip155:${chain}#80B12379:${token}`, USDC = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+    const own = { mode: "own", door: true, ownerCode: "the owner's own", request: { clientId: "cli_test", destination: base(8453, USDC), ask } };
+    for (const wrong of [{ door: false }, { code: "come on in" }]) assert.throws(() => new Cash(fresh(), { ...own, ...wrong }), /only works in a private copy/);
+    for (const destination of [base(11155111, "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"), base(1, USDC)]) assert.throws(() => new Cash(fresh(), { ...own, request: { ...own.request, destination } }), /isn't on the Base network/);
+    assert.throws(() => new Cash(fresh(), { ...own, request: { ...own.request, destination: base(8453, TOKEN) } }), /isn't for a coin/);
+    // Customers still can't use that network, and the practice copies can't either.
+    assert.throws(() => new Cash(fresh(), live({}, { networks: undefined, destination: own.request.destination }).settings), /isn't on a real network/);
+    for (const mode of ["test", "review"]) assert.throws(() => new Cash(fresh(), { ...own, mode }), /Real money isn't allowed/);
+    const s = await online({ cash: own });
+    t.after(s.stop);
+    const { body: { token, account } } = await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } });
+    assert.deepEqual([account.balance, account.cash.mode, s.cash.live], [0, "own", false]);
+    await s.ask("POST", "/api/cash/agree", { token, body: { adult: true, rules: true } });
+    const { body } = await s.ask("POST", "/api/cash/deposit", { token, body: { amount: 5 } });
+    assert.deepEqual([body.coin, body.network, body.payments.length, body.balance], ["USDC", "the Base network", 1, 0]);
+    assert.equal((await s.ask("POST", "/api/cash/deposit", { token, body: { amount: 96 } })).status, 409);
+    assert.throws(() => new Cash(s.store, { mode: "review" }), /has live money in it/);
+  });
   test("only people in the listed countries can pay, and anyone can still take money out", async (t) => {
     const s = await online({ cash: live().settings });
     t.after(s.stop);

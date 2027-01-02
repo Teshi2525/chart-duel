@@ -1,9 +1,11 @@
 // The private money section: paying in, taking out, and the owner's books.
 //
-// It has four modes. "test" uses free coins on Sepolia, a practice network, through
+// It has five modes. "test" uses free coins on Sepolia, a practice network, through
 // Request Network (request.js), for people with a code. "review" uses the same coins,
 // but works the way it will for customers, for the private review copy. "live" is for customers and
-// real money, and refuses to start until launch.js and README.md are done.
+// real money, and refuses to start until launch.js and README.md are done. "own" is
+// the same with the owners' own real money: a private copy that only their code
+// opens, so that payments can be tried for real before there are any customers.
 //
 // Customers pay into the owner's own wallet. Nothing is added to a balance until
 // Request Network, asked directly, says the payment is complete. Withdrawals go back
@@ -29,24 +31,25 @@ export const CASH = {
   DAILY: 100_00, // the most someone can add in a day
   MOST_FUND: 10_000_00, // the most the owner can put into the reward fund at once
   MOST_FEE: 100, // the largest evaluation, in dollars
-  RULES: { off: "", test: "2027-01-02-request", review: "2027-01-02-live", live: "2027-01-02-live" }, // change it to ask everyone to agree again
+  RULES: { off: "", test: "2027-01-02-request", review: "2027-01-02-live", own: "2027-01-02-live", live: "2027-01-02-live" }, // change it to ask everyone to agree again
 };
 const digest = (text) => createHash("sha256").update(text).digest();
 
 export class Cash {
-  constructor(store, { mode = "off", code = "", ownerCode = "", request, launch = LAUNCH } = {}) {
-    if (!["off", "test", "review", "live"].includes(mode)) throw new Error(`There is no "${mode}" money. It can be off or test, and live once server/README.md is done.`);
+  constructor(store, { mode = "off", code = "", ownerCode = "", request, launch = LAUNCH, door = false } = {}) {
+    if (!["off", "test", "review", "own", "live"].includes(mode)) throw new Error(`There is no "${mode}" money. It can be off or test, and live once server/README.md is done.`);
     const not = mode === "live" ? missing(launch) : [];
     if (not.length) throw new Error(`Real money can't be switched on yet. Missing in server/launch.js: ${not.join(", ")}.`);
+    if (mode === "own" && (code || !door)) throw new Error("The owners' own money only works in a private copy, with REVIEW on and no CASH_CODE.");
     for (const secret of [code, ownerCode]) if (secret && secret.length < 8) throw new Error("Use at least 8 characters for CASH_CODE and OWNER_CODE.");
     if (code && code === ownerCode) throw new Error("CASH_CODE and OWNER_CODE have to be different.");
-    Object.assign(this, { store, mode, code, ownerCode, launch, request: new RequestNetwork(mode === "off" ? {} : { ...request, real: mode === "live" }), asked: new Map(), opening: new Set() });
+    Object.assign(this, { store, mode, code, ownerCode, launch, request: new RequestNetwork(mode === "off" ? {} : { ...request, real: mode === "live", own: mode === "own" }), asked: new Map(), opening: new Set() });
     if (mode === "live" && !(this.request.ready && this.request.secret)) throw new Error("Real money needs RN_CLIENT_ID, RN_DESTINATION and RN_WEBHOOK_SECRET.");
-    if (mode !== "off") store.cashIs(this.live ? "live" : "test");
+    if (mode !== "off") store.cashIs(this.live || mode === "own" ? "live" : "test");
   }
   get live() { return this.mode === "live"; }
   // Whether it works the way it will for customers: no code, and no free credits.
-  get customers() { return this.live || this.mode === "review"; }
+  get customers() { return ["live", "review", "own"].includes(this.mode); }
   // Whether someone there may pay or take a paid evaluation. Taking money out is
   // never stopped by this. country comes from Cloudflare, and a VPN can hide it.
   serves(country) { return !this.live || this.launch.countries.includes(country); }

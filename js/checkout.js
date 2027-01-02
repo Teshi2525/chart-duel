@@ -12,7 +12,7 @@ const Checkout = {
   books: null, // the same for the owner's part
   pick: { fee: 20, size: 2, market: "nas" },
   customers: document.body.dataset.page === "wallet",
-  get live() { return ["live", "review"].includes(this.data?.mode); }, // review: the private copy, with practice coins
+  get live() { return ["live", "review", "own"].includes(this.data?.mode); }, // review and own: the private copies, with practice coins and the owners' own money
   // "test " with test money, and nothing with real money.
   get test() { return this.live ? "" : "test "; },
   KINDS: { deposit: "Added", withdraw: "Taken out", returned: "Withdrawal refused, returned", fee: "Evaluation fee", reward: "Reward", refund: "Fee returned" },

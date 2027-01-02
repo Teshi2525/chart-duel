@@ -135,9 +135,19 @@ From `server/cloudflare`:
 
 `COPY=review` in `build.mjs` turns evaluations on in this copy only. In the pages, `soon-only` wording is for before they open and `open-only` for after, so the review copy shows the terms, rules and policy planned for launch. To take it down: `wrangler delete -c wrangler.review.jsonc`.
 
+### Your own real money
+
+`wrangler.own.jsonc` puts up one more private copy, `dualtrading-own`. It's the same site and the same wallet, but takes **real USDC on Base**, so the owners can try paying in and out with their own money before there are customers. Only the owner's code opens it. The server refuses to start there with a code for anyone else, or without the door. It has its own database, because one with test money in it can't be used.
+
+1. `wrangler deploy -c wrangler.own.jsonc`, from `server/cloudflare`
+2. `zsh tools/review-codes.sh own`, for the code
+3. `zsh tools/connect-request.sh own`, for a Client ID and a Destination ID for USDC on Base
+
+Never give its code to a customer. This isn't the launch: customers need everything in the next section first.
+
 ## Real deposits and withdrawals
 
-They aren't here, on purpose. Request Network covers the technical part, and only asks its users to follow the law, so nobody else will check the rest for us. Before adding a real network to `REAL` in `request.js`, which comes last:
+Customers can't use any, on purpose. Request Network covers the technical part, and only asks its users to follow the law, so nobody else will check the rest for us. Before adding a real network to `REAL` in `request.js`, which comes last:
 
 1. Fill in `launch.js`. That needs legal advice that says this exact format is allowed where the owners and the customers live, and which licences it needs: charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too
 2. The seller's name, business address, email and phone number, also in `launch.js`. The wallet page shows them
