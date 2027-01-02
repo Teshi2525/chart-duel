@@ -26,3 +26,4 @@ function showBoard() {
 }
 addEventListener("account", showBoard);
 showBoard();
+if (!OPEN) document.getElementById("board-go").textContent = "Open the practice chart";

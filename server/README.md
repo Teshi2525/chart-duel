@@ -83,7 +83,7 @@ The whole repository has to be there, because the server reads the rules from `j
 - `cash.js`: the private checkout, its codes, limits and books
 - `access.js`: the countries the site is closed in, and letting testers in
 - `moonpay.js`: checks and reads MoonPay's messages. A rehearsal, not connected
-- `accounts.js`: names, passwords, staying logged in, and the demo wallet
+- `accounts.js`: names, passwords, staying logged in, and the record of demo credits
 - `arena.js`: waiting for others, larger evaluations, invites, and starting and ending matches
 - `match.js`: one evaluation: its price, orders, stops, ending early and results
 - `store.js`: the database, and the only place money moves
@@ -91,6 +91,8 @@ The whole repository has to be there, because the server reads the rules from `j
 - `test.js`: the tests
 
 ## The private checkout
+
+**Switched off since January 2, 2027**, along with evaluations (`OPEN` in `js/pass.js`). To try it on your own computer, set `CASH_MODE=test` and the two codes. Its evaluations also need `OPEN`.
 
 `checkout.html` and `cash.js`, with test money only. Someone with `CASH_CODE` can add pretend money, use it in evaluations against others in there, and ask to take it out. The owner marks each withdrawal as sent or refused, and the books show where every cent is. They should always add up.
 

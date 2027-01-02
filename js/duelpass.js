@@ -216,8 +216,9 @@ part("track").append(...REWARDS.map((reward, i) => {
 part("earn").append(...[
   [Pass.POINTS.match, "Finish an evaluation", "Pass or not. Leaving early doesn't count."],
   [Pass.POINTS.win, "Pass it", "On top of the points for finishing."],
-  [Pass.POINTS.deposit, "Add to your wallet", "The first time each day."],
 ].map(([points, what, note]) => el("div", {}, el("dt", {}, `+${points}`), el("dd", {}, el("strong", {}, what), el("span", {}, note)))));
+
+if (!OPEN) { part("earn-soon").hidden = false; part("earn-go").textContent = "Open the practice chart"; }
 
 // ---------- The win and lose screens ----------
 

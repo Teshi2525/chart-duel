@@ -1,4 +1,4 @@
-// Shared by every page: the header, the footer, the demo wallet and records.
+// Shared by every page: the header, the footer, balances and records.
 // To add a page to the menu, add one line to PAGES.
 const PAGES = [
   { id: "home", label: "Menu", href: "index.html#menu" },
@@ -10,8 +10,8 @@ const PAGES = [
   { id: "tickduel", label: "TickDuel", href: "tickduel/" }, // the other version of the site
 ];
 
-// Without a server, the demo wallet lives in this browser only, and anyone can
-// edit it. With one (online.js), the server keeps the credits and records, and
+// Without a server, records live in this browser only, and anyone can edit them.
+// With one (online.js), the server keeps them and the balance, and
 // this only shows them. Never use the browser's for anything worth real money.
 const Wallet = {
   KEY: "chart-duel-demo", // the site's old name, kept so nobody loses their credits
@@ -53,17 +53,6 @@ const Wallet = {
     return data.balance;
   },
 
-  // Adds free demo credits. Gives back what it earned in the DuelPass, or null.
-  async deposit(amount) {
-    if (!Online.on) {
-      const before = this.read().balance;
-      return this.change(amount) > before ? Pass.deposited() : null;
-    }
-    const from = Pass.data.points, { account, gained } = await Online.ask("wallet/demo", { amount });
-    Online.take(account);
-    return gained ? Pass.earned(from, account.points) : null;
-  },
-
   record(match) {
     const data = this.read();
     addToStats(data.stats, match);
@@ -71,9 +60,8 @@ const Wallet = {
     this.write(data);
   },
 
-  reset() { this.write({ balance: this.START, history: [], stats: freshStats() }); },
-
   show() {
+    for (const link of document.querySelectorAll("[data-log-in]")) link.hidden = !(Online.on && !Online.account);
     for (const spot of document.querySelectorAll("[data-balance]")) spot.textContent = Online.on && !Online.account ? "Log in" : money(this.read().balance);
   },
 };
@@ -142,21 +130,24 @@ const headerSpot = document.getElementById("site-header");
 if (headerSpot) {
   const links = PAGES.map((page) =>
     `<a href="${page.href}"${page.id === current ? ' aria-current="page"' : ""}>${page.label}</a>`).join("");
+  // Your balance, once there is one. Until then, only a way to log in.
+  const corner = OPEN ? `<a class="header-wallet" href="wallet.html"${current === "wallet" ? ' aria-current="page"' : ""} aria-label="Wallet">
+        <svg viewBox="0 0 40 30" aria-hidden="true"><path d="M7 16c0-7 6-10 13-10 3 0 6 .7 8 2l4-3v6c2 1.500 3 3 3 5h2v5h-3c-1 2-2 3-4 4v3h-5v-2h-8v2h-5v-4c-3-2-5-5-5-8zM6 13c-3-1-3-5 0-5M17 9h6M29 13v.5"/></svg>
+        <span data-balance></span>
+      </a>`
+    : `<a class="header-wallet" href="play.html#log-in" data-log-in hidden>Log in</a>`;
   headerSpot.innerHTML = `
     <header class="site-header">
       <a class="brand" href="index.html#menu">DualTrading</a>
       <nav aria-label="Main">${links}</nav>
-      <a class="header-wallet" href="wallet.html"${current === "wallet" ? ' aria-current="page"' : ""} aria-label="Wallet">
-        <svg viewBox="0 0 40 30" aria-hidden="true"><path d="M7 16c0-7 6-10 13-10 3 0 6 .7 8 2l4-3v6c2 1.500 3 3 3 5h2v5h-3c-1 2-2 3-4 4v3h-5v-2h-8v2h-5v-4c-3-2-5-5-5-8zM6 13c-3-1-3-5 0-5M17 9h6M29 13v.5"/></svg>
-        <span data-balance></span>
-      </a>
+      ${corner}
     </header>`;
 }
 const footerSpot = document.getElementById("site-footer");
 if (footerSpot) {
   footerSpot.innerHTML = `
     <footer class="site-footer">
-      Practice version. Demo credits only, no real money. Charts by
+      ${OPEN ? "" : "Evaluations aren't open yet, and there's nothing to pay for."} Charts by
       <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>.
       <a href="terms.html">Terms and Conditions</a>
       <a href="privacy.html">Privacy Policy</a>

@@ -79,7 +79,7 @@ const Checkout = {
     return this.form("Read this once", [
       el("ul", {},
         el("li", {}, "All the money here is pretend. It can't be bought, sent, withdrawn or swapped for anything."),
-        el("li", {}, "It's kept apart from your demo credits, and only used in evaluations with other people who are testing this."),
+        el("li", {}, "It's only used in evaluations with other people who are testing this."),
         el("li", {}, "The rules for passing, the fees and the rewards are the same as in the rest of the site. We pay the rewards from a fund of our own, never from anyone's fee. Most people don't pass, and the fee isn't returned if you don't."),
         el("li", {}, "This only tests whether a checkout works. Real money would need its own terms, which you'd be asked to accept first.")),
       tick("adult", "I'm 18 or older"), tick("rules", "I understand that this is test money"),

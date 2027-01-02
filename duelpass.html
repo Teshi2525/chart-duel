@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DuelPass: DualTrading</title>
-  <script src="js/online.js?v=2c9e19d5"></script>
-  <script src="js/pass.js?v=fce8cc84"></script>
-  <script src="js/look.js?v=c5b6c944"></script>
+  <script src="js/online.js?v=a8483bcf"></script>
+  <script src="js/pass.js?v=a0f9c410"></script>
+  <script src="js/look.js?v=b538bb9c"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="css/terminal.css?v=abbdfb78">
   <link rel="stylesheet" href="css/finish.css?v=73ea05bf">
   <link rel="stylesheet" href="css/duelpass.css?v=425aa07c">
-  <script src="js/site.js?v=98d5c05b" defer></script>
+  <script src="js/site.js?v=72b1c25f" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
@@ -32,7 +32,7 @@
   <script src="js/koi.js?v=68815b08" defer></script>
   <script src="js/brackets.js?v=7eec6950" defer></script>
   <script src="js/finish.js?v=b610b65d" defer></script>
-  <script src="js/duelpass.js?v=999e100a" defer></script>
+  <script src="js/duelpass.js?v=6bca3b64" defer></script>
 </head>
 <body data-page="duelpass">
   <div id="page-scene" aria-hidden="true"></div>
@@ -71,8 +71,9 @@
 
     <section class="earn" aria-labelledby="earn-title">
       <h2 id="earn-title">Earn DualPoints</h2>
+      <p id="earn-soon" hidden>You can earn them once evaluations open.</p>
       <dl id="earn"></dl>
-      <p><a class="button red big" href="play.html">Start an evaluation</a></p>
+      <p><a class="button red big" href="play.html" id="earn-go">Start an evaluation</a></p>
     </section>
   </main>
 

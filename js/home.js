@@ -74,7 +74,8 @@ function showMainMenu() {
   box.hidden = false;
   scene ??= new Scene(box);
   scene.show(themed ? Look.data.theme : "ink");
-  piggy ??= new Piggy(document.getElementById("piggy"));
+  for (const part of menu.querySelectorAll("[data-open]")) part.hidden = !OPEN;
+  if (OPEN) piggy ??= new Piggy(document.getElementById("piggy"));
   fillRecords();
   void menu.offsetWidth; // lays the menu out first, so its parts can glide in
   menu.classList.add("shown");

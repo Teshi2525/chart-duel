@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trade: DualTrading</title>
-  <script src="js/online.js?v=2c9e19d5"></script>
-  <script src="js/pass.js?v=fce8cc84"></script>
-  <script src="js/look.js?v=c5b6c944"></script>
+  <script src="js/online.js?v=a8483bcf"></script>
+  <script src="js/pass.js?v=a0f9c410"></script>
+  <script src="js/look.js?v=b538bb9c"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
@@ -14,9 +14,9 @@
   <link rel="stylesheet" href="css/styles.css?v=1d9d1439">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
   <link rel="stylesheet" href="css/terminal.css?v=abbdfb78">
-  <link rel="stylesheet" href="css/pages.css?v=bdce5de7">
+  <link rel="stylesheet" href="css/pages.css?v=c0847228">
   <link rel="stylesheet" href="css/finish.css?v=73ea05bf">
-  <script src="js/site.js?v=98d5c05b" defer></script>
+  <script src="js/site.js?v=72b1c25f" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
   <script src="js/sound.js?v=e4a7a32c" defer></script>
   <script src="js/music.js?v=0f7a1461" defer></script>
@@ -36,8 +36,8 @@
   <script src="js/terminal.js?v=1135d73f" defer></script>
   <script src="js/brackets.js?v=7eec6950" defer></script>
   <script src="js/finish.js?v=b610b65d" defer></script>
-  <script src="js/play.js?v=94a85991" defer></script>
-  <script src="js/account.js?v=e502fb17" defer></script>
+  <script src="js/play.js?v=a395f359" defer></script>
+  <script src="js/account.js?v=dae10d58" defer></script>
   <script src="js/larger.js?v=c3644920" defer></script>
   <script src="js/relay.js?v=99b4db7c" defer></script>
   <script src="js/friends.js?v=b3e6cd5d" defer></script>
@@ -51,6 +51,20 @@
   <main class="wrap">
     <section id="sign-in" class="sign-in" hidden></section>
     <section id="friend-room" class="friend-room" hidden></section>
+
+    <section id="closed" class="friend-room" hidden>
+      <h1>Evaluations open soon</h1>
+      <div class="panel friend-panel">
+        <p>You can't take one yet, and there's nothing to pay for. If anyone asks you to pay for a DualTrading evaluation, it isn't us.</p>
+        <p>The practice chart is open. It has every tool and indicator, a made-up price, and no timer.</p>
+        <p id="closed-error" class="error" role="alert"></p>
+        <p class="button-row">
+          <button type="button" class="button red big" id="closed-chart">Open the practice chart</button>
+          <a class="button secondary" href="rules.html">How evaluations will work</a>
+        </p>
+        <p id="closed-log-in" hidden><a href="#log-in">Log in or create an account</a> to keep your name and badges.</p>
+      </div>
+    </section>
 
     <section id="lobby" hidden>
       <h1>Choose your evaluation</h1>
@@ -132,7 +146,7 @@
               <p class="muted live-line"></p>
             </fieldset>
             <p id="high-summary" aria-live="polite"></p>
-            <p><span id="high-error" class="error" role="alert"></span> <a id="high-wallet" href="wallet.html" hidden>Add demo credits</a></p>
+            <p><span id="high-error" class="error" role="alert"></span> <a id="high-wallet" href="wallet.html" hidden>Open your wallet</a></p>
             <p class="button-row">
               <button class="button red big" type="submit" id="high-post">Find a trader</button>
               <a class="button secondary" href="#">Back to $100 and under</a>
@@ -148,7 +162,7 @@
         <section class="panel tables" aria-labelledby="high-waiting">
           <h2 id="high-waiting">Traders waiting</h2>
           <ul id="high-list"></ul>
-          <p class="muted">Everyone here is a practice bot, and the credits are pretend.<span class="online-only"> To be compared with a real person, press Find a trader.</span></p>
+          <p class="muted">Everyone here is a practice bot.<span class="online-only"> To be compared with a real person, press Find a trader.</span></p>
         </section>
       </div>
       <dialog id="deal" class="deal" aria-labelledby="deal-title">

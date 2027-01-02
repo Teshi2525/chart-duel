@@ -8,7 +8,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 
 **This is not gambling, and must not look or work like it.** The owner wants a skill evaluation, not a casino. See Evaluations below.
 
-**Today:** a practice version, in two places. The one on Cloudflare (https://dualtrading.dualtrading.workers.dev) uses our server, with real accounts and real opponents for demo credits. The one on GitHub Pages is kept in the browser, with no server: one trader compared with a named bot on real live prices, and an account, demo credits and DualPoints saved in the browser. People can also invite a friend by link, for demo credits.
+**Today:** evaluations are closed, and there is no money on the site, real or pretend. The owner asked for that on January 2, 2027. Visitors get the free practice chart, accounts, themes, settings, the leaderboard and the rules. It's in two places: Cloudflare (https://dualtrading.dualtrading.workers.dev), which uses our server for accounts, and GitHub Pages, which keeps everything in the browser. See Opening evaluations below.
 
 **Planned:** real opponents for everyone, accounts on a server, and a wallet with deposits and withdrawals.
 
@@ -33,11 +33,11 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 | Page | File | Purpose |
 |---|---|---|
 | Entrance and menu | `index.html` | The koi opening, then the menu, with your profile at the bottom right. `index.html#menu` skips the opening |
-| Play | `play.html` | The Trade page. Log in, pick an evaluation and preset, or invite a friend, trade live prices until the time runs out, then the result. Also a free made-up chart with no timer. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
+| Play | `play.html` | The Trade page. While evaluations are closed it says so, and offers the made-up practice chart, with `play.html#log-in` to log in. Once open: pick an evaluation and preset, or invite a friend, trade live prices until the time runs out, then the result. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
-| Wallet | `wallet.html` | The piggy bank, adding demo credits, and recent matches. Card, bank transfer and crypto were taken off, because listing them confused what people get. Put them back only when they work |
-| Test checkout | `checkout.html` | Private. Adding, using and taking out test money, and the owner's books. Needs the server and a code, and isn't in the menu. The Wallet page links to it when it's switched on |
+| Wallet | `wallet.html` | Says it isn't open yet. Nothing links to it while evaluations are closed. Adding demo credits was taken out for good, so it needs building again around real payments |
+| Test checkout | `checkout.html` | Private, and switched off (`CASH_MODE` in `server/cloudflare/wrangler.jsonc`), so the Cloudflare build leaves it out. Adding, using and taking out test money, and the owner's books |
 | Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
 | Rules | `rules.html` | How to pass, fees and rewards, scoring and rating |
 | Terms and Conditions | `terms.html` | What people agree to by entering |
@@ -69,6 +69,16 @@ To add one, give it the same id in each of these: `THEMES` in `js/look.js`, its 
 
 The pictures are drawn by the Python files in `art/source`, which need numpy, scipy, Pillow and Google Chrome. Run one, then `export.py`.
 
+## Opening evaluations
+
+`OPEN` in `js/pass.js` is the one switch, for the pages and the server. While it's `false`, the server refuses everything that leads to an evaluation (`EVALUATING` in `server/app.js`), new accounts get no credits, and the pages hide fees, balances, the wallet and the piggy bank. The code for evaluations is all still here, and the tests still cover it.
+
+**Don't just switch it on.** Underneath, fees and rewards still move as `demo` credits, which the owner doesn't want back. Before opening:
+
+- Do the steps under "Real deposits and withdrawals" in the server's README, and build the wallet
+- Decide what fees are paid with, and take out what's left of `demo` credits
+- Update the wording in `rules.html`, `terms.html`, `privacy.html`, `cookies.html` and `index.html`, which say evaluations aren't open
+
 ## Matches
 
 Evaluations use real prices, as they happen, from Hyperliquid's public feed (`js/live.js`). It needs no key. NAS100 there is a contract that follows the Nasdaq 100, not the index: always say so where it's explained. TickDuel uses the same feed with its own code.
@@ -93,7 +103,7 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 
 ## Server
 
-`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices, scoring and a private checkout, in plain JavaScript with nothing to install. It runs in Node.js, or on Cloudflare from `server/cloudflare/`. It's live on Cloudflare at https://dualtrading.dualtrading.workers.dev since January 2, 2027, with the private checkout switched on for test money. Its two codes are set with `wrangler secret put`, by the owner only.
+`server/`, with its own [README](server/README.md). It has accounts, balances, matching, live prices, scoring and a private checkout, in plain JavaScript with nothing to install. It runs in Node.js, or on Cloudflare from `server/cloudflare/`. It's live on Cloudflare at https://dualtrading.dualtrading.workers.dev since January 2, 2027. The private checkout is switched off. Its two codes, which also let people in from Malaysia, are set with `wrangler secret put`, by the owner only.
 
 **On Cloudflare** the website comes along, already switched to it, and the README has the steps. `app.js` is shared by both ways of running it, so keep anything that only works in Node.js in `main.js`, `file.js` or `website.js`.
 
@@ -126,10 +136,10 @@ Up to $100 only. `js/friends.js` for the match, and `js/relay.js` for the messag
 
 ## DuelPass
 
-Tiers, points and badges are in `js/pass.js`. Finishing an evaluation earns 5 DP, passing 10 more, the first deposit each day 50, and a first withdrawal 20 (`Pass.withdrew()`, unused because there are no withdrawals). The whole pass is 1,000 DP.
+Tiers, points and badges are in `js/pass.js`. Finishing an evaluation earns 5 DP, passing 10 more, and a first withdrawal 20 (`Pass.withdrew()`, unused because there are no withdrawals). The whole pass is 1,000 DP. Nobody can earn any while evaluations are closed.
 
 - Themes and badges only. Never sell DP, and never let it make an evaluation easier
-- Deposits count once a day because demo credits are free. Otherwise one person could finish the pass in a minute
+- Adding money never earns DP. It used to, with demo credits
 - The preview on `duelpass.html` must never change someone's saved chart. It uses its own `Layout.data` and only saves through `wearTheme`
 - The menu in the preview is the real `index.html?preview=<theme>` in a frame, so menu changes show up there by themselves
 - Keep badge names friendly. No slurs, including slang ones
@@ -188,7 +198,7 @@ Closed in Malaysia since January 2, 2027, until the owner says otherwise. `serve
 - `css/home.css`, `css/settings.css`, `css/pages.css`: entrance and menu, settings, and the other pages
 - `css/terminal.css`: the trading screen, and the stop and target labels
 - `css/finish.css`, `css/duelpass.css`: the win and lose screens, and the DuelPass page
-- `js/site.js`: header, footer, demo wallet, records, rating and rivals, used by every page
+- `js/site.js`: header, footer, balances, records, rating and rivals, used by every page
 - `js/online.js`: the link to our server. Runs first in the head of every page
 - `js/pass.js`: DualPoints, tiers, badges and your profile. Runs in the head of every page, before `look.js`
 - `js/look.js`: the chosen theme, your own chart picture, and agreeing to the terms. Runs in the head of every page
@@ -213,7 +223,7 @@ Closed in Malaysia since January 2, 2027, until the owner says otherwise. `serve
 - `js/badges.js`, `js/profile.js`: the badge drawings, and the profile banner and hub on the menu
 - `js/larger.js`: evaluations over $100
 - `js/blocked.js`: the testers' code on the blocked page
-- `js/settings.js`, `js/wallet.js`, `js/checkout.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
+- `js/settings.js`, `js/checkout.js`, `js/leaderboard.js`, `js/duelpass.js`: one page each
 
 Scripts share one global scope, so two files on the same page can't use the same top-level name. Saved data keeps its old `chart-duel-` names so nobody loses their credits or setup.
 

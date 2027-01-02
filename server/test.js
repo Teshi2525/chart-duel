@@ -448,7 +448,7 @@ describe("money", () => {
 const folder = mkdtempSync(join(tmpdir(), "dualtrading-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 async function online(options = {}) {
-  const running = await start({ port: 0, file: ":memory:", origins: ["https://good.example"], markets: options.markets ?? fakeMarkets(Date.now()), ...options });
+  const running = await start({ open: true, port: 0, file: ":memory:", origins: ["https://good.example"], markets: options.markets ?? fakeMarkets(Date.now()), ...options });
   const ask = async (method, path, { token, body, headers = {}, raw } = {}) => {
     const response = await fetch(`http://127.0.0.1:${running.port}${path}`, { method, headers: { ...(method === "POST" ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers }, body: method === "POST" ? raw ?? JSON.stringify(body ?? {}) : undefined });
     return { status: response.status, headers: response.headers, body: await response.json().catch(() => null) };
@@ -514,7 +514,7 @@ describe("accounts", () => {
 });
 
 describe("DualPoints and records", () => {
-  test("finishing, passing and the first deposit each day earn points, and badges need them", async () => {
+  test("finishing and passing earn points, and badges need them", async () => {
     const { arena, store, users: [a], finish, last } = setUp(1), accounts = new Accounts(store);
     assert.throws(() => accounts.badges(a, { badges: ["s1"] }), /can't wear/);
     arena.practice(a, { fee: 20, bots: ["Kage"] });
@@ -522,13 +522,12 @@ describe("DualPoints and records", () => {
     assert.deepEqual(match.bots.map((b) => b.name), ["Kage"]);
     finish(match, { [a]: [100, 3] });
     assert.deepEqual([last(a, "result").gained, last(a, "result").account.points, last(a, "result").rules], [15, 15, { target: true, loss: true, trades: true }]);
-    assert.deepEqual([accounts.addDemo(a, { amount: 50 }).gained, accounts.addDemo(a, { amount: 50 }).gained], [50, 0]);
     assert.deepEqual(accounts.badges(a, { badges: ["s1"] }).badges, ["s1"]);
     for (const badges of [["chud"], ["s1", "s1"], "s1", [5], [null], ["__proto__"]]) assert.throws(() => accounts.badges(a, { badges }));
     arena.practice(a, { fee: 20 });
     arena.leave(a);
     arena.step();
-    assert.equal(accounts.show(a).points, 65); // leaving earns nothing
+    assert.equal(accounts.show(a).points, 15); // leaving earns nothing
     const [left, passed] = accounts.history(a);
     assert.deepEqual([passed.rival, passed.bot, passed.mine, passed.change, passed.result], ["Kage", true, 100, 18, "Won"]);
     assert.deepEqual([left.change, left.result], [-20, "Lost"]);
@@ -556,7 +555,7 @@ describe("friends again, and deleting an account", () => {
     assert.deepEqual(store.audit(), []);
   });
   test("deleting needs the password, removes the name everywhere and can't be logged into", async () => {
-    const { arena, store, users: [x], finish } = setUp(1), accounts = new Accounts(store);
+    const { arena, store, users: [x], finish } = setUp(1), accounts = new Accounts(store, undefined, true);
     const { account: { id }, recovery } = await accounts.create({ name: "Going Away", password: "long enough" });
     arena.practice(id, { fee: 20 });
     finish([...arena.matches][0], { [id]: [100, 3] });
@@ -806,6 +805,24 @@ describe("the private section", () => {
   });
 });
 
+describe("while evaluations are closed", () => {
+  test("nobody gets credits or can start one, but accounts still work", async (t) => {
+    const s = await online({ open: false, cash: { mode: "off", code: "come on in", ownerCode: "the owner's own" } });
+    t.after(s.stop);
+    const { body: { token, account } } = await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } });
+    assert.equal(account.balance, 0);
+    for (const path of ["practice", "wait", "agree", "rooms", "rooms/join", "rooms/again", "rooms/start"]) {
+      const no = await s.ask("POST", `/api/${path}`, { token, body: { fee: 20, size: 2, most: 20, money: "demo" } });
+      assert.deepEqual([no.status, no.body.error], [403, "Evaluations aren't open yet."], path);
+    }
+    assert.equal((await s.ask("POST", "/api/cash/unlock", { token, body: { code: "the owner's own" } })).status, 403);
+    assert.equal(s.store.all("SELECT * FROM transfers").length, 0);
+    assert.equal((await s.ask("POST", "/api/name", { token, body: { name: "Teshi B" } })).body.name, "Teshi B");
+    assert.equal((await s.ask("GET", "/api/leaderboard")).status, 200);
+    for (const code of ["come on in", "the owner's own"]) assert.equal((await s.ask("POST", "/api/access", { body: { code } })).status, 200, "the codes still let people in");
+  });
+});
+
 describe("countries it isn't open in", () => {
   test("Malaysia is shut, apart from the pages that explain things", () => {
     assert.deepEqual(BLOCKED, ["MY"]);
@@ -845,7 +862,7 @@ describe("the web server", () => {
     t.after(s.stop);
     const { body: { token } } = await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } });
     for (const path of ["/api/account", "/api/wallet", "/api/history", "/api/stream", "/api/rooms"]) assert.equal((await s.ask("GET", path)).status, 401, path);
-    for (const path of ["/api/practice", "/api/wallet/demo", "/api/match/order", "/api/rooms/start"]) assert.equal((await s.ask("POST", path, { token: "x".repeat(43) })).status, 401, path);
+    for (const path of ["/api/practice", "/api/match/order", "/api/rooms/start"]) assert.equal((await s.ask("POST", path, { token: "x".repeat(43) })).status, 401, path);
     for (const path of ["/", "/data/dualtrading.db", "/../main.js", "/api/constructor", "/api/wallet/withdraw"]) assert.equal((await s.ask("GET", path, { token })).status, 404, path);
     assert.equal((await s.ask("GET", "/api/health", { headers: { Origin: "https://evil.example" } })).headers.get("access-control-allow-origin"), null);
     assert.equal((await s.ask("GET", "/api/health", { headers: { Origin: "https://good.example" } })).headers.get("access-control-allow-origin"), "https://good.example");
@@ -853,8 +870,7 @@ describe("the web server", () => {
     assert.equal((await s.ask("POST", "/api/practice", { token, raw: "[]" })).status, 400);
     assert.equal((await s.ask("POST", "/api/practice", { token, raw: `{"a":"${"x".repeat(9000)}"}` })).status, 413);
     assert.equal((await s.ask("POST", "/api/practice", { token, headers: { "Content-Type": "text/plain" } })).status, 415);
-    for (const amount of [1, -50, "50", 1e9, null]) assert.equal((await s.ask("POST", "/api/wallet/demo", { token, body: { amount } })).status, 400);
-    assert.equal((await s.ask("POST", "/api/wallet/demo", { token, body: { amount: 50 } })).body.account.balance, 1050);
+    assert.equal((await s.ask("POST", "/api/wallet/demo", { token, body: { amount: 50 } })).status, 404, "nobody can add credits");
     assert.deepEqual(s.store.audit(), []);
   });
   test("two people play a whole evaluation", async (t) => {

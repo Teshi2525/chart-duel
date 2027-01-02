@@ -15,6 +15,9 @@ for (const folder of ["css", "js"]) cpSync(join(root, folder), join(site, folder
 mkdirSync(join(site, "art"));
 for (const name of readdirSync(join(root, "art"))) if (name.endsWith(".webp") && wanted(name)) cpSync(join(root, "art", name), join(site, "art", name));
 
+// The test checkout only goes along while it's switched on.
+if (/"CASH_MODE": "off"/.test(readFileSync(join(here, "wrangler.jsonc"), "utf8"))) for (const name of ["checkout.html", "js/checkout.js"]) rmSync(join(site, name));
+
 writeFileSync(join(here, "website.js"), asModule());
 
 // Stops the build if the thing it changes isn't there any more.
@@ -31,9 +34,8 @@ change("index.html", 'href="tickduel/"', `href="${TICKDUEL}"`);
 change("index.html", /^.*js\/version\.js.*\n/m, "");
 // The pages have wording for the copy without a server too, hidden on the screen.
 // Here it goes completely, so that nobody reads two answers to one question.
-// wallet.html keeps its own, because its script needs the button.
 for (const name of readdirSync(site)) {
-  if (!name.endsWith(".html") || name === "wallet.html") continue;
+  if (!name.endsWith(".html")) continue;
   const path = join(site, name), text = readFileSync(path, "utf8")
     .replace(/^[ \t]*<(li|p|tr) class="(?:[\w-]+ )*offline-only">.*?<\/\1>\n/gm, "")
     .replace(/<span class="offline-only">.*?<\/span>/g, "");

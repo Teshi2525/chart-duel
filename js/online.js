@@ -1,4 +1,4 @@
-// The link to the DualTrading server, in server/. It keeps accounts, credits,
+// The link to the DualTrading server, in server/. It keeps accounts, balances,
 // records and DualPoints, and runs every evaluation. Loaded first in the head of
 // every page.
 //
