@@ -1,8 +1,8 @@
 // Request Network: makes payment pages, asks whether one was paid, and checks that
 // a message really came from them. Their guide: https://docs.request.network
 //
-// TEST NETWORK ONLY. It refuses any network but Sepolia, where coins are free and
-// worth nothing. README.md lists what has to be done before that can change.
+// PRACTICE NETWORK ONLY. It refuses any network but Sepolia, where coins are free
+// and worth nothing. README.md lists what has to be done before that can change.
 //
 // Money never passes through here. Customers pay straight into the owner's wallet,
 // and the owner pays withdrawals from that wallet by hand, so there is no private
@@ -14,26 +14,32 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { Problem } from "./rules.js";
 
 const API = "https://api.request.network/v2/", PAGES = "https://pay.request.network/";
-const NETWORK = { chain: "11155111", name: "sepolia" };
-// Its coins: the address that has to match, what to call it, and their name for it.
-const COINS = {
-  "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238": { coin: "USDC", id: "fUSDC-sepolia" },
-  "0xf046b3ca5ae2879c6bacc4d42faf363ee8379f78": { coin: "USDT", id: "fUSDT-sepolia" },
-  "0x370de27fdb7d1ff1e1baa7d11c5820a324cf623c": { coin: "FAU", id: "FAU-sepolia" },
+// The networks we take, each with its coins: the address that has to match, what to
+// call it, and their name for it.
+const PRACTICE = {
+  11155111: { name: "sepolia", label: "the Sepolia practice network", coins: {
+    "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238": { coin: "USDC", id: "fUSDC-sepolia" },
+    "0xf046b3ca5ae2879c6bacc4d42faf363ee8379f78": { coin: "USDT", id: "fUSDT-sepolia" },
+    "0x370de27fdb7d1ff1e1baa7d11c5820a324cf623c": { coin: "FAU", id: "FAU-sepolia" },
+  } },
 };
+// Real ones go here last, once everything in README.md is done. Empty means that
+// real money can't work, whatever the settings say.
+const REAL = {};
 const WALLET = /^0x[0-9a-f]{40}$/i, ID = /^[\w-]{1,200}$/;
 const AWAY = "Request Network isn't answering right now. Try again in a minute.";
 
 export class RequestNetwork {
-  constructor({ clientId = "", destination = "", secret = "", ask = fetch } = {}) {
+  constructor({ clientId = "", destination = "", secret = "", ask = fetch, real = false, networks = real ? REAL : PRACTICE } = {}) {
     Object.assign(this, { clientId, destination, secret, ask, ready: false });
     if (!clientId && !destination) return; // not set up yet
     const [, wallet, chain, token] = /^(0x[0-9a-f]{40})@eip155:(\d+)#[0-9a-f]{8}:(0x[0-9a-f]{40})$/i.exec(destination) ?? [];
     if (!clientId || !wallet) throw new Error("RN_CLIENT_ID and RN_DESTINATION both have to be set, copied whole from dashboard.request.network.");
-    if (chain !== NETWORK.chain) throw new Error("RN_DESTINATION isn't on the Sepolia test network. Real money isn't allowed yet. See server/README.md.");
-    const known = COINS[token.toLowerCase()];
+    const network = Object.hasOwn(networks, chain) ? networks[chain] : null;
+    if (!network) throw new Error(real ? "RN_DESTINATION isn't on a real network in server/request.js." : "RN_DESTINATION isn't on the Sepolia test network. Real money isn't allowed yet. See server/README.md.");
+    const known = network.coins[token.toLowerCase()];
     if (!known) throw new Error("RN_DESTINATION isn't for a coin in server/request.js.");
-    Object.assign(this, { wallet, coin: known.coin, currency: known.id, ready: true });
+    Object.assign(this, { wallet, network, coin: known.coin, currency: known.id, ready: true });
   }
 
   async call(path, body) {
@@ -63,7 +69,7 @@ export class RequestNetwork {
   }
   // A page where the owner pays someone. Nothing is sent until they sign it.
   payout(cents, wallet, reference) {
-    return this.make("secure-payments/payouts", { recipient: wallet, creatorWalletAddress: this.wallet, network: NETWORK.name, currency: this.currency, amount: dollars(cents), reference });
+    return this.make("secure-payments/payouts", { recipient: wallet, creatorWalletAddress: this.wallet, network: this.network.name, currency: this.currency, amount: dollars(cents), reference });
   }
   // Null until all of it has been paid. wallet is null if they don't know who paid.
   async paid(request) {

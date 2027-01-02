@@ -9,6 +9,7 @@ import { Accounts } from "./accounts.js";
 import { Arena } from "./arena.js";
 import { CASH, Cash } from "./cash.js";
 import { openFile } from "./file.js";
+import { LAUNCH, missing } from "./launch.js";
 import { start } from "./main.js";
 import { DELAY, Match } from "./match.js";
 import { RequestNetwork, genuine, sign } from "./request.js";
@@ -671,7 +672,8 @@ describe("the private section", () => {
   }
   test("there is no real money, and no way to switch it on", async () => {
     const { store } = setUp(0);
-    for (const mode of ["real", "live", "on", "TEST"]) assert.throws(() => new Cash(store, { mode }), /off or test/);
+    assert.throws(() => new Cash(store, { mode: "live" }), /can't be switched on yet/);
+    for (const mode of ["real", "on", "TEST", "LIVE"]) assert.throws(() => new Cash(store, { mode }), /off or test/);
     assert.throws(() => new Cash(store, { mode: "test", code: "short" }), /8 characters/);
     assert.throws(() => new Cash(store, { mode: "test", code: "the same one", ownerCode: "the same one" }), /different/);
     assert.equal(new Cash(store).mode, "off");
@@ -808,7 +810,7 @@ describe("the private section", () => {
   test("an evaluation uses test money only, and every cent is accounted for", async () => {
     const { arena, cash, users: [a, b], held, finish, books, last, store, money } = await inside();
     refuses(() => arena.wait(a, { most: 150, least: 150, money: "cash" }), /up to \$100/);
-    refuses(() => arena.wait(a, { fee: 100, money: "cash" }), /enough test money/);
+    refuses(() => arena.wait(a, { fee: 100, money: "cash" }), /enough money/);
     refuses(() => arena.wait(a, { fee: 20, money: "gold" }), /demo or cash/);
     arena.wait(a, { fee: 20, money: "cash" });
     assert.deepEqual(arena.openSeats(b), [{ fee: 20, size: 2, market: "nas", waiting: 1 }]);
@@ -940,6 +942,82 @@ describe("the private section", () => {
     assert.deepEqual([tries.slice(0, 9).every((n) => n === 403), tries.at(-1)], [true, 429]);
     for (const secret of [CODES.code, CODES.ownerCode, SECRET]) assert.ok(!JSON.stringify(s.store.all("SELECT * FROM users")).includes(secret));
     assert.equal(CASH.DAILY, 100_00);
+  });
+});
+
+// Real money, with everything filled in and a made-up real network. None of this is
+// true in the project itself, and the first test checks that.
+describe("real money, once it's switched on", () => {
+  const WALLET = "0x6923831ACf5c327260D7ac7C9DfF5b1c3cB3C7D7", THEIRS = "0x7A1F20C4D58E9B0A3C6D4E2F1B8A5C7D9E0F1234", TOKEN = `0x${"ab".repeat(20)}`;
+  const networks = { 999999: { name: "made-up", label: "a made-up network", coins: { [TOKEN]: { coin: "USDC", id: "USDC-made-up" } } } };
+  const launch = { lawyer: "2027-01-31", countries: ["SG"], seller: { name: "Example Ltd", address: "1 Example Road", email: "help@example.com", phone: "+1 555 0100" } };
+  function live(changes = {}, requests = {}) {
+    const pages = new Map();
+    const ask = async (url, { method }) => {
+      if (method === "POST") { const id = `r${pages.size + 1}`; pages.set(id, false); return new Response(JSON.stringify({ requestIds: [id], securePaymentUrl: `https://pay.request.network/?token=${id}` })); }
+      return new Response(JSON.stringify({ hasBeenPaid: pages.get(url.split("/").at(-1)), payerAddress: THEIRS, txHash: "0xabc" }));
+    };
+    return { pages, settings: { mode: "live", code: "come on in", ownerCode: "the owner's own", launch, request: { clientId: "cli_test", destination: `${WALLET}@eip155:999999#80B12379:${TOKEN}`, secret: "signed", networks, ask, ...requests }, ...changes } };
+  }
+  const fresh = () => new Store(openFile(":memory:"));
+  test("is locked in this project, and says what's missing", () => {
+    assert.ok(missing(LAUNCH).length > 0);
+    assert.throws(() => new Cash(fresh(), live({ launch: LAUNCH }).settings), /lawyer's written yes.*countries.*seller's name/);
+    for (const wrong of [{ lawyer: "yes" }, { countries: [] }, { countries: ["Singapore"] }, { countries: ["SG", "MY"] }, { seller: { ...launch.seller, phone: " " } }]) assert.throws(() => new Cash(fresh(), live({ launch: { ...launch, ...wrong } }).settings), /switched on yet/, JSON.stringify(wrong));
+    // Even with all of that, no real network is known yet, and the practice one isn't accepted.
+    for (const destination of [`${WALLET}@eip155:8453#80B12379:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`, `${WALLET}@eip155:11155111#80B12379:0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`]) assert.throws(() => new Cash(fresh(), live({}, { networks: undefined, destination }).settings), /isn't on a real network/);
+    for (const gone of [{ secret: "" }, { clientId: "", destination: "" }]) assert.throws(() => new Cash(fresh(), live({}, gone).settings), /Real money needs/);
+    assert.equal(new Cash(fresh(), live().settings).live, true);
+  });
+  test("test money can never turn into real money, or the other way round", () => {
+    const used = fresh(), other = fresh(), old = fresh();
+    new Cash(used, { mode: "test" });
+    assert.throws(() => new Cash(used, live().settings), /has test money in it/);
+    new Cash(other, live().settings);
+    assert.throws(() => new Cash(other, { mode: "test" }), /has live money in it/);
+    old.addToFund(500); // from before databases were marked
+    assert.throws(() => new Cash(old, live().settings), /has test money in it/);
+    assert.throws(() => used.run("UPDATE cash_kind SET kind = 'live'"), /never turns/);
+    assert.throws(() => used.run("DELETE FROM cash_kind"), /never turns/);
+  });
+  test("a customer pays, passes and is paid, without a code or any free credits", async () => {
+    const { store, arena, users: [a, b], finish } = setUp(2), { pages, settings } = live(), cash = arena.cash = new Cash(store, settings), had = store.balance(a);
+    cash.unlock(a, { code: settings.ownerCode });
+    await rejects(() => cash.deposit(a, { amount: 20 }), /accept the rules/);
+    for (const user of [a, b]) {
+      cash.agree(user, { adult: true, rules: true });
+      await cash.deposit(user, { amount: 20 });
+      pages.set([...pages.keys()].at(-1), true);
+      await cash.lookFor(user);
+      assert.equal(cash.show(user).balance, 20);
+    }
+    refuses(() => cash.books(b), /owner/);
+    for (const other of [() => arena.practice(a, { fee: 20 }), () => arena.openRoom(a, { fee: 20 })]) refuses(other, /only against other traders/);
+    refuses(() => arena.wait(a, { fee: 20, money: "demo" }), /paid from your balance/);
+    refuses(() => arena.wait(a, { most: 150, least: 150 }), /up to \$100/);
+    refuses(() => arena.wait(a, { fee: 20 }), /can't be set aside/);
+    cash.fill(a, { amount: 40 });
+    for (const user of [a, b]) arena.wait(user, { fee: 20 });
+    finish(arena.places.get(a).match, { [a]: [150, 3], [b]: [10, 3] });
+    assert.deepEqual([cash.show(a).balance, cash.show(b).balance, store.balance(a)], [38, 0, had]);
+    cash.withdraw(a, { amount: 38 });
+    await cash.payOut(a, { id: cash.books(a).requests[0].id });
+    pages.set([...pages.keys()].at(-1), true);
+    cash.asked.clear();
+    await cash.lookFor(a);
+    const books = cash.books(a);
+    assert.deepEqual([books.added, books.out, books.leaving, books.fees, books.rewards, books.fund, books.off, books.wrong], [40, 38, 0, 40, 38, 2, 0, 0]);
+  });
+  test("only people in the listed countries can pay, and anyone can still take money out", async (t) => {
+    const s = await online({ cash: live().settings });
+    t.after(s.stop);
+    const { body: { token, account } } = await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } });
+    assert.deepEqual([account.balance, account.cash.mode, account.cash.inside], [0, "live", true]);
+    const from = async (country, path, body = {}) => (await s.app.handle(new Request(`http://x/api/${path}`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}`, "X-Visitor-Country": "SG" }, body: JSON.stringify(body) }), "1.2.3.4", country)).status;
+    for (const country of ["US", "MY", null, "", undefined]) for (const path of ["cash/agree", "cash/deposit", "wait"]) assert.equal(await from(country, path, { adult: true, rules: true, amount: 20, fee: 20 }), 451, `${country} ${path}`);
+    assert.equal(await from("SG", "cash/agree", { adult: true, rules: true }), 200);
+    assert.equal(await from("SG", "cash/deposit", { amount: 20 }), 200);
+    assert.equal(await from("US", "cash/withdraw", { amount: 20, password: "correct horse" }), 409, "refused for having no wallet, and not for where they are");
   });
 });
 

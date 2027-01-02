@@ -12,6 +12,8 @@ import { Store } from "../store.js";
 const WAKE = 30000; // Cloudflare puts a quiet program to sleep after a minute or two
 const LINGER = 60000; // how long to keep the prices coming after everyone has gone
 
+const COUNTRY = "X-Visitor-Country";
+
 // The same five functions as ../file.js.
 const database = (storage) => {
   const { sql } = storage;
@@ -55,7 +57,7 @@ export class Server extends DurableObject {
   letIn(token) { return this.app.access.has(token); }
   async fetch(request) {
     await this.wake();
-    return this.app.handle(request, request.headers.get("CF-Connecting-IP") ?? "unknown");
+    return this.app.handle(request, request.headers.get("CF-Connecting-IP") ?? "unknown", request.headers.get(COUNTRY));
   }
 }
 
@@ -82,6 +84,9 @@ export default {
     }
     if (url.pathname === "/") { url.pathname = "/index.html"; return env.ASSETS.fetch(new Request(url, request)); }
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
-    return server.fetch(request);
+    // Written over whatever the visitor sent under that name.
+    const asked = new Request(request);
+    asked.headers.set(COUNTRY, request.cf?.country ?? "");
+    return server.fetch(asked);
   },
 };

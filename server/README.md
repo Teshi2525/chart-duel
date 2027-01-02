@@ -29,7 +29,7 @@ Set these as environment variables where it's hosted.
 | `DATABASE` | Where to keep the database file | `server/data/dualtrading.db` |
 | `ORIGINS` | The websites allowed to use it, with commas between | The live site, and a local copy on port 8124 |
 | `TRUST_PROXY` | Set to `1` only if the host puts its own proxy in front, or people could dodge the login limits. Cloudflare doesn't use it | Off |
-| `CASH_MODE` | `test` switches on the private checkout, with test money. There is no other kind | `off` |
+| `CASH_MODE` | `test` switches on the private checkout, with test money. `live` is real money, and is refused until `launch.js` is filled in and `request.js` knows a real network | `off` |
 | `CASH_CODE` | What invited people type to open the checkout. At least 8 characters | Nobody can open it |
 | `OWNER_CODE` | The same for the owner, who also sees the books. Different from `CASH_CODE` | Nobody sees the books |
 | `RN_CLIENT_ID` | A "backend" Client ID from Request Network, made with no allowed domains | Nobody can add money |
@@ -85,6 +85,7 @@ The whole repository has to be there, because the server reads the rules from `j
 - `cloudflare/`: run it on Cloudflare instead
 - `cash.js`: the private checkout, its codes, limits and books
 - `access.js`: the countries the site is closed in, and letting testers in
+- `launch.js`: what has to be true before real money. Nothing is filled in yet
 - `request.js`: talks to Request Network, and checks its messages. Test network only
 - `accounts.js`: names, passwords, staying logged in, and the record of demo credits
 - `arena.js`: waiting for others, larger evaluations, invites, and starting and ending matches
@@ -101,7 +102,7 @@ The whole repository has to be there, because the server reads the rules from `j
 
 The firm pays rewards from a **reward fund**, which the owner fills from the same page. Fees are the firm's income and never go into it. Before an evaluation starts, the most it could pay is set aside, and if there isn't enough the evaluation can't start and nobody is charged. What isn't paid goes back. A new server starts with an empty fund, so the owner has to fill it first.
 
-It shows that the money side works before any real money is near it. `CASH_MODE` accepts `off` and `test`, and anything else keeps it off. Don't add a real mode before the steps below are done.
+It shows that the money side works before any real money is near it. `CASH_MODE` `live` is locked, and wrong settings keep everything off. Don't unlock it before the steps below are done.
 
 ### Payments through Request Network
 
@@ -124,16 +125,20 @@ Their messages can't reach your own computer, so `RN_WEBHOOK_SECRET` isn't neede
 
 ## Real deposits and withdrawals
 
-They aren't here, on purpose. Request Network covers the technical part, and only asks its users to follow the law, so nobody else will check the rest for us. Before changing `request.js` to allow a real network:
+They aren't here, on purpose. Request Network covers the technical part, and only asks its users to follow the law, so nobody else will check the rest for us. Before adding a real network to `REAL` in `request.js`, which comes last:
 
-1. Legal advice that says this exact format is allowed where the owners and the customers live, and which licences it needs: charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too
-2. The seller's name, business address, email and phone number on the site
+1. Fill in `launch.js`. That needs legal advice that says this exact format is allowed where the owners and the customers live, and which licences it needs: charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too
+2. The seller's name, business address, email and phone number, also in `launch.js`. The wallet page shows them
 3. ~~A short delay on orders.~~ Done: see "Faster prices" below
 4. The reward fund in real money, put in by the owners and kept apart from fees and from people's balances. The rules and terms promise this
-5. **Wipe every test balance, payment and fund entry, or start with a new database.** They're all marked `cash`, so they would turn into real money
+5. **Start with a new database.** One that has ever held test money is refused, so it can't turn into real money. On Cloudflare that means a new name instead of `"main"` in `worker.js`. Everyone makes a new account
 6. Decide what happens to a payment from someone who should have been refused, such as from a closed country, because crypto that has been sent can't be turned away
 7. Check where withdrawals would go when a customer pays from another network, or from a wallet that is itself a program. Sending to the wrong kind of address loses the money
 8. Put `RN_WEBHOOK_SECRET` in, and have something warn us if the books stop adding up
+
+**What `live` changes:** the customers' `wallet.html` takes over from the private page, nobody needs a code, new accounts get no free credits, and fees and rewards use the real balance. Only people in the listed countries can pay or take an evaluation, going by Cloudflare. Taking money out is never blocked by country. To begin with, evaluations are only against other people who are waiting, up to $100: no practice bots, no invites and nothing larger. The owner opens `wallet.html#owner` and enters the owner's code to see the books and send withdrawals.
+
+Then set `OPEN` to `true` in `js/pass.js`, and update the pages that say evaluations aren't open.
 
 Never put a private key or recovery phrase in this project.
 

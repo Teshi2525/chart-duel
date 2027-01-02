@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Wallet: DualTrading</title>
-  <script src="js/online.js?v=a8483bcf"></script>
+  <script src="js/online.js?v=6832d11d"></script>
   <script src="js/pass.js?v=a0f9c410"></script>
   <script src="js/look.js?v=b538bb9c"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,18 +13,27 @@
   <link rel="stylesheet" href="css/styles.css?v=1d9d1439">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
   <link rel="stylesheet" href="css/pages.css?v=c0847228">
-  <script src="js/site.js?v=72b1c25f" defer></script>
+  <script src="js/site.js?v=1d5c510b" defer></script>
   <script src="js/scenes.js?v=7a1bf4d2" defer></script>
+  <script src="js/sound.js?v=e4a7a32c" defer></script>
+  <script src="js/music.js?v=0f7a1461" defer></script>
+  <script src="js/market.js?v=ceb411f9" defer></script>
+  <script src="js/ui.js?v=12d4b25e" defer></script>
+  <script src="js/checkout.js?v=356c1009" defer></script>
 </head>
 <body data-page="wallet">
   <div id="page-scene" aria-hidden="true"></div>
   <div id="site-header"></div>
 
-  <main class="wrap prose">
-    <h1>The wallet isn't open yet</h1>
-    <p class="lead">There is nothing to add, buy or withdraw here. Evaluations open soon.</p>
-    <p>DualTrading doesn't take payments by card, bank transfer or crypto today. If someone asks you to pay for DualTrading, it isn't us.</p>
-    <p class="button-row"><a class="button red" href="play.html">Open the practice chart</a> <a class="button secondary" href="rules.html">How evaluations will work</a></p>
+  <main class="wrap checkout-page">
+    <div id="wallet-closed" class="prose">
+      <h1>The wallet isn't open yet</h1>
+      <p class="lead">There is nothing to add, buy or withdraw here. Evaluations open soon.</p>
+      <p>DualTrading doesn't take payments by card, bank transfer or crypto today. If someone asks you to pay for DualTrading, it isn't us.</p>
+      <p class="button-row"><a class="button red" href="play.html">Open the practice chart</a> <a class="button secondary" href="rules.html">How evaluations will work</a></p>
+    </div>
+    <h1 id="wallet-title" hidden>Wallet</h1>
+    <div id="checkout" hidden><p role="status">Opening...</p></div>
   </main>
 
   <div id="site-footer"></div>

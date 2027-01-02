@@ -36,7 +36,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 | Play | `play.html` | The Trade page. While evaluations are closed it says so, and offers the made-up practice chart, with `play.html#log-in` to log in. Once open: pick an evaluation and preset, or invite a friend, trade live prices until the time runs out, then the result. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
-| Wallet | `wallet.html` | Says it isn't open yet. Nothing links to it while evaluations are closed. Adding demo credits was taken out for good, so it needs building again around real payments |
+| Wallet | `wallet.html` | Says it isn't open yet, and nothing links to it. Once real money is switched on, customers add and take out money here. It uses `js/checkout.js`, like the test page |
 | Test checkout | `checkout.html` | Private, and switched off (`CASH_MODE` in `server/cloudflare/wrangler.jsonc`), so the Cloudflare build leaves it out. Adding, using and taking out test money, and the owner's books |
 | Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
 | Rules | `rules.html` | How to pass, fees and rewards, scoring and rating |
@@ -119,6 +119,7 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 - The server decides everything. A page only says what it wants to do, and trades at the server's own price
 - Its rules come from `js/market.js`, and its prices from `js/live.js`, which can't touch the page for that reason. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Tiers and points come from `js/pass.js`. Change both, and the tests check they match
 - Money only moves through `Store.move()`, in whole cents, and the record of it can't be edited
+- Real money is `CASH_MODE` `live`, and it's locked: `server/launch.js` has to be filled in with what the owners have confirmed, and `REAL` in `server/request.js` needs a real network. Never fill either in with guesses, and only add the network after every other step in the server's README
 - There are two kinds of money, `demo` and `cash`, and they never mix. `cash` is the private checkout's test money (`server/cash.js`). It's only used between people, never against bots
 - `server/request.js` takes payments and prepares withdrawals through Request Network, on its Sepolia practice network only, where coins are worth nothing. It refuses any other network. Don't change that before the steps in the server's README are done. Money is only added after asking Request Network directly (`Cash.settle()`), never because a message or a page said so. Withdrawals only go back to the wallet that paid, and the owner signs them by hand
 - Nothing real. Don't add real deposits or withdrawals before the steps in its README are done. Never put a private key or recovery phrase in this project
