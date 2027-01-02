@@ -123,6 +123,18 @@ It shows that the money side works before any real money is near it. `CASH_MODE`
 
 Their messages can't reach your own computer, so `RN_WEBHOOK_SECRET` isn't needed there. Payments just take a little longer to show.
 
+### The review copy
+
+A private copy of the whole site as customers would see it once evaluations open, for the owners and their lawyer. It has its own address (`dualtrading-review`), database and codes, and uses practice coins on Sepolia. Nothing opens without a code, and every page says it's a review copy. The live site isn't touched.
+
+From `server/cloudflare`:
+
+1. `wrangler deploy -c wrangler.review.jsonc`
+2. `wrangler secret put CASH_CODE -c wrangler.review.jsonc`, and the same for `OWNER_CODE`. Give out the first. Until they're set, nobody gets in
+3. The same for `RN_CLIENT_ID`, `RN_DESTINATION` and `RN_WEBHOOK_SECRET`, from the Sepolia setup above. Without them the wallet opens, but nothing can be paid in
+
+`COPY=review` in `build.mjs` turns evaluations on in this copy only. In the pages, `soon-only` wording is for before they open and `open-only` for after, so the review copy shows the terms, rules and policy planned for launch. To take it down: `wrangler delete -c wrangler.review.jsonc`.
+
 ## Real deposits and withdrawals
 
 They aren't here, on purpose. Request Network covers the technical part, and only asks its users to follow the law, so nobody else will check the rest for us. Before adding a real network to `REAL` in `request.js`, which comes last:

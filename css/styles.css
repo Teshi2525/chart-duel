@@ -12,7 +12,9 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 /* Wording and controls for when there is a server (js/online.js), and when there isn't. */
-:root:not(.online) .online-only, .online .offline-only { display: none !important; }
+:root:not(.online) .online-only, .online .offline-only, :root:not(.selling) .open-only, .selling .soon-only { display: none !important; }
+/* Only in the private review copy (server/cloudflare/build.mjs). */
+.review-note { position: fixed; bottom: 0; left: 50%; z-index: 60; margin: 0; padding: .15rem .8rem .2rem; transform: translateX(-50%); background: #0d0c0b; border: 1px solid var(--metal); border-bottom: 0; color: var(--metal); font-size: .85rem; white-space: nowrap; pointer-events: none; }
 
 body {
   margin: 0;

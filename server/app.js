@@ -117,7 +117,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
       return cash.unlock(user, body);
     },
     "POST /api/cash/agree": ({ user, body }) => cash.agree(user, body),
-    "POST /api/cash/deposit": ({ user, body }) => { limits.check(`pay #${user}`, 20, 60 * MINUTE); return cash.deposit(user, body); },
+    "POST /api/cash/deposit": ({ user, body, url }) => { limits.check(`pay #${user}`, 20, 60 * MINUTE); return cash.deposit(user, body, url.protocol === "https:" ? `${url.origin}/${cash.customers ? "wallet" : "checkout"}.html` : null); },
     "POST /api/cash/cancel": ({ user, body }) => cash.cancel(user, body),
     "POST /api/cash/withdraw": withPassword((user, body) => cash.withdraw(user, body)),
     "GET /api/cash/books": ({ user }) => cash.books(user),

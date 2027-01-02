@@ -77,7 +77,7 @@ The pictures are drawn by the Python files in `art/source`, which need numpy, sc
 
 - Do the steps under "Real deposits and withdrawals" in the server's README, and build the wallet
 - Decide what fees are paid with, and take out what's left of `demo` credits
-- Update the wording in `rules.html`, `terms.html`, `privacy.html`, `cookies.html` and `index.html`, which say evaluations aren't open
+- Check the `open-only` wording in `rules.html`, `terms.html`, `privacy.html` and `index.html`, which takes over from `soon-only` when `OPEN` is on. The lawyer reads it first, in the private review copy (see the server's README), and hasn't approved it yet. Update `cookies.html` too
 
 ## Matches
 

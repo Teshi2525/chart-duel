@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { Access, BLOCKED, cookieFrom, shut } from "./access.js";
+import { Access, BLOCKED, PRIVATE, cookieFrom, shut } from "./access.js";
 import { Accounts } from "./accounts.js";
 import { Arena } from "./arena.js";
 import { CASH, Cash } from "./cash.js";
@@ -1008,6 +1008,19 @@ describe("real money, once it's switched on", () => {
     const books = cash.books(a);
     assert.deepEqual([books.added, books.out, books.leaving, books.fees, books.rewards, books.fund, books.off, books.wrong], [40, 38, 0, 40, 38, 2, 0, 0]);
   });
+  test("the review copy works like the real thing, with practice coins and nothing real", async (t) => {
+    const s = await online({ cash: { mode: "review", code: "come on in", ownerCode: "the owner's own" } });
+    t.after(s.stop);
+    const { body: { token, account } } = await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } });
+    assert.deepEqual([account.balance, account.cash.mode, account.cash.inside, s.cash.live], [0, "review", true, false]);
+    await s.ask("POST", "/api/cash/agree", { token, body: { adult: true, rules: true } });
+    assert.match((await s.ask("POST", "/api/cash/deposit", { token, body: { amount: 20 } })).body.error, /isn't set up/);
+    assert.equal((await s.ask("POST", "/api/practice", { token, body: { fee: 20 } })).status, 403);
+    assert.equal((await s.ask("GET", "/api/cash", { token })).body.seller, null);
+    const real = live().settings;
+    assert.throws(() => new Cash(fresh(), { ...real, mode: "review", request: { ...real.request, networks: undefined } }), /Real money isn't allowed/);
+    assert.throws(() => new Cash(s.store, real), /has test money in it/);
+  });
   test("only people in the listed countries can pay, and anyone can still take money out", async (t) => {
     const s = await online({ cash: live().settings });
     t.after(s.stop);
@@ -1042,6 +1055,8 @@ describe("while evaluations are closed", () => {
 describe("countries it isn't open in", () => {
   test("Malaysia is shut, apart from the pages that explain things", () => {
     assert.deepEqual(BLOCKED, ["MY"]);
+    for (const path of ["/", "/index.html", "/terms.html", "/wallet.html", "/api/account", "/api/stream"]) assert.equal(PRIVATE(path), true, path);
+    for (const path of ["/blocked.html", "/api/access", "/api/request-network"]) assert.equal(PRIVATE(path), false, path);
     for (const path of ["/", "/index.html", "/play.html", "/api/account", "/api/stream", "/api/cash/unlock"]) assert.equal(shut("MY", path), true, path);
     for (const path of ["/terms.html", "/privacy.html", "/cookies.html", "/blocked.html", "/api/access", "/api/request-network"]) assert.equal(shut("MY", path), false, path);
     for (const country of ["US", "SG", null, undefined, "T1"]) assert.equal(shut(country, "/play.html"), false, String(country));

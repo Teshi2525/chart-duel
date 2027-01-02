@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy: DualTrading</title>
-  <script src="js/online.js?v=6832d11d"></script>
-  <script src="js/pass.js?v=a0f9c410"></script>
-  <script src="js/look.js?v=b538bb9c" data-open></script>
+  <script src="js/online.js?v=935a2d77"></script>
+  <script src="js/pass.js?v=6b685fa4"></script>
+  <script src="js/look.js?v=61b3adfd" data-open></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Ma+Shan+Zheng&family=Shippori+Mincho:wght@400;500;600&family=Yuji+Boku&display=swap">
-  <link rel="stylesheet" href="css/styles.css?v=1d9d1439">
+  <link rel="stylesheet" href="css/styles.css?v=93b432a8">
   <link rel="stylesheet" href="css/themes.css?v=16cdcf69">
   <link rel="stylesheet" href="css/pages.css?v=c0847228">
   <script src="js/site.js?v=1d5c510b" defer></script>
@@ -22,7 +22,7 @@
 
   <main class="wrap prose terms">
     <h1>Privacy Policy</h1>
-    <p class="lead">We keep as little about you as we can. You never have to give us your real name, email, card, bank or crypto details.</p>
+    <p class="lead">We keep as little about you as we can. <span class="soon-only">You never have to give us your real name, email, card, bank or crypto details.</span><span class="open-only">You don't need to give us your real name or email to have an account. If you pay, we keep the public address of the crypto wallet you paid from.</span></p>
     <p class="muted">Last updated January 2, 2027.</p>
 
     <h2>1. Who this covers</h2>
@@ -42,6 +42,7 @@
           <tr class="online-only"><td data-head="Information">Evaluations: the market, fee, size, time, score and result</td><td data-head="Where it's kept">Our server</td><td data-head="Why">To work out results and show your history</td><td data-head="For how long">They stay after you delete your account, without your name, because other traders' results depend on them</td></tr>
           <tr class="online-only"><td data-head="Information">The test checkout we used to have: pretend amounts, coins and times</td><td data-head="Where it's kept">Our server. Only if you were given a code and used it</td><td data-head="Why">It was a test. It's switched off now</td><td data-head="For how long">The same as evaluations</td></tr>
           <tr class="online-only"><td data-head="Information">Internet address and basic request details, such as the page, the time, your country and your browser type</td><td data-head="Where it's kept">Our server's memory, and Cloudflare's logs, which we can read</td><td data-head="Why">To stop attacks and password guessing, to find faults, and to apply our country block</td><td data-head="For how long">Up to an hour in our server's memory. Up to 7 days in the logs</td></tr>
+          <tr class="open-only"><td data-head="Information">Payments: amounts, coin, times, the public address of the wallet you paid from, and where each payment is on the blockchain</td><td data-head="Where it's kept">Our server. The blockchain itself is public, and nobody can delete it</td><td data-head="Why">To add your money, send withdrawals back to you, and keep our books</td><td data-head="For how long">They stay after you delete your account, without your name, as records of payments</td></tr>
           <tr class="offline-only"><td data-head="Information">Username, and a scrambled form of your password</td><td data-head="Where it's kept">Your browser</td><td data-head="Why">To keep traders apart on a shared device. It isn't strong security</td><td data-head="For how long">Until you clear it</td></tr>
           <tr class="offline-only"><td data-head="Information">Records, rating, DualPoints, badges, and any demo credits from when we gave them out</td><td data-head="Where it's kept">Your browser</td><td data-head="Why">To run your account</td><td data-head="For how long">Until you clear it</td></tr>
           <tr class="offline-only"><td data-head="Information">Your device's time zone</td><td data-head="Where it's kept">Read by the page and not kept</td><td data-head="Why">To apply our country block</td><td data-head="For how long">Not kept</td></tr>
@@ -72,7 +73,8 @@
           <tr class="offline-only"><td data-head="Service">EMQX and HiveMQ</td><td data-head="What it does">Pass messages between friends in the same evaluation. The messages are encrypted, so they can't read your username or score</td></tr>
           <tr><td data-head="Service">Google Fonts</td><td data-head="What it does">The lettering</td></tr>
           <tr><td data-head="Service">unpkg</td><td data-head="What it does">The chart software</td></tr>
-          <tr><td data-head="Service">Hyperliquid</td><td data-head="What it does">Live prices for evaluations, once they open. It isn't told your username or your trades</td></tr>
+          <tr class="open-only"><td data-head="Service">Request Network</td><td data-head="What it does">Runs the page you pay on. We send it the amount and a payment number, and not your username. It tells us which wallet paid</td></tr>
+          <tr><td data-head="Service">Hyperliquid</td><td data-head="What it does">Live prices for evaluations<span class="soon-only">, once they open</span>. It isn't told your username or your trades</td></tr>
         </tbody>
       </table>
     </div>
@@ -80,7 +82,7 @@
 
     <h2>5. Your choices</h2>
     <ul>
-      <li class="online-only">See your information: your profile and leaderboard record show what we keep about your trading. We keep past evaluations too, and don't show them while evaluations are closed.</li>
+      <li class="online-only">See your information: your profile and leaderboard record show what we keep about your trading. <span class="soon-only">We keep past evaluations too, and don't show them while evaluations are closed.</span><span class="open-only">Your payments are on the Wallet page.</span></li>
       <li class="online-only">Correct it: you can change your username in your profile, up to 3 times.</li>
       <li class="online-only">Delete it: you can delete your account from your profile. Your username, password, recovery code and badges go straight away. Your results and numbers stay, without your name. Cloudflare can keep an older copy of the database for up to 30 days.</li>
       <li class="offline-only">See, correct or delete it: it's all in your browser. Clearing your browser's data for this site deletes it.</li>
@@ -94,7 +96,7 @@
     <p>The site is for adults. If you think someone under 18 has an account, tell us and we'll delete it.</p>
 
     <h2>8. Changes</h2>
-    <p>If this policy changes in an important way, we'll update the date above and ask you to agree to the terms again. Real payments would need more information about you, so they would come with a new policy first.</p>
+    <p>If this policy changes in an important way, we'll update the date above and ask you to agree to the terms again.<span class="soon-only"> Real payments would need more information about you, so they would come with a new policy first.</span></p>
 
     <h2>9. Contact</h2>
     <p>Open an issue on the <a href="https://github.com/Teshi2525/chart-duel/issues">project's GitHub page</a>. Issues are public, so leave out anything private and say that you'd like to talk privately.</p>

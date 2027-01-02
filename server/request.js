@@ -64,8 +64,8 @@ export class RequestNetwork {
     return { request: requestIds[0], url };
   }
   // A page where a customer pays us this many cents.
-  page(cents, reference) {
-    return this.make("secure-payments", { requests: [{ destinationId: this.destination, amount: dollars(cents) }], reference });
+  page(cents, reference, back = null) {
+    return this.make("secure-payments", { requests: [{ destinationId: this.destination, amount: dollars(cents) }], reference, ...(back ? { redirectUrl: back, redirectLabel: "Back to DualTrading" } : {}) });
   }
   // A page where the owner pays someone. Nothing is sent until they sign it.
   payout(cents, wallet, reference) {
