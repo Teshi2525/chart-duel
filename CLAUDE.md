@@ -107,6 +107,7 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 - Its rules come from `js/market.js`, and its prices from `js/live.js`, which can't touch the page for that reason. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Tiers and points come from `js/pass.js`. Change both, and the tests check they match
 - Money only moves through `Store.move()`, in whole cents, and the record of it can't be edited
 - There are two kinds of money, `demo` and `cash`, and they never mix. `cash` is the private checkout's test money (`server/cash.js`). It's only used between people, never against bots
+- `server/moonpay.js` rehearses MoonPay Commerce's messages in the private checkout, with test money. It isn't connected. Don't give it a key, a wallet address or a web address before the steps in the server's README are done
 - Nothing real. Don't add real deposits or withdrawals before the steps in its README are done. Never put a private key or recovery phrase in this project
 - After changing it, `js/market.js`, `js/live.js`, `js/pass.js` or `js/brackets.js`, run `node --test server/test.js`
 - Never commit `server/data/`. It holds people's accounts

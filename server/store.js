@@ -73,6 +73,11 @@ const SCHEMA = `
     ended INTEGER
   ) STRICT;
   CREATE INDEX IF NOT EXISTS payments_by_user ON payments (user_id);
+  -- Deposits a payment company told us about. Each can only count once.
+  CREATE TABLE IF NOT EXISTS arrivals (
+    tx TEXT PRIMARY KEY,
+    payment_id INTEGER NOT NULL REFERENCES payments (id)
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS transfers (
     id INTEGER PRIMARY KEY,
     from_user INTEGER NOT NULL REFERENCES users (id),

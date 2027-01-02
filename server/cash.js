@@ -8,6 +8,7 @@
 // only evaluations between people, so every reward comes out of fees already paid.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { FIRM } from "./store.js";
+import * as moonpay from "./moonpay.js";
 import { Problem } from "./rules.js";
 
 const DAY = 24 * 3600 * 1000;
@@ -25,7 +26,7 @@ export class Cash {
     if (!["off", "test"].includes(mode)) throw new Error(`There is no "${mode}" money. It can be off or test. See "Real money" in server/README.md.`);
     for (const secret of [code, ownerCode]) if (secret && secret.length < 8) throw new Error("Use at least 8 characters for CASH_CODE and OWNER_CODE.");
     if (code && code === ownerCode) throw new Error("CASH_CODE and OWNER_CODE have to be different.");
-    Object.assign(this, { store, mode, code, ownerCode });
+    Object.assign(this, { store, mode, code, ownerCode, secret: moonpay.makeSecret() });
   }
   person(user) { return this.store.get("SELECT cash, cash_in, cash_owner, cash_agreed FROM users WHERE id = ?", user); }
 
@@ -118,6 +119,39 @@ export class Cash {
   cancel(user, { id }) {
     this.finish(this.mine(user, id), "cancelled");
     return this.show(user);
+  }
+
+  // ---------- A rehearsal of MoonPay ----------
+
+  // What happens when a message from MoonPay comes in. It can come twice, late or
+  // from someone pretending to be them. Returns what was done about it.
+  hear(text, signature) {
+    if (this.mode !== "test") throw new Problem("Only test money can be pretended.", 403);
+    const told = moonpay.read(text, signature, this.secret);
+    if (!told) return { did: "refused" };
+    if (told.kind !== "arrived") return { did: told.kind };
+    return this.store.together(() => {
+      if (this.store.get("SELECT 1 AS found FROM arrivals WHERE tx = ?", told.tx)) return { did: "repeat" };
+      if (!this.person(told.user)?.cash_in) return { did: "unknown" };
+      const now = Date.now(), coin = CASH.COINS.includes(told.coin) ? told.coin : "USDC";
+      const id = Number(this.store.run("INSERT INTO payments (user_id, way, amount, coin, state, made, ended) VALUES (?, 'in', ?, ?, 'done', ?, ?)", told.user, told.cents, coin, now, now).lastInsertRowid);
+      this.store.run("INSERT INTO arrivals (tx, payment_id) VALUES (?, ?)", told.tx, id);
+      this.store.move(FIRM, told.user, told.cents, "deposit", null, { money: "cash", payment: id });
+      return { did: "added", amount: told.cents / 100 };
+    });
+  }
+  // Plays one of the things that can happen, and says what the server did.
+  rehearse(user, { amount, coin, happens }) {
+    this.use(user);
+    const cents = this.cents(amount), left = CASH.DAILY - this.added(user);
+    this.coin(coin);
+    if (cents > left) throw new Problem(left > 0 ? `You can add $${left / 100} more today.` : "You've reached today's limit for adding money.", 409);
+    const events = { arrives: "DEPOSIT_TX_CONFIRMED", twice: "DEPOSIT_TX_CONFIRMED", fake: "DEPOSIT_TX_CONFIRMED", small: "DEPOSIT_BELOW_MINIMUM", review: "DEPOSIT_UNDER_REVIEW" };
+    if (typeof happens !== "string" || !Object.hasOwn(events, happens)) throw new Problem("Choose what should happen.");
+    const { text, signature } = moonpay.pretend(events[happens], { user, cents, coin }, happens === "fake" ? "a stranger's guess" : this.secret);
+    const heard = [this.hear(text, signature)];
+    if (happens === "twice") heard.push(this.hear(text, signature));
+    return { ...this.show(user), heard };
   }
 
   // ---------- Taking out ----------
