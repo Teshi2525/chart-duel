@@ -21,7 +21,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 - Card and bank details belong with the payment provider. Never collect or store them here.
 - Crypto needs its own legal advice and a provider too. Payments can't be reversed, so never show a wallet address or QR code until it's really connected.
 - Check that Hyperliquid allows its prices in a paid product, and its rules on who may use it. Ask the lawyer too: paying people on short moves in real prices can be treated as a regulated financial product.
-- Do not add a deposit or withdrawal form that looks real but isn't. The private checkout is the one place for pretend payments. Every button there says "test", and it must never ask for an address, a card or a key.
+- Do not add a deposit or withdrawal form that looks real but isn't. The private checkout is the one place for pretend payments. Every button there that seems to move money says "test", and it must never ask for an address, a card or a key.
 - Rewards for depositing, and screens that push someone who just failed to buy again, are areas gambling rules often cover. Include the DuelPass and the lose screen in that legal advice.
 - Friend matches run in the two browsers, so either player could cheat. They must stay demo credits only. Real fees need the server to hold the chart and work out both scores.
 - The accounts here only exist in one browser and protect nothing of value. Real ones need a server, password resets and a limit on login attempts.
@@ -119,8 +119,9 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 - Its rules come from `js/market.js`, and its prices from `js/live.js`, which can't touch the page for that reason. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Tiers and points come from `js/pass.js`. Change both, and the tests check they match
 - Money only moves through `Store.move()`, in whole cents, and the record of it can't be edited
 - There are two kinds of money, `demo` and `cash`, and they never mix. `cash` is the private checkout's test money (`server/cash.js`). It's only used between people, never against bots
-- `server/moonpay.js` rehearses MoonPay Commerce's messages in the private checkout, with test money. It isn't connected. Don't give it a key, a wallet address or a web address before the steps in the server's README are done
+- `server/request.js` takes payments and prepares withdrawals through Request Network, on its Sepolia practice network only, where coins are worth nothing. It refuses any other network. Don't change that before the steps in the server's README are done. Money is only added after asking Request Network directly (`Cash.settle()`), never because a message or a page said so. Withdrawals only go back to the wallet that paid, and the owner signs them by hand
 - Nothing real. Don't add real deposits or withdrawals before the steps in its README are done. Never put a private key or recovery phrase in this project
+- `tools/connect-request.sh` saves the two things Request Network gives the owner, for trying it on a Mac. Never ask for them in chat
 - After changing it, `js/market.js`, `js/live.js`, `js/pass.js` or `js/brackets.js`, run `node --test server/test.js`
 - Never commit `server/data/`. It holds people's accounts
 

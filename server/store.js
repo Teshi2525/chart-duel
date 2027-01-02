@@ -73,10 +73,14 @@ const SCHEMA = `
     ended INTEGER
   ) STRICT;
   CREATE INDEX IF NOT EXISTS payments_by_user ON payments (user_id);
-  -- Deposits a payment company told us about. Each can only count once.
-  CREATE TABLE IF NOT EXISTS arrivals (
-    tx TEXT PRIMARY KEY,
-    payment_id INTEGER NOT NULL REFERENCES payments (id)
+  -- Each payment's page at Request Network. wallet is who paid in, or who to pay.
+  -- tx is where it is on the blockchain, once it's paid.
+  CREATE TABLE IF NOT EXISTS pages (
+    payment_id INTEGER PRIMARY KEY REFERENCES payments (id),
+    request_id TEXT UNIQUE,
+    url TEXT,
+    wallet TEXT,
+    tx TEXT
   ) STRICT;
   -- Testers let in from a country the site is closed in (see access.js).
   CREATE TABLE IF NOT EXISTS access (

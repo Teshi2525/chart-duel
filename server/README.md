@@ -29,11 +29,14 @@ Set these as environment variables where it's hosted.
 | `DATABASE` | Where to keep the database file | `server/data/dualtrading.db` |
 | `ORIGINS` | The websites allowed to use it, with commas between | The live site, and a local copy on port 8124 |
 | `TRUST_PROXY` | Set to `1` only if the host puts its own proxy in front, or people could dodge the login limits. Cloudflare doesn't use it | Off |
-| `CASH_MODE` | `test` switches on the private checkout, with pretend money. There is no other kind | `off` |
+| `CASH_MODE` | `test` switches on the private checkout, with test money. There is no other kind | `off` |
 | `CASH_CODE` | What invited people type to open the checkout. At least 8 characters | Nobody can open it |
 | `OWNER_CODE` | The same for the owner, who also sees the books. Different from `CASH_CODE` | Nobody sees the books |
+| `RN_CLIENT_ID` | A "backend" Client ID from Request Network, made with no allowed domains | Nobody can add money |
+| `RN_DESTINATION` | The Destination ID there: the owner's wallet, the network and the coin. Only Sepolia is accepted | Nobody can add money |
+| `RN_WEBHOOK_SECRET` | What they sign their messages with | Messages are refused. Payments still arrive, a little later |
 
-`CASH_CODE` and `OWNER_CODE` are secrets. Never write them in a file here.
+The two codes, `RN_CLIENT_ID` and `RN_WEBHOOK_SECRET` are secrets. Never write them in a file here.
 
 ## Hosting it on Cloudflare
 
@@ -82,7 +85,7 @@ The whole repository has to be there, because the server reads the rules from `j
 - `cloudflare/`: run it on Cloudflare instead
 - `cash.js`: the private checkout, its codes, limits and books
 - `access.js`: the countries the site is closed in, and letting testers in
-- `moonpay.js`: checks and reads MoonPay's messages. A rehearsal, not connected
+- `request.js`: talks to Request Network, and checks its messages. Test network only
 - `accounts.js`: names, passwords, staying logged in, and the record of demo credits
 - `arena.js`: waiting for others, larger evaluations, invites, and starting and ending matches
 - `match.js`: one evaluation: its price, orders, stops, ending early and results
@@ -94,37 +97,43 @@ The whole repository has to be there, because the server reads the rules from `j
 
 **Switched off since January 2, 2027**, along with evaluations (`OPEN` in `js/pass.js`). To try it on your own computer, set `CASH_MODE=test` and the two codes. Its evaluations also need `OPEN`.
 
-`checkout.html` and `cash.js`, with test money only. Someone with `CASH_CODE` can add pretend money, use it in evaluations against others in there, and ask to take it out. The owner marks each withdrawal as sent or refused, and the books show where every cent is. They should always add up.
+`checkout.html` and `cash.js`, with test money only. Someone with `CASH_CODE` can add free coins from a practice network, use them in evaluations against others in there, and ask to take them out. The owner sends or refuses each withdrawal, and the books show where every cent is. They should always add up.
 
 The firm pays rewards from a **reward fund**, which the owner fills from the same page. Fees are the firm's income and never go into it. Before an evaluation starts, the most it could pay is set aside, and if there isn't enough the evaluation can't start and nobody is charged. What isn't paid goes back. A new server starts with an empty fund, so the owner has to fill it first.
 
 It shows that the money side works before any real money is near it. `CASH_MODE` accepts `off` and `test`, and anything else keeps it off. Don't add a real mode before the steps below are done.
 
-### The MoonPay rehearsal
+### Payments through Request Network
 
-The owner picked [MoonPay Commerce](https://dev.commerce.moonpay.com/docs/deposits.md) for deposits, if the steps below get done. The private checkout can play out the messages it sends: a deposit arriving, the same message twice, a faked one, too little sent, and one held for checks. `moonpay.js` reads them in MoonPay's own format and checks their signature, and `Cash.hear()` adds the money once.
+[Request Network](https://docs.request.network) makes the payment pages. It never holds the money: customers pay straight into the owner's own wallet. Ours only works on **Sepolia**, a practice network where the coins are free and worth nothing, and `request.js` refuses any other.
 
-It isn't connected. There's no key, no wallet address and no web address for MoonPay to send to, and only test money moves. Still to do before it could be, after the steps below:
+- **Adding money:** the server asks for a payment page for the exact amount, and the customer pays there. We then ask Request Network whether it was paid, and add the amount we wrote down, once. Nothing the browser or a message says can add money
+- **Messages:** theirs go to `/api/request-network`, signed. They only tell us which payment to ask about. They can go missing, so waiting payments are also checked while someone has the page open, and about once a minute while the server is in use
+- **Cancelled, then paid anyway:** it still counts, for 8 days. Their pages close after 7
+- **Taking money out:** it goes back to the wallet the customer last paid from, so nobody types an address, and someone who steals a password can't send it elsewhere. The owner presses "Get ready to send" and signs it in their own wallet. Each withdrawal only ever gets one page, so it can't be paid twice
+- **Their fee**, 0.9% in January 2027, isn't in our books. Customers are credited in full
 
-- An address for their messages, and their `sharedToken` as a secret. Check the signature on the exact text that arrives
-- Ask MoonPay's own server about each deposit before adding it, and look for any we weren't told about, because their messages can go missing
-- A deposit address for each person, including what to do when MoonPay replaces one
-- Withdrawals, signed by hand from the owner's wallet, so that its key never comes near the server
-- The daily limit can't stop crypto that has already been sent, so decide what happens to it
+**To try it on your own Mac:**
+
+1. Get a wallet such as MetaMask, switch it to Sepolia, and get free test coins, including a little test ETH for network fees
+2. Sign in at https://dashboard.request.network with it. Set up a payment destination on Sepolia, then make a Client ID with no allowed domains
+3. Run `zsh tools/connect-request.sh` and paste both into the boxes
+4. Run `CHECKOUT=yes npx wrangler@4 dev` in `server/cloudflare`, and open `/checkout.html` at the address it shows
+
+Their messages can't reach your own computer, so `RN_WEBHOOK_SECRET` isn't needed there. Payments just take a little longer to show.
 
 ## Real deposits and withdrawals
 
-They aren't here, on purpose. A database can write down that someone has $50. It can't see that crypto has arrived, and it can't send any. That takes:
+They aren't here, on purpose. Request Network covers the technical part, and only asks its users to follow the law, so nobody else will check the rest for us. Before changing `request.js` to allow a real network:
 
-1. Legal advice on charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too.
+1. Legal advice that says this exact format is allowed where the owners and the customers live, and which licences it needs: charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too
 2. The seller's name, business address, email and phone number on the site
-3. A way to know who paid. Each person needs their own deposit address, and something has to watch the blockchain and wait until each payment is final
-4. A way to send withdrawals. That means a wallet's private key on a server, where anyone who breaks in can take everything. A payment provider does this, and step 3, without us holding the key
-5. A short delay on orders, as explained below, or people with faster prices will use them to take real money
-
-6. The reward fund in real money, put in by the owners and kept apart from fees and from people's balances. The rules and terms promise this
-
-When those are done, a payment provider's message that money has arrived takes the place of `Cash.pretend()`. Check that message really came from them, and that it's for the right amount and hasn't been used before. The provider has to agree to this kind of business first, and many don't.
+3. A short delay on orders, as explained below, or people with faster prices will use them to take real money
+4. The reward fund in real money, put in by the owners and kept apart from fees and from people's balances. The rules and terms promise this
+5. **Wipe every test balance, payment and fund entry, or start with a new database.** They're all marked `cash`, so they would turn into real money
+6. Decide what happens to a payment from someone who should have been refused, such as from a closed country, because crypto that has been sent can't be turned away
+7. Check where withdrawals would go when a customer pays from another network, or from a wallet that is itself a program. Sending to the wrong kind of address loses the money
+8. Put `RN_WEBHOOK_SECRET` in, and have something warn us if the books stop adding up
 
 Never put a private key or recovery phrase in this project.
 

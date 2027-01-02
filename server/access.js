@@ -9,7 +9,7 @@ import { createHash, randomBytes } from "node:crypto";
 export const BLOCKED = ["MY"]; // Malaysia
 export const COOKIE = "dualtrading-access";
 // People there can still read these, and the page that explains it.
-const ALWAYS = ["/terms.html", "/privacy.html", "/cookies.html", "/rules.html", "/blocked.html", "/api/access", "/api/health"];
+const ALWAYS = ["/terms.html", "/privacy.html", "/cookies.html", "/rules.html", "/blocked.html", "/api/access", "/api/health", "/api/request-network"];
 const DAY = 24 * 3600 * 1000, STAY = { owner: 365 * DAY, visitor: 30 * DAY };
 const scrambled = (token) => createHash("sha256").update(token).digest("hex");
 

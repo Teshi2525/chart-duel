@@ -11,7 +11,7 @@ import { CASH, Cash } from "./cash.js";
 import { openFile } from "./file.js";
 import { start } from "./main.js";
 import { Match } from "./match.js";
-import * as moonpay from "./moonpay.js";
+import { RequestNetwork, genuine, sign } from "./request.js";
 import { Bot, FEES, GROUPS, LiveMarket, RIVALS, Trader, evaluationFor, timingFor } from "./rules.js";
 import { FIRM, Store } from "./store.js";
 
@@ -54,6 +54,7 @@ function setUp(people = 2, now = MONDAY) {
   const money = (user) => store.balance(user) / 100;
   return { store, arena, clock, markets, market: markets.nas, users, heard, pass, finish, money, last: (id, t) => heard[id].findLast((m) => m.t === t) };
 }
+const rejects = (work, words) => assert.rejects(async () => work(), (error) => { assert.match(error.message, words); return true; });
 const refuses = (work, words) => assert.throws(work, (error) => { assert.match(error.message, words); return true; });
 
 describe("same rules as the website", () => {
@@ -575,26 +576,62 @@ describe("friends again, and deleting an account", () => {
 });
 
 describe("the private section", () => {
-  const CODES = { mode: "test", code: "come on in", ownerCode: "the owner's own" };
+  const CODES = { mode: "test", code: "come on in", ownerCode: "the owner's own" }, SECRET = "what they sign with";
+  const OURS = "0x6923831ACf5c327260D7ac7C9DfF5b1c3cB3C7D7", THEIRS = "0x7A1F20C4D58E9B0A3C6D4E2F1B8A5C7D9E0F1234";
+  const DESTINATION = `${OURS}@eip155:11155111#80B12379:0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238`;
+  // Stands in for Request Network. pay() is a customer, or the owner, paying a page.
+  function fakeRequest() {
+    const pages = new Map(), net = { pages, down: false, asked: 0, settings: { clientId: "cli_test", destination: DESTINATION, secret: SECRET } };
+    net.settings.ask = async (url, { method, headers, body }) => {
+      net.asked++;
+      if (net.down) throw new Error("no connection");
+      assert.equal(headers["x-client-id"], "cli_test");
+      const path = url.replace("https://api.request.network/v2/", ""), say = (status, told) => new Response(JSON.stringify(told), { status });
+      if (method === "POST") {
+        const id = `request${pages.size + 1}`, sent = JSON.parse(body);
+        pages.set(id, { path, sent, paid: false });
+        return say(201, { requestIds: [id], securePaymentUrl: `https://pay.request.network/?token=${id}`, token: id });
+      }
+      const page = pages.get(path.replace("request/", ""));
+      return page ? say(200, { requestId: path.replace("request/", ""), hasBeenPaid: page.paid, txHash: page.paid ? "0xabc" : null, payerAddress: page.paid ? page.wallet : null }) : say(404, {});
+    };
+    net.last = () => [...pages.keys()].at(-1);
+    net.pay = (id = net.last(), wallet = THEIRS) => { Object.assign(pages.get(id), { paid: true, wallet }); return id; };
+    return net;
+  }
+  // Someone adds money, all the way through.
+  async function add(cash, net, user, amount) {
+    await cash.deposit(user, { amount });
+    net.pay();
+    cash.asked.clear();
+    await cash.lookFor(user);
+  }
   // An arena with the section switched on, and everyone inside with $50 in it.
   // fund: what the owner has put in to pay rewards from.
-  function inside(people = 2, each = 50, fund = 1000) {
-    const s = setUp(people), cash = s.arena.cash = new Cash(s.store, CODES);
+  async function inside(people = 2, each = 50, fund = 1000) {
+    const s = setUp(people), net = fakeRequest(), cash = s.arena.cash = new Cash(s.store, { ...CODES, request: net.settings });
     for (const user of s.users) {
       cash.unlock(user, { code: CODES.code });
       cash.agree(user, { adult: true, rules: true });
-      if (each) cash.pretend(user, { id: cash.deposit(user, { amount: each, coin: "BTC" }).payments[0].id });
+      if (each) await add(cash, net, user, each);
     }
     const books = () => { cash.unlock(s.users[0], { code: CODES.ownerCode }); return cash.books(s.users[0]); };
     if (fund) { books(); cash.fill(s.users[0], { amount: fund }); }
-    return { ...s, cash, books, held: (user) => s.store.balance(user, "cash") / 100 };
+    return { ...s, cash, net, books, held: (user) => s.store.balance(user, "cash") / 100 };
   }
-  test("there is no real money, and no way to switch it on", () => {
+  test("there is no real money, and no way to switch it on", async () => {
     const { store } = setUp(0);
     for (const mode of ["real", "live", "on", "TEST"]) assert.throws(() => new Cash(store, { mode }), /off or test/);
     assert.throws(() => new Cash(store, { mode: "test", code: "short" }), /8 characters/);
     assert.throws(() => new Cash(store, { mode: "test", code: "the same one", ownerCode: "the same one" }), /different/);
     assert.equal(new Cash(store).mode, "off");
+    // Only coins on the practice network, and only when it's set up whole.
+    const { clientId, destination } = fakeRequest().settings, made = (request) => () => new Cash(store, { ...CODES, request });
+    assert.throws(made({ clientId, destination: destination.replace("11155111", "1") }), /Real money isn't allowed/);
+    assert.throws(made({ clientId, destination: destination.replace("11155111", "8453") }), /Real money isn't allowed/);
+    assert.throws(made({ clientId, destination: destination.replace("7238", "7239") }), /isn't for a coin/);
+    for (const wrong of [{ clientId }, { destination }, { clientId, destination: OURS }]) assert.throws(made(wrong), /both have to be set/);
+    assert.equal(new RequestNetwork().ready, false);
   });
   test("with wrong settings only this section is off", async (t) => {
     const told = t.mock.method(console, "error", () => {}), s = await online({ cash: { ...CODES, mode: "real" } });
@@ -603,63 +640,123 @@ describe("the private section", () => {
     assert.equal((await s.ask("POST", "/api/cash/unlock", { token, body: { code: CODES.ownerCode } })).status, 403);
     assert.match(told.mock.calls[0].arguments[0], /off or test/);
   });
-  test("is closed without the code, the rules, or when switched off", () => {
+  test("is closed without the code, the rules, or when switched off", async () => {
     const { store, users: [a], arena } = setUp(1), cash = arena.cash = new Cash(store, CODES);
-    refuses(() => cash.deposit(a, { amount: 10, coin: "BTC" }), /private/);
+    await rejects(() => cash.deposit(a, { amount: 10 }), /private/);
     refuses(() => cash.agree(a, { adult: true, rules: true }), /private/);
     for (const code of ["wrong", "", "come on i"]) refuses(() => cash.unlock(a, { code }), /isn't right/);
     for (const code of [null, 5, undefined, {}]) refuses(() => cash.unlock(a, { code }), /Enter the code/);
     refuses(() => new Cash(store, { mode: "test" }).unlock(a, { code: "" }), /isn't right/); // no code set: nobody gets in
     assert.deepEqual(cash.show(a), { mode: "test", inside: false });
     cash.unlock(a, { code: ` ${CODES.code} ` });
-    refuses(() => cash.deposit(a, { amount: 10, coin: "BTC" }), /rules/);
+    await rejects(() => cash.deposit(a, { amount: 10 }), /rules/);
     refuses(() => cash.agree(a, { adult: true }), /both/);
     refuses(() => arena.wait(a, { fee: 5, money: "cash" }), /rules/);
     cash.agree(a, { adult: true, rules: true });
     assert.equal(cash.show(a).owner, false);
     refuses(() => cash.books(a), /owner/);
-    refuses(() => cash.decide(a, { id: 1, sent: true }), /owner/);
+    await rejects(() => cash.refuse(a, { id: 1 }), /owner/);
+    await rejects(() => cash.payOut(a, { id: 1 }), /owner/);
     cash.mode = "off";
-    refuses(() => cash.deposit(a, { amount: 10, coin: "BTC" }), /switched off/);
+    await rejects(() => cash.deposit(a, { amount: 10 }), /switched off/);
     refuses(() => cash.unlock(a, { code: CODES.code }), /switched off/);
   });
-  test("adding money: nothing counts until it's paid, and only once", () => {
-    const { cash, users: [a, b], held, store } = inside(2, 0);
-    for (const amount of [0, 4.99, -5, 5.001, "10", NaN, Infinity, null, 1e20]) assert.throws(() => cash.deposit(a, { amount, coin: "BTC" }), undefined, String(amount));
-    refuses(() => cash.deposit(a, { amount: 10, coin: "DOGE" }), /coins/);
-    const { id } = cash.deposit(a, { amount: 12.34, coin: "SOL" }).payments[0];
+  test("adding money: nothing counts until it's paid, and only once", async () => {
+    const { cash, net, users: [a, b], held, store, books } = await inside(2, 0);
+    for (const amount of [0, 4.99, -5, 5.001, "10", NaN, Infinity, null, 1e20]) await assert.rejects(() => cash.deposit(a, { amount }), undefined, String(amount));
+    assert.equal(net.pages.size, 0);
+    const { payments: [{ id, url, coin }] } = await cash.deposit(a, { amount: 12.34 });
+    assert.deepEqual([url, coin], ["https://pay.request.network/?token=request1", "USDC"]);
+    assert.deepEqual(net.pages.get("request1").sent, { requests: [{ destinationId: DESTINATION, amount: "12.34" }], reference: `deposit-${id}` }, "nothing about the person is sent");
+    await cash.lookFor(a);
     assert.equal(held(a), 0);
-    refuses(() => cash.pretend(b, { id }), /isn't waiting/);
     refuses(() => cash.cancel(b, { id }), /isn't waiting/);
-    assert.equal(cash.pretend(a, { id }).balance, 12.34);
-    refuses(() => cash.pretend(a, { id }), /isn't waiting/);
+    net.pay();
+    const asked = net.asked;
+    await cash.lookFor(a);
+    assert.deepEqual([net.asked, held(a)], [asked, 0], "it isn't asked about again straight away");
+    cash.asked.clear();
+    await Promise.all([cash.lookFor(a), cash.lookFor(a), cash.lookFor(a)]);
+    assert.deepEqual([held(a), held(b), cash.show(a).payments.length, cash.show(a).wallet], [12.34, 0, 0, THEIRS]);
+    cash.asked.clear();
+    await cash.lookFor(a);
+    assert.equal(held(a), 12.34);
     refuses(() => cash.cancel(a, { id }), /isn't waiting/);
-    refuses(() => cash.deposit(a, { amount: 87.67, coin: "BTC" }), /\$87.66 more today/);
-    const other = cash.deposit(a, { amount: 87.66, coin: "BTC" }).payments[0];
-    refuses(() => cash.deposit(a, { amount: 5, coin: "BTC" }), /limit/);
+    await rejects(() => cash.deposit(a, { amount: 87.67 }), /\$87.66 more today/);
+    const other = (await cash.deposit(a, { amount: 87.66 })).payments[0];
+    await rejects(() => cash.deposit(a, { amount: 5 }), /limit/);
+    refuses(() => cash.canClose(a), /money out first/);
     assert.equal(cash.cancel(a, { id: other.id }).left, 87.66);
+    // Paid after it was cancelled: the money did arrive, so it still counts.
+    net.pay();
+    cash.step();
+    await new Promise((go) => setTimeout(go, 20));
+    assert.deepEqual([held(a), books().added, books().off], [100, 100, 0]);
     assert.equal(store.balance(a), 1000_00, "demo credits don't change");
     assert.deepEqual(store.audit(), []);
   });
-  test("taking money out: it leaves at once, and comes back if refused", () => {
-    const { cash, users: [a, b], held, books, store } = inside();
-    refuses(() => cash.withdraw(b, { amount: 50.01, coin: "BTC" }), /enough/);
+  test("adding money: two at once can't pass the daily limit, and a failed one leaves nothing", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { cash, net, users: [a], held } = await inside(1, 0);
+    const both = await Promise.allSettled([cash.deposit(a, { amount: 60 }), cash.deposit(a, { amount: 60 })]);
+    assert.deepEqual(both.map((r) => r.status), ["fulfilled", "rejected"]);
+    cash.cancel(a, { id: cash.show(a).payments[0].id });
+    net.down = true;
+    await rejects(() => cash.deposit(a, { amount: 10 }), /isn't answering/);
+    assert.deepEqual([cash.show(a).payments.length, cash.show(a).left, held(a)], [0, 100, 0]);
+    // Anywhere but their own page is refused.
+    net.down = false;
+    cash.request.ask = async () => new Response(JSON.stringify({ requestIds: ["x"], securePaymentUrl: "https://pay.request.network.evil.example/" }));
+    await rejects(() => cash.deposit(a, { amount: 10 }), /isn't answering/);
+    cash.request = new RequestNetwork();
+    await rejects(() => cash.deposit(a, { amount: 10 }), /isn't set up/);
+  });
+  test("taking money out: back to the wallet it came from, signed by the owner", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { cash, net, users: [a, b], held, books, store } = await inside();
+    refuses(() => cash.withdraw(b, { amount: 50.01 }), /enough/);
     assert.equal(cash.show(b).payments.length, 0, "a refused one leaves nothing behind");
-    assert.equal(cash.withdraw(b, { amount: 30, coin: "ETH" }).balance, 20);
+    const mine = cash.withdraw(b, { amount: 30, wallet: OURS });
+    assert.deepEqual([mine.balance, mine.payments[0].wallet], [20, THEIRS], "nobody can choose another wallet");
     refuses(() => cash.canClose(b), /withdrawal waiting/);
     const { requests: [asked], leaving, off } = books();
-    assert.deepEqual([asked.amount, asked.coin, leaving, off], [30, "ETH", 30, 0]);
-    refuses(() => cash.decide(a, { id: asked.id, sent: "yes" }), /Say whether/);
-    assert.equal(cash.decide(a, { id: asked.id, sent: false }).leaving, 0);
+    assert.deepEqual([asked.amount, asked.wallet, asked.url, leaving, off], [30, THEIRS, null, 30, 0]);
+    await rejects(() => cash.payOut(b, { id: asked.id }), /owner/);
+    net.down = true;
+    await rejects(() => cash.payOut(a, { id: asked.id }), /isn't answering/);
+    net.down = false;
+    const twice = await Promise.allSettled([cash.payOut(a, { id: asked.id }), cash.payOut(a, { id: asked.id })]), made = net.pages.size;
+    assert.deepEqual(twice.map((r) => r.status), ["fulfilled", "rejected"]);
+    const { url } = (await cash.payOut(a, { id: asked.id })).requests[0];
+    assert.deepEqual([url, net.pages.size], [`https://pay.request.network/?token=${net.last()}`, made], "the same page every time");
+    assert.deepEqual(net.pages.get(net.last()).sent, { recipient: THEIRS, creatorWalletAddress: OURS, network: "sepolia", currency: "fUSDC-sepolia", amount: "30.00", reference: `withdrawal-${asked.id}` });
+    assert.equal(cash.show(b).payments[0].url, null, "only the owner gets the page");
+    net.down = true;
+    await rejects(() => cash.refuse(a, { id: asked.id }), /isn't answering/); // it may have been paid
+    net.down = false;
+    assert.equal((await cash.refuse(a, { id: asked.id })).leaving, 0);
     assert.equal(held(b), 50);
-    refuses(() => cash.decide(a, { id: asked.id, sent: true }), /isn't waiting/);
-    cash.withdraw(b, { amount: 50, coin: "BTC" });
-    const after = cash.decide(a, { id: books().requests[0].id, sent: true });
-    assert.deepEqual([after.out, after.balances, after.off, after.wrong], [50, 50, 0, 0]);
+    await rejects(() => cash.refuse(a, { id: asked.id }), /isn't waiting/);
+    await rejects(() => cash.payOut(a, { id: asked.id }), /isn't waiting/);
+    cash.withdraw(b, { amount: 50 });
+    const next = books().requests[0].id;
+    await cash.payOut(a, { id: next });
+    net.pay();
+    await rejects(() => cash.refuse(a, { id: next }), /just been paid/);
+    const after = books();
+    assert.deepEqual([held(b), after.out, after.leaving, after.balances, after.off, after.wrong], [0, 50, 0, 50, 0, 0]);
     assert.deepEqual(store.audit(), []);
   });
-  test("an evaluation uses test money only, and every cent is accounted for", () => {
-    const { arena, cash, users: [a, b], held, finish, books, last, store, money } = inside();
+  test("taking money out needs a wallet that paid in", async () => {
+    const { cash, net, users: [a] } = await inside(1, 0);
+    await cash.deposit(a, { amount: 20 });
+    net.pay(undefined, null); // they don't always know
+    await cash.lookFor(a);
+    assert.deepEqual([cash.show(a).balance, cash.show(a).wallet], [20, null]);
+    refuses(() => cash.withdraw(a, { amount: 20 }), /haven't paid from one/);
+  });
+  test("an evaluation uses test money only, and every cent is accounted for", async () => {
+    const { arena, cash, users: [a, b], held, finish, books, last, store, money } = await inside();
     refuses(() => arena.wait(a, { most: 150, least: 150, money: "cash" }), /up to \$100/);
     refuses(() => arena.wait(a, { fee: 100, money: "cash" }), /enough test money/);
     refuses(() => arena.wait(a, { fee: 20, money: "gold" }), /demo or cash/);
@@ -678,8 +775,8 @@ describe("the private section", () => {
     assert.deepEqual([now.filled, now.fund, now.aside, now.rewards], [1000, 962, 0, 38], "the reward came from the fund, and both fees are the firm's");
     assert.deepEqual(store.audit(), []);
   });
-  test("an evaluation can't start until its reward is set aside", () => {
-    const { arena, cash, users: [a, b], held, finish, books, store } = inside(2, 50, 0);
+  test("an evaluation can't start until its reward is set aside", async () => {
+    const { arena, cash, users: [a, b], held, finish, books, store } = await inside(2, 50, 0);
     refuses(() => arena.wait(a, { fee: 20, money: "cash" }), /can't be set aside/);
     assert.equal(arena.where(a)?.kind ?? "none", "none");
     books(); cash.fill(a, { amount: 40 });
@@ -695,8 +792,8 @@ describe("the private section", () => {
     assert.throws(() => store.run("UPDATE fund SET amount = 1"), /permanent/);
     assert.throws(() => store.run("DELETE FROM fund"), /permanent/);
   });
-  test("if the fund runs out while people wait, nobody is charged", () => {
-    const { arena, cash, users, held, books } = inside(4, 50, 40), [a, b, c, d] = users;
+  test("if the fund runs out while people wait, nobody is charged", async () => {
+    const { arena, cash, users, held, books } = await inside(4, 50, 40), [a, b, c, d] = users;
     arena.wait(a, { fee: 20, money: "cash" });
     arena.wait(b, { fee: 20, money: "cash", market: "btc" });
     arena.wait(c, { fee: 20, money: "cash" }); // takes the $40
@@ -705,14 +802,14 @@ describe("the private section", () => {
     refuses(() => arena.start({ mode: "people", fee: 20, size: 2, market: "btc", money: "cash", users: [b, d] }), /Nobody was charged/);
     assert.deepEqual([held(b), held(d), books().aside, books().off], [50, 50, 40, 0]);
   });
-  test("only the owner can fill the fund, with a sensible amount", () => {
-    const { cash, users: [a, b], books } = inside();
+  test("only the owner can fill the fund, with a sensible amount", async () => {
+    const { cash, users: [a, b], books } = await inside();
     refuses(() => cash.fill(b, { amount: 50 }), /owner/);
     for (const amount of [0, -5, 4.99, "50", null, NaN, 10000.01]) assert.throws(() => cash.fill(a, { amount }), { name: "Error", message: /amount|at a time/ });
     assert.equal(books().filled, 1000);
   });
-  test("evaluations from before the fund still add up", () => {
-    const { arena, users: [a, b], finish, books, store } = inside();
+  test("evaluations from before the fund still add up", async () => {
+    const { arena, users: [a, b], finish, books, store } = await inside();
     for (const user of [a, b]) arena.wait(user, { fee: 20, money: "cash" });
     finish(arena.places.get(a).match, { [a]: [150, 3], [b]: [10, 3] });
     store.run("DROP TRIGGER keep_whole_fund");
@@ -720,87 +817,78 @@ describe("the private section", () => {
     for (let i = 0; i < 2; i++) new Store(store.db);
     assert.deepEqual([books().filled, books().fund, books().rewards, books().off], [38, 0, 38, 0]);
   });
-  test("demo credits and test money are never matched with each other", () => {
-    const { arena, users: [a, b, c] } = inside(3);
+  test("demo credits and test money are never matched with each other", async () => {
+    const { arena, users: [a, b, c] } = await inside(3);
     arena.wait(a, { fee: 20, money: "cash" });
     arena.wait(b, { fee: 20 });
     assert.deepEqual([a, b].map((u) => arena.where(u).kind), ["wait", "wait"]);
     arena.wait(c, { fee: 20, money: "cash" });
     assert.deepEqual([a, b, c].map((u) => arena.where(u).kind), ["match", "wait", "match"]);
   });
-  test("a match that's called off gives the test money back", (t) => {
+  test("a match that's called off gives the test money back", async (t) => {
     t.mock.method(console, "error", () => {});
-    const { arena, users: [a, b], held, books, store } = inside();
+    const { arena, users: [a, b], held, books, store } = await inside();
     for (const user of [a, b]) arena.wait(user, { fee: 50, money: "cash" });
     assert.equal(held(a), 0);
     arena.fail(arena.places.get(a).match, new Error("test"));
     assert.deepEqual([held(a), held(b), books().off, books().held], [50, 50, 0, 0]);
     assert.deepEqual(store.audit(), []);
   });
-  test("MoonPay rehearsal: a deposit counts once, less their fee", () => {
-    const { cash, users: [a, b], held, books, store } = inside(2, 0);
-    const { heard, balance } = cash.rehearse(a, { amount: 20, coin: "SOL", happens: "arrives" });
-    assert.deepEqual([heard, balance, held(b)], [[{ did: "added", amount: 19.6 }], 19.6, 0]);
-    assert.deepEqual(cash.rehearse(a, { amount: 10, coin: "BTC", happens: "twice" }).heard, [{ did: "added", amount: 9.8 }, { did: "repeat" }]);
-    for (const [happens, did] of [["fake", "refused"], ["small", "small"], ["review", "review"]]) assert.deepEqual(cash.rehearse(a, { amount: 20, coin: "ETH", happens }).heard, [{ did }]);
-    assert.deepEqual([held(a), books().added, books().off], [29.4, 29.4, 0]);
-    for (const happens of ["toString", "", null, 5, ["arrives"]]) refuses(() => cash.rehearse(a, { amount: 20, coin: "BTC", happens }), /should happen/);
-    refuses(() => cash.rehearse(a, { amount: 70.61, coin: "BTC", happens: "arrives" }), /70.6 more today/);
-    refuses(() => cash.rehearse(a, { amount: 1, coin: "BTC", happens: "arrives" }), /smallest/);
+  test("messages from Request Network add nothing by themselves", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const { cash, net, users: [a, b], held, store } = await inside(2, 0);
+    await cash.deposit(a, { amount: 20 });
+    const requestId = net.last(), tell = (changes, secret = SECRET) => { const text = typeof changes === "string" ? changes : JSON.stringify({ event: "payment.confirmed", requestId, amount: "20", ...changes }); return cash.hear(text, sign(text, secret)); };
+    // Signed by someone else, or not at all.
+    await rejects(() => tell({}, "a stranger's guess"), /isn't signed/);
+    const text = JSON.stringify({ event: "payment.confirmed", requestId }), good = sign(text, SECRET);
+    for (const signature of [undefined, null, "", "0".repeat(64), good.slice(1), good.toUpperCase(), `${good}00`]) await rejects(() => cash.hear(text, signature), /isn't signed/);
+    await rejects(() => cash.hear(`${text} `, good), /isn't signed/);
+    assert.equal(genuine(text, sign(text, ""), ""), false, "no secret means nothing is genuine");
+    // Signed, but Request Network says it hasn't been paid.
+    await tell({});
+    await tell({ amount: "1000000", totalAmountPaid: "1000000" });
+    assert.equal(held(a), 0);
+    for (const odd of ["", "{", "null", "[]", "5"]) assert.deepEqual(await tell(odd), { ok: true });
+    for (const change of [{ event: "payment.failed" }, { event: "constructor" }, { requestId: "someone else's" }, { requestId: 5 }, { requestId: null }]) await tell(change);
+    net.pay();
+    await tell({ event: "payment.partial" });
+    assert.equal(held(a), 0);
+    net.down = true;
+    await rejects(() => tell({}), /isn't answering/); // so that they try again
+    net.down = false;
+    await Promise.all([tell({ amount: "1000000" }), tell({}), tell({})]);
+    await tell({});
+    assert.deepEqual([held(a), held(b)], [20, 0], "once, and only what the page was for");
     assert.deepEqual(store.audit(), []);
-  });
-  test("MoonPay rehearsal: messages that are changed, unsigned or make no sense add nothing", () => {
-    const { cash, users: [a, b], held, store } = inside(2, 0), event = "DEPOSIT_TX_CONFIRMED";
-    const real = moonpay.pretend(event, { user: a, cents: 2000, coin: "SOL" }, cash.secret), before = JSON.parse(real.text);
-    assert.equal(cash.hear(real.text.replace(`user-${a}`, `user-${b}`), real.signature).did, "refused");
-    for (const signature of [undefined, null, "", "0".repeat(64), real.signature.slice(1), real.signature.toUpperCase(), `${real.signature}00`]) assert.equal(cash.hear(real.text, signature).did, "refused", String(signature));
-    assert.equal(moonpay.genuine(real.text, moonpay.sign(real.text, ""), ""), false, "no secret means nothing is genuine");
-    // Signed properly, but not something to act on.
-    const say = (changes) => { const text = typeof changes === "string" ? changes : JSON.stringify({ ...before, ...changes }); return cash.hear(text, moonpay.sign(text, cash.secret)).did; };
-    for (const amount of ["-5", "1e9", "", "0", "9999", 19600000, null, "9".repeat(16)]) assert.equal(say({ amount }), "refused", String(amount));
-    for (const customerId of ["user-0", "user--1", "user-1 OR 1", "1", null, {}]) assert.equal(say({ customerId }), "refused", String(customerId));
-    for (const change of [{ symbol: "SOL" }, { decimals: 2 }, { mintAddress: "a fake USDC" }]) assert.equal(say({ currency: { ...before.currency, ...change } }), "refused");
-    assert.equal(say({ transactionObject: { meta: { transactionStatus: "FAILED" } } }), "refused");
-    for (const txIdempotencyKey of ["", null, "x".repeat(201)]) assert.equal(say({ txIdempotencyKey }), "refused");
-    for (const text of ["", "{", "null", "[]"]) assert.notEqual(say(text), "added", text);
-    for (const other of ["DEPOSIT_TX_SUBMITTED", "DEPOSIT_TX_ENRICHED", "constructor", "toString"]) assert.notEqual(say({ event: other }), "added", other);
-    assert.equal(say({ customerId: "user-99999" }), "unknown");
-    assert.deepEqual([held(a), held(b), store.all("SELECT * FROM payments").length], [0, 0, 0]);
-    // The real one still works after all that, and a part of a cent is left out.
-    assert.equal(cash.hear(real.text, real.signature).did, "added");
-    assert.equal(say({ txIdempotencyKey: "another", amount: "5019999" }), "added");
-    assert.equal(held(a), 24.61);
     cash.mode = "off";
-    refuses(() => cash.hear(real.text, real.signature), /Only test money/);
-  });
-  test("MoonPay isn't connected to anything", async (t) => {
-    const s = await online({ cash: CODES }), token = (await s.ask("POST", "/api/account", { body: { name: "Teshi", password: "correct horse" } })).body.token;
-    t.after(s.stop);
-    for (const path of ["/api/moonpay", "/api/cash/hear", "/api/webhook"]) assert.equal((await s.ask("POST", path, { token })).status, 404, path);
-    assert.equal((await s.ask("POST", "/api/cash/rehearse", { token, body: { amount: 20, coin: "BTC", happens: "arrives" } })).status, 403);
-    for (const file of ["moonpay.js", "cash.js"]) assert.doesNotMatch(readFileSync(new URL(file, import.meta.url), "utf8"), /fetch\(|WebSocket|process\.env/, file);
+    await rejects(() => tell({}), /switched off/);
   });
   test("over the internet: the codes, the password and the limits", async (t) => {
-    const s = await online({ cash: CODES });
+    const net = fakeRequest(), s = await online({ cash: { ...CODES, request: net.settings } });
     t.after(s.stop);
     const people = [];
     for (const name of ["Teshi", "Kanin"]) people.push((await s.ask("POST", "/api/account", { body: { name, password: "correct horse" } })).body.token);
     const [a, b] = people, post = (token, path, body = {}) => s.ask("POST", `/api/cash/${path}`, { token, body });
     assert.equal((await s.ask("GET", "/api/cash")).status, 401);
-    assert.equal((await post(a, "deposit", { amount: 10, coin: "BTC" })).status, 403);
+    assert.equal((await post(a, "deposit", { amount: 10 })).status, 403);
     assert.equal((await post(a, "unlock", { code: CODES.ownerCode })).body.owner, true);
     await post(a, "agree", { adult: true, rules: true });
-    const { body } = await post(a, "deposit", { amount: 10, coin: "BTC" });
-    assert.equal((await post(a, "pretend", { id: body.payments[0].id })).body.balance, 10);
-    assert.equal((await post(a, "withdraw", { amount: 10, coin: "BTC", password: "nope" })).status, 403);
-    assert.equal((await post(a, "withdraw", { amount: 10, coin: "BTC", password: "correct horse" })).body.balance, 0);
+    assert.equal((await post(a, "deposit", { amount: 10 })).body.payments.length, 1);
+    for (const gone of ["pretend", "rehearse", "decide"]) assert.equal((await post(a, gone, { id: 1 })).status, 404, gone);
+    const text = JSON.stringify({ event: "payment.confirmed", requestId: net.pay() }), tell = (signature) => s.ask("POST", "/api/request-network", { raw: text, headers: { "x-request-network-signature": signature } });
+    assert.equal((await tell("0".repeat(64))).status, 401);
+    assert.equal((await tell(sign(text, SECRET))).status, 200);
+    assert.equal((await s.ask("GET", "/api/cash", { token: a })).body.balance, 10);
+    assert.equal((await post(a, "withdraw", { amount: 10, password: "nope" })).status, 403);
+    assert.equal((await post(a, "withdraw", { amount: 10, password: "correct horse" })).body.balance, 0);
     assert.equal((await s.ask("POST", "/api/account/delete", { token: a, body: { password: "correct horse" } })).status, 409);
     assert.equal((await s.ask("GET", "/api/cash/books", { token: a })).body.leaving, 10);
     assert.equal((await s.ask("GET", "/api/cash/books", { token: b })).status, 403);
     const tries = [];
     for (let i = 0; i < 11; i++) tries.push((await post(b, "unlock", { code: "guess" })).status);
     assert.deepEqual([tries.slice(0, 9).every((n) => n === 403), tries.at(-1)], [true, 429]);
-    for (const secret of [CODES.code, CODES.ownerCode]) assert.ok(!JSON.stringify(s.store.all("SELECT * FROM users")).includes(secret));
+    for (const secret of [CODES.code, CODES.ownerCode, SECRET]) assert.ok(!JSON.stringify(s.store.all("SELECT * FROM users")).includes(secret));
     assert.equal(CASH.DAILY, 100_00);
   });
 });
@@ -827,7 +915,7 @@ describe("countries it isn't open in", () => {
   test("Malaysia is shut, apart from the pages that explain things", () => {
     assert.deepEqual(BLOCKED, ["MY"]);
     for (const path of ["/", "/index.html", "/play.html", "/api/account", "/api/stream", "/api/cash/unlock"]) assert.equal(shut("MY", path), true, path);
-    for (const path of ["/terms.html", "/privacy.html", "/cookies.html", "/blocked.html", "/api/access"]) assert.equal(shut("MY", path), false, path);
+    for (const path of ["/terms.html", "/privacy.html", "/cookies.html", "/blocked.html", "/api/access", "/api/request-network"]) assert.equal(shut("MY", path), false, path);
     for (const country of ["US", "SG", null, undefined, "T1"]) assert.equal(shut(country, "/play.html"), false, String(country));
   });
   test("a tester's code gives a cookie that works, and guessing is limited", async (t) => {

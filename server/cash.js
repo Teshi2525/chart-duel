@@ -1,8 +1,12 @@
 // The private money section: paying in, taking out, and the owner's books.
 //
-// It works with TEST MONEY only. The amounts are pretend, no payment company is
-// connected, and nothing here can send or receive crypto. It refuses to start in
-// any other mode. README.md lists what has to be done before that can change.
+// It works with TEST MONEY only: coins on Sepolia, a practice network, through
+// Request Network (request.js). They're free and worth nothing. It refuses to start
+// in any other mode. README.md lists what has to be done before that can change.
+//
+// Customers pay into the owner's own wallet. Nothing is added to a balance until
+// Request Network, asked directly, says the payment is complete. Withdrawals go back
+// to the wallet someone paid from, and the owner signs each one.
 //
 // It's kept apart from demo credits: its own balance, its own code to get in, and
 // only evaluations between people.
@@ -12,26 +16,27 @@
 // been set aside, so a reward never waits for, or depends on, anyone's fee.
 import { createHash, timingSafeEqual } from "node:crypto";
 import { FIRM } from "./store.js";
-import * as moonpay from "./moonpay.js";
+import { RequestNetwork } from "./request.js";
 import { Problem } from "./rules.js";
 
 const DAY = 24 * 3600 * 1000;
+const PAGE_LASTS = 8 * DAY; // how long to watch a payment page. Theirs close after 7 days
+const AGAIN = 4000; // the soonest to ask about the same payment twice
 export const CASH = {
-  COINS: ["BTC", "SOL", "ETH", "USDC"],
   LEAST: 500, // the smallest payment in or out, in cents
   DAILY: 100_00, // the most someone can add in a day
   MOST_FUND: 10_000_00, // the most the owner can put into the reward fund at once
   MOST_FEE: 100, // the largest evaluation, in dollars
-  RULES: "2027-01-02", // change it to ask everyone to agree again
+  RULES: "2027-01-02-request", // change it to ask everyone to agree again
 };
 const digest = (text) => createHash("sha256").update(text).digest();
 
 export class Cash {
-  constructor(store, { mode = "off", code = "", ownerCode = "" } = {}) {
+  constructor(store, { mode = "off", code = "", ownerCode = "", request } = {}) {
     if (!["off", "test"].includes(mode)) throw new Error(`There is no "${mode}" money. It can be off or test. See "Real money" in server/README.md.`);
     for (const secret of [code, ownerCode]) if (secret && secret.length < 8) throw new Error("Use at least 8 characters for CASH_CODE and OWNER_CODE.");
     if (code && code === ownerCode) throw new Error("CASH_CODE and OWNER_CODE have to be different.");
-    Object.assign(this, { store, mode, code, ownerCode, secret: moonpay.makeSecret() });
+    Object.assign(this, { store, mode, code, ownerCode, request: new RequestNetwork(mode === "off" ? {} : request), asked: new Map(), opening: new Set() });
   }
   person(user) { return this.store.get("SELECT cash, cash_in, cash_owner, cash_agreed FROM users WHERE id = ?", user); }
 
@@ -75,11 +80,12 @@ export class Cash {
     const brief = this.brief(user);
     if (!brief.inside) return { mode: brief.mode, inside: false };
     const held = this.store.get("SELECT coalesce(sum(m.fee), 0) AS held FROM seats s JOIN matches m ON m.id = s.match_id WHERE s.user_id = ? AND m.money = 'cash' AND m.state = 'running'", user).held;
-    const payments = this.store.all("SELECT id, way, amount, coin, made FROM payments WHERE user_id = ? AND state = 'waiting' ORDER BY id DESC", user);
+    const payments = this.store.all("SELECT p.id, p.way, p.amount, p.coin, p.made, g.url, g.wallet FROM payments p LEFT JOIN pages g ON g.payment_id = p.id WHERE p.user_id = ? AND p.state = 'waiting' ORDER BY p.id DESC", user);
     const log = this.store.all("SELECT * FROM transfers WHERE money = 'cash' AND (from_user = ?1 OR to_user = ?1) ORDER BY id DESC LIMIT 50", user);
     return {
-      ...brief, owner: !!this.person(user).cash_owner, held: held / 100, coins: CASH.COINS, least: CASH.LEAST / 100, daily: CASH.DAILY / 100, left: Math.max(0, CASH.DAILY - this.added(user)) / 100, mostFee: CASH.MOST_FEE,
-      payments: payments.map((p) => ({ ...p, amount: p.amount / 100 })),
+      ...brief, owner: !!this.person(user).cash_owner, held: held / 100, ready: this.request.ready, coin: this.request.coin, wallet: this.wallet(user), least: CASH.LEAST / 100, daily: CASH.DAILY / 100, left: Math.max(0, CASH.DAILY - this.added(user)) / 100, mostFee: CASH.MOST_FEE,
+      // A withdrawal's page is only for the owner.
+      payments: payments.map((p) => ({ ...p, amount: p.amount / 100, url: p.way === "in" ? p.url : null })),
       log: log.map((m) => ({ kind: m.kind, amount: (m.to_user === user ? 1 : -1) * m.amount / 100, made: m.made })),
     };
   }
@@ -92,16 +98,21 @@ export class Cash {
     if (cents < CASH.LEAST) throw new Problem(`The smallest amount is $${CASH.LEAST / 100}.`);
     return cents;
   }
-  coin(coin) { if (!CASH.COINS.includes(coin)) throw new Problem("Choose one of the coins."); return coin; }
   // What someone has added, or started adding, in the last day.
   added(user) { return this.store.get("SELECT coalesce(sum(amount), 0) AS n FROM payments WHERE user_id = ? AND way = 'in' AND state IN ('waiting', 'done') AND made > ?", user, Date.now() - DAY).n; }
 
-  // Starts a payment. Nothing is added until it's paid.
-  deposit(user, { amount, coin }) {
+  // Makes a payment page. Nothing is added until it's paid.
+  async deposit(user, { amount }) {
     this.use(user);
+    if (!this.request.ready) throw new Problem("Adding money isn't set up yet.", 503);
     const cents = this.cents(amount), left = CASH.DAILY - this.added(user);
     if (cents > left) throw new Problem(left > 0 ? `You can add $${left / 100} more today.` : "You've reached today's limit for adding money.", 409);
-    this.store.run("INSERT INTO payments (user_id, way, amount, coin, state, made) VALUES (?, 'in', ?, ?, 'waiting', ?)", user, cents, this.coin(coin), Date.now());
+    // Counted towards the limit before asking, so that asking twice at once can't pass it.
+    const id = Number(this.store.run("INSERT INTO payments (user_id, way, amount, coin, state, made) VALUES (?, 'in', ?, ?, 'waiting', ?)", user, cents, this.request.coin, Date.now()).lastInsertRowid);
+    try {
+      const { request, url } = await this.request.page(cents, `deposit-${id}`);
+      this.store.run("INSERT INTO pages (payment_id, request_id, url) VALUES (?, ?, ?)", id, request, url);
+    } catch (error) { this.finish({ id }, "cancelled"); throw error; }
     return this.show(user);
   }
   waiting(id, way) {
@@ -109,71 +120,80 @@ export class Cash {
     if (!payment) throw new Problem("That payment isn't waiting any more.", 409);
     return payment;
   }
-  mine(user, id) {
+  finish(payment, state) { this.store.run("UPDATE payments SET state = ?, ended = ? WHERE id = ?", state, Date.now(), payment.id); }
+  // Takes it off their list. If it gets paid after all, it still counts.
+  cancel(user, { id }) {
     const payment = this.waiting(id, "in");
     if (payment.user_id !== user) throw new Problem("That payment isn't waiting any more.", 409);
-    return payment;
-  }
-  finish(payment, state) { this.store.run("UPDATE payments SET state = ?, ended = ? WHERE id = ?", state, Date.now(), payment.id); }
-  // Stands in for a payment company saying the money has arrived.
-  pretend(user, { id }) {
-    this.use(user);
-    if (this.mode !== "test") throw new Problem("Only test money can be pretended.", 403);
-    this.store.together(() => {
-      const payment = this.mine(user, id);
-      this.finish(payment, "done");
-      this.store.move(FIRM, user, payment.amount, "deposit", null, { money: "cash", payment: payment.id });
-    });
-    return this.show(user);
-  }
-  cancel(user, { id }) {
-    this.finish(this.mine(user, id), "cancelled");
+    this.finish(payment, "cancelled");
     return this.show(user);
   }
 
-  // ---------- A rehearsal of MoonPay ----------
+  // ---------- Finding out what was paid ----------
 
-  // What happens when a message from MoonPay comes in. It can come twice, late or
-  // from someone pretending to be them. Returns what was done about it.
-  hear(text, signature) {
-    if (this.mode !== "test") throw new Problem("Only test money can be pretended.", 403);
-    const told = moonpay.read(text, signature, this.secret);
-    if (!told) return { did: "refused" };
-    if (told.kind !== "arrived") return { did: told.kind };
+  // Payments whose page could still be paid.
+  unpaid(more = "", ...values) {
+    return this.store.all(`SELECT p.*, g.request_id FROM payments p JOIN pages g ON g.payment_id = p.id WHERE g.request_id IS NOT NULL AND g.tx IS NULL
+      AND (p.state = 'waiting' OR (p.way = 'in' AND p.state = 'cancelled')) AND p.made > ? ${more} ORDER BY p.id`, Date.now() - PAGE_LASTS, ...values);
+  }
+  // Asks Request Network about one, and acts on the answer. This is the only way
+  // that money is added. What we wrote down decides how much, and not what they say.
+  async settle(payment) {
+    this.asked.set(payment.id, Date.now());
+    const paid = await this.request.paid(payment.request_id);
+    if (!paid) return false;
     return this.store.together(() => {
-      if (this.store.get("SELECT 1 AS found FROM arrivals WHERE tx = ?", told.tx)) return { did: "repeat" };
-      if (!this.person(told.user)?.cash_in) return { did: "unknown" };
-      const now = Date.now(), coin = CASH.COINS.includes(told.coin) ? told.coin : "USDC";
-      const id = Number(this.store.run("INSERT INTO payments (user_id, way, amount, coin, state, made, ended) VALUES (?, 'in', ?, ?, 'done', ?, ?)", told.user, told.cents, coin, now, now).lastInsertRowid);
-      this.store.run("INSERT INTO arrivals (tx, payment_id) VALUES (?, ?)", told.tx, id);
-      this.store.move(FIRM, told.user, told.cents, "deposit", null, { money: "cash", payment: id });
-      return { did: "added", amount: told.cents / 100 };
+      // Something else may have got here first while we waited for the answer.
+      const { state, way, user_id: user, amount } = this.store.get("SELECT * FROM payments WHERE id = ?", payment.id);
+      if (!(state === "waiting" || (way === "in" && state === "cancelled"))) return false;
+      this.finish(payment, "done");
+      this.store.run("UPDATE pages SET tx = ?, wallet = coalesce(wallet, ?) WHERE payment_id = ?", paid.tx ?? "paid", paid.wallet, payment.id);
+      if (way === "in") this.store.move(FIRM, user, amount, "deposit", null, { money: "cash", payment: payment.id });
+      this.asked.delete(payment.id);
+      return true;
     });
   }
-  // Plays one of the things that can happen, and says what the server did.
-  rehearse(user, { amount, coin, happens }) {
-    this.use(user);
-    const cents = this.cents(amount), left = CASH.DAILY - this.added(user);
-    this.coin(coin);
-    if (cents > left) throw new Problem(left > 0 ? `You can add $${left / 100} more today.` : "You've reached today's limit for adding money.", 409);
-    const events = { arrives: "DEPOSIT_TX_CONFIRMED", twice: "DEPOSIT_TX_CONFIRMED", fake: "DEPOSIT_TX_CONFIRMED", small: "DEPOSIT_BELOW_MINIMUM", review: "DEPOSIT_UNDER_REVIEW" };
-    if (typeof happens !== "string" || !Object.hasOwn(events, happens)) throw new Problem("Choose what should happen.");
-    const { text, signature } = moonpay.pretend(events[happens], { user, cents, coin }, happens === "fake" ? "a stranger's guess" : this.secret);
-    const heard = [this.hear(text, signature)];
-    if (happens === "twice") heard.push(this.hear(text, signature));
-    return { ...this.show(user), heard };
+  // Checks the ones that haven't been asked about for a while, a few at a time.
+  async look(list, apart, most) {
+    if (this.mode === "off" || !this.request.ready) return;
+    const due = list.filter((p) => !(Date.now() - this.asked.get(p.id) < apart)).sort((a, b) => (this.asked.get(a.id) ?? 0) - (this.asked.get(b.id) ?? 0)).slice(0, most);
+    await Promise.all(due.map((p) => this.settle(p).catch(() => false))); // told in the log, and tried again later
+  }
+  lookFor(user) { return this.look(this.unpaid("AND p.user_id = ?", user), AGAIN, 3); }
+  // Called often. Looks at everyone's now and then, because messages can go missing.
+  step() {
+    if (this.mode === "off" || !this.request.ready || Date.now() - (this.looked ?? 0) < 20000) return;
+    this.looked = Date.now();
+    this.look(this.unpaid(), 60000, 3).catch((error) => console.error(error));
+  }
+  // A message from Request Network. It only tells us which payment to ask about, so
+  // a faked, repeated or wrong one can't add anything.
+  async hear(text, signature) {
+    if (this.mode === "off") throw new Problem("This section is switched off.", 403);
+    if (!this.request.genuine(text, signature)) throw new Problem("That isn't signed by Request Network.", 401);
+    let told = null;
+    try { told = JSON.parse(text); } catch { /* ignored below */ }
+    if (told?.event !== "payment.confirmed" || typeof told.requestId !== "string") return { ok: true };
+    const [payment] = this.unpaid("AND g.request_id = ?", told.requestId);
+    if (payment) await this.settle(payment); // if this fails they're told, and send it again
+    return { ok: true };
   }
 
   // ---------- Taking out ----------
 
+  // Where someone's withdrawals go: the wallet they last paid from. Nobody types an
+  // address, so none can be mistyped, and a stolen account can't send it elsewhere.
+  wallet(user) { return this.store.get("SELECT g.wallet FROM payments p JOIN pages g ON g.payment_id = p.id WHERE p.user_id = ? AND p.way = 'in' AND p.state = 'done' AND g.wallet IS NOT NULL ORDER BY p.ended DESC, p.id DESC LIMIT 1", user)?.wallet ?? null; }
+
   // The money leaves their balance at once, and the owner decides. The account's
   // password has been checked already.
-  withdraw(user, { amount, coin }) {
+  withdraw(user, { amount }) {
     this.use(user);
-    const cents = this.cents(amount);
-    this.coin(coin);
+    const cents = this.cents(amount), wallet = this.wallet(user);
+    if (!wallet) throw new Problem("Withdrawals go back to the wallet you paid from, and you haven't paid from one yet.", 409);
     this.store.together(() => {
-      const id = Number(this.store.run("INSERT INTO payments (user_id, way, amount, coin, state, made) VALUES (?, 'out', ?, ?, 'waiting', ?)", user, cents, coin, Date.now()).lastInsertRowid);
+      const id = Number(this.store.run("INSERT INTO payments (user_id, way, amount, coin, state, made) VALUES (?, 'out', ?, ?, 'waiting', ?)", user, cents, this.request.coin ?? "USDC", Date.now()).lastInsertRowid);
+      this.store.run("INSERT INTO pages (payment_id, wallet) VALUES (?, ?)", id, wallet);
       this.store.move(user, FIRM, cents, "withdraw", null, { money: "cash", payment: id });
     });
     return this.show(user);
@@ -182,26 +202,48 @@ export class Cash {
   canClose(user) {
     const waiting = this.store.get("SELECT count(*) AS n FROM payments WHERE user_id = ? AND way = 'out' AND state = 'waiting'", user).n;
     if (waiting) throw new Problem("You have a withdrawal waiting. Delete your account once it's been handled.", 409);
-    if (this.mode !== "test" && this.person(user).cash) throw new Problem("Take your money out first.", 409);
+    if (this.mode === "off") return;
+    if (this.person(user).cash) throw new Problem("Take your money out first.", 409);
+    if (this.unpaid("AND p.user_id = ? AND p.state = 'waiting'", user).length) throw new Problem("You have a payment waiting. Finish or cancel it first.", 409);
   }
 
   // ---------- For the owner ----------
 
   owner(user) { if (!this.person(user).cash_owner) throw new Problem("Only the owner can see this.", 403); }
-  decide(user, { id, sent }) {
+  // Makes the page where the owner signs a withdrawal. It's only made once, so the
+  // same one can't be paid twice. It's marked as sent when Request Network says so.
+  async payOut(user, { id }) {
     this.owner(user);
-    if (typeof sent !== "boolean") throw new Problem("Say whether it was sent.");
+    const payment = this.waiting(id, "out"), { url, wallet } = this.store.get("SELECT url, wallet FROM pages WHERE payment_id = ?", id) ?? {};
+    if (url) return this.books(user);
+    if (!wallet) throw new Problem("There's no wallet to send this one to. Refuse it, so the money goes back to their balance.", 409);
+    if (this.opening.has(id)) throw new Problem("That one is being opened already.", 409);
+    this.opening.add(id);
+    try {
+      const made = await this.request.payout(payment.amount, wallet, `withdrawal-${id}`);
+      this.store.run("UPDATE pages SET request_id = ?, url = ? WHERE payment_id = ?", made.request, made.url, id);
+    } finally { this.opening.delete(id); }
+    return this.books(user);
+  }
+  // Puts the money back in their balance. Once there's a page for it, that could
+  // have been paid a moment ago, so Request Network is asked first.
+  async refuse(user, { id }) {
+    this.owner(user);
+    this.waiting(id, "out");
+    if (this.opening.has(id)) throw new Problem("That one is being opened already.", 409);
+    const [page] = this.unpaid("AND p.id = ?", id);
+    if (page && await this.settle(page)) throw new Problem("That one has just been paid, so it can't be refused.", 409);
     this.store.together(() => {
       const payment = this.waiting(id, "out");
-      this.finish(payment, sent ? "done" : "refused");
-      if (!sent) this.store.move(FIRM, payment.user_id, payment.amount, "returned", null, { money: "cash", payment: payment.id });
+      this.finish(payment, "refused");
+      this.store.move(FIRM, payment.user_id, payment.amount, "returned", null, { money: "cash", payment: payment.id });
     });
     return this.books(user);
   }
   // The owner puts more into the reward fund.
   fill(user, { amount }) {
     this.owner(user);
-    if (this.mode !== "test") throw new Problem("Only test money can be pretended.", 403);
+    if (this.mode !== "test") throw new Problem("This section is switched off.", 403);
     const cents = this.cents(amount);
     if (cents > CASH.MOST_FUND) throw new Problem(`Add up to $${CASH.MOST_FUND / 100} at a time.`);
     this.store.addToFund(cents);
@@ -220,9 +262,10 @@ export class Cash {
     const aside = sum("-f.amount), 0) AS n FROM fund f JOIN matches m ON m.id = f.match_id WHERE f.kind = 'set aside' AND m.state = ?", "running");
     const wrong = this.store.audit().length, inDollars = (o) => Object.fromEntries(Object.entries(o).map(([key, n]) => [key, n / 100]));
     return {
+      setUp: { ready: this.request.ready, messages: !!this.request.secret, wallet: this.request.wallet ?? null, coin: this.request.coin ?? null },
       ...inDollars({ added, out, leaving, balances, held, fees, rewards, filled, fund, aside, off: added + filled - out - leaving - balances - held - fees - fund - aside }), wrong,
       evaluations: this.store.get("SELECT count(*) AS n FROM matches WHERE money = 'cash' AND state = 'done'").n,
-      requests: this.store.all("SELECT p.id, p.amount, p.coin, p.made, u.name FROM payments p JOIN users u ON u.id = p.user_id WHERE p.way = 'out' AND p.state = 'waiting' ORDER BY p.id").map((p) => ({ ...p, amount: p.amount / 100 })),
+      requests: this.store.all("SELECT p.id, p.amount, p.coin, p.made, u.name, g.url, g.wallet FROM payments p JOIN users u ON u.id = p.user_id LEFT JOIN pages g ON g.payment_id = p.id WHERE p.way = 'out' AND p.state = 'waiting' ORDER BY p.id").map((p) => ({ ...p, amount: p.amount / 100 })),
       people: this.store.all("SELECT name, cash FROM users WHERE cash_in = 1 AND id != 0 ORDER BY cash DESC, id LIMIT 100").map((p) => ({ name: p.name, balance: p.cash / 100 })),
     };
   }
