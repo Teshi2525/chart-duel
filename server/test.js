@@ -964,7 +964,8 @@ describe("real money, once it's switched on", () => {
     assert.throws(() => new Cash(fresh(), live({}, { networks: undefined, destination: `${WALLET}@eip155:11155111#80B12379:0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` }).settings), /isn't on a real network/);
     assert.throws(() => new Cash(fresh(), live({}, { networks: undefined, destination: `${WALLET}@eip155:999999#80B12379:${TOKEN}` }).settings), /isn't on a real network/);
     assert.equal(new Cash(fresh(), live({}, { networks: undefined, destination: base }).settings).request.network.name, "base");
-    for (const gone of [{ secret: "" }, { clientId: "", destination: "" }]) assert.throws(() => new Cash(fresh(), live({}, gone).settings), /Real money needs/);
+    assert.throws(() => new Cash(fresh(), live({}, { clientId: "", destination: "" }).settings), /Real money needs/);
+    assert.equal(new Cash(fresh(), live({}, { secret: "" }).settings).live, true); // the webhook is optional
     assert.equal(new Cash(fresh(), live().settings).live, true);
   });
   test("test money can never turn into real money, or the other way round", () => {

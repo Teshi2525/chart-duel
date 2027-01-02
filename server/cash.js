@@ -41,7 +41,7 @@ export class Cash {
     for (const secret of [code, ownerCode]) if (secret && secret.length < 8) throw new Error("Use at least 8 characters for CASH_CODE and OWNER_CODE.");
     if (code && code === ownerCode) throw new Error("CASH_CODE and OWNER_CODE have to be different.");
     Object.assign(this, { store, mode, code, ownerCode, request: new RequestNetwork(mode === "off" ? {} : { ...request, real: mode === "live", own: mode === "own" }), asked: new Map(), opening: new Set() });
-    if (mode === "live" && !(this.request.ready && this.request.secret)) throw new Error("Real money needs RN_CLIENT_ID, RN_DESTINATION and RN_WEBHOOK_SECRET.");
+    if (mode === "live" && !this.request.ready) throw new Error("Real money needs RN_CLIENT_ID and RN_DESTINATION.");
     if (mode !== "off") store.cashIs(this.live || mode === "own" ? "live" : "test");
   }
   get live() { return this.mode === "live"; }
