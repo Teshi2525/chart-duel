@@ -74,8 +74,7 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     // A tester's way into a country the site is closed in. It's one of the checkout's codes.
     "POST /api/access": ({ body, address }) => {
       limits.check(`code ${address}`, 10, 15 * MINUTE);
-      cash.check(body.code);
-      return Response.json({ ok: true }, { headers: { "Set-Cookie": access.let() } });
+      return Response.json({ ok: true }, { headers: { "Set-Cookie": access.let(cash.check(body.code)) } });
     },
   };
   // These need someone logged in. Each gets { user, token, body, address, url }.

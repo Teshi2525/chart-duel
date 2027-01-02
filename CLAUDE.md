@@ -179,7 +179,7 @@ People agree by clicking to enter, and the agreement is remembered in their brow
 
 ## Countries
 
-Closed in Malaysia since January 2, 2027, until the owner says otherwise. `server/access.js` holds the list, and `server/cloudflare/worker.js` checks where each visit comes from. Invited testers there get in with a checkout code. The GitHub copy goes by the device's time zone (`Closed` in `js/look.js`), and has no way in. A copy on your own computer isn't blocked, except through `wrangler dev`. Blocking visitors doesn't settle what the law asks of the people running the site.
+Closed in Malaysia since January 2, 2027, until the owner says otherwise. `server/access.js` holds the list, and `server/cloudflare/worker.js` checks where each visit comes from. The owner and invited testers there get in by entering a checkout code once, which lasts a year for the owner's and 30 days for the other. The GitHub copy goes by the device's time zone (`Closed` in `js/look.js`), and has no way in. A copy on your own computer isn't blocked, except through `wrangler dev`. Blocking visitors doesn't settle what the law asks of the people running the site.
 
 ## File layout
 

@@ -821,6 +821,7 @@ describe("countries it isn't open in", () => {
     assert.equal(good.status, 200);
     assert.match(cookie, /^dualtrading-access=[\w-]{43}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/);
     assert.equal(good.headers.get("cache-control"), "no-store");
+    assert.match((await ask("the owner's own")).headers.get("set-cookie"), /; Max-Age=31536000; HttpOnly; Secure;/, "the owner stays in for a year");
     const token = cookieFrom(new Request("http://x/", { headers: { cookie: `other=1; ${cookie.split(";")[0]}; more=2` } }));
     assert.ok(access.has(token));
     for (const wrong of [null, "", "x".repeat(43), token.toLowerCase()]) assert.equal(access.has(wrong), false);
