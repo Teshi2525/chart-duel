@@ -160,21 +160,19 @@ const Checkout = {
           : panel(`Take out ${test}money`, "Withdrawals go back to the wallet you paid from. Add some first.")),
       live ? el("p", { class: "button-row" }, el("a", { class: "button red big", href: "play.html" }, "Choose an evaluation"), el("a", { class: "button secondary", href: "rules.html" }, "How to pass")) : this.evaluations(),
       el("section", {}, el("h2", {}, "What has moved"), this.table(["Amount", "What", "When"], log.map((m) => [money(m.amount, true), this.KINDS[m.kind] ?? m.kind, this.when(m.made)]), "Nothing yet.")),
-      ...(live ? [this.seller()] : []),
+      ...(live && this.data.seller ? [this.seller()] : []),
       ...(owner && this.books ? [this.owner()] : []),
     ];
   },
   // What someone should know before they pay, while it's true.
   warnings() {
-    const { upTo, mostFee, seller } = this.data, list = [];
+    const { upTo, mostFee } = this.data, list = [];
     if (!upTo) list.push("No evaluation can start right now, because our reward fund is empty. You can add money, but you couldn't use it yet.");
     else if (upTo < mostFee) list.push(`Right now our reward fund only covers one on one evaluations up to ${money(upTo)}. Larger ones can't start yet.`);
-    if (!seller) list.push("We haven't published the seller's details yet, so you can't see who you're paying.");
     return list.map((text) => el("p", { class: "error" }, el("strong", {}, "Before you pay: "), text));
   },
-  // Who customers are paying, and how to reach them.
+  // Who customers are paying, and how to reach them. Only shown once it's filled in.
   seller() {
-    if (!this.data.seller) return el("section", {}, el("h2", {}, "Who you're paying"), el("p", {}, "We haven't published the seller's name, business address, email and phone number yet."));
     const { name, address, email, phone } = this.data.seller;
     return el("section", {}, el("h2", {}, "Who you're paying"), el("p", {}, `${name}, ${address}`), el("p", {}, el("a", { href: `mailto:${email}` }, email), `, ${phone}`));
   },

@@ -32,7 +32,7 @@ export const CASH = {
   MOST_FEE: 100, // the largest evaluation, in dollars
   RULES: { off: "", test: "2027-01-02-request", review: "2027-01-02-live", own: "2027-01-02-live", live: "2027-01-02-live" }, // change it to ask everyone to agree again
 };
-// Who customers are paying. The wallet page shows this, so it has to be true. It's public. Until all four are filled in, the wallet page says they're missing.
+// Who customers are paying. The wallet page shows this, so it has to be true. It's public. Until all four are filled in, the wallet page leaves it out.
 export const SELLER = { name: "", address: "", email: "", phone: "" };
 const digest = (text) => createHash("sha256").update(text).digest();
 

@@ -149,7 +149,7 @@ Never run `wrangler delete` on it or rename it: that loses Soup and the record o
 Customers can use these since January 3, 2027. Request Network covers the technical part, and only asks its users to follow the law, so nobody else will check the rest for us. Steps 3 and 5 are done. The others still need doing or confirming:
 
 1. Written legal advice that says this exact format is allowed where the owners and the customers live, and which licences it needs: charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too
-2. The seller's name, business address, email and phone number, in `SELLER` in `cash.js`. The wallet page shows them, and warns people until they're there
+2. The seller's name, business address, email and phone number, in `SELLER` in `cash.js`. The wallet page shows them once they're there
 3. ~~A short delay on orders.~~ Done: see "Faster prices" below
 4. The reward fund in real money, put in by the owners and kept apart from fees and from people's balances. The rules and terms promise this
 5. **Start with a new database.** One that has ever held test money is refused, so it can't turn into real money. On Cloudflare that means a new name instead of `"main"` in `worker.js`. Everyone makes a new account

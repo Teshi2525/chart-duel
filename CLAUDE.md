@@ -36,7 +36,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 | Play | `play.html` | The Trade page. While evaluations are closed it says so, and offers the made-up practice chart, with `play.html#log-in` to log in. Once open: pick an evaluation and preset, or invite a friend, trade live prices until the time runs out, then the result. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
-| Wallet | `wallet.html` | Customers add and take out real money here, and the owner sees the books at `wallet.html#owner`. It warns people before they pay if the reward fund can't cover an evaluation, or the seller's details are missing. It uses `js/checkout.js`, like the test page |
+| Wallet | `wallet.html` | Customers add and take out real money here, and the owner sees the books at `wallet.html#owner`. It warns people before they pay if the reward fund can't cover an evaluation. It uses `js/checkout.js`, like the test page |
 | Test checkout | `checkout.html` | Private, and switched off (`CASH_MODE` in `server/cloudflare/wrangler.jsonc`), so the Cloudflare build leaves it out. Adding, using and taking out test money, and the owner's books |
 | Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
 | Rules | `rules.html` | How to pass, fees and rewards, scoring and rating |
@@ -77,7 +77,7 @@ It's `true` since January 3, 2027, and the live site uses real money. With `OPEN
 
 Not done yet:
 
-- The seller's details, in `SELLER` in `server/cash.js`. Only fill in what the owners give
+- The seller's details, in `SELLER` in `server/cash.js`. Only fill in what the owners give. The owner had the notice about them being missing taken off the site on January 3, 2027
 - The lawyer's written answer on this exact format, which countries, which licences, and checks on age and identity
 - The rest of "Real deposits and withdrawals" in the server's README
 

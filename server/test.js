@@ -1066,7 +1066,7 @@ describe("real money, once it's switched on", () => {
     assert.equal((await s.ask("POST", "/api/login", { body: { name: "Soup", password } })).status, 401);
     assert.equal((await s.ask("POST", "/api/login", { body: { name: "Soup", password: "a brand new code" } })).status, 200);
   });
-  test("people are told before they pay if the fund can't cover an evaluation, or there's no seller", () => {
+  test("people are told before they pay if the fund can't cover an evaluation, and who the seller is once that's filled in", () => {
     const store = fresh(), cash = new Cash(store, live().settings);
     assert.equal(cash.upTo(), 0);
     store.addToFund(999);
