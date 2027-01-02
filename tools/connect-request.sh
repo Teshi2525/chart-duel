@@ -2,8 +2,13 @@
 # Asks for the two things Request Network gives you, in pop-up boxes, and saves them
 # for trying the checkout on this Mac. Run with: zsh tools/connect-request.sh
 #
-# They go in server/cloudflare/.dev.vars, which is never committed. Nothing is
-# printed or sent anywhere. Only the Sepolia practice network is accepted.
+# They go in server/cloudflare/.dev.vars, which is never committed. With "review"
+# after it, they go to the private review copy on Cloudflare instead. Nothing is
+# printed, and the Client ID is only shown to Request Network, to check it works.
+# Only the Sepolia practice network is accepted.
+WHERE="${1:-mac}"
+[[ "$WHERE" == (mac|review) ]] || { print 'Use "review", or nothing.'; exit 1; }
+WRANGLER="${WRANGLER:-wrangler}"
 FILE="${DEV_VARS:-${0:A:h}/../server/cloudflare/.dev.vars}"
 TITLE="Connect Request Network"
 
@@ -26,10 +31,31 @@ ask() { # the words, hidden or shown, what it should look like, what to say if n
   done
 }
 
-ask "Paste your Client ID. Make it with no allowed domains." hidden '^[A-Za-z0-9_-]{8,200}$' "That doesn't look like a Client ID."
-client="$ANSWER"
-ask "Paste your Destination ID. It starts with 0x and has your wallet, the network and the coin in it." shown '^0x[0-9a-fA-F]{40}@eip155:11155111#[0-9A-Fa-f]{8}:0x[0-9a-fA-F]{40}$' "That isn't a Destination ID on the Sepolia practice network. Copy all of it, and check the network is Sepolia."
+tell() { osascript -e 'on run argv' -e 'activate' -e 'display dialog (item 1 of argv) with title (item 2 of argv) buttons {"OK"} default button "OK"' -e 'end run' "$1" "$TITLE" >/dev/null 2>&1; }
+# Whether Request Network knows a Client ID. Asks about a payment that doesn't exist.
+known() {
+  local code="$(print -r -- "header = \"x-client-id: $1\"" | curl -s -K - -m 15 -o /dev/null -w '%{http_code}' https://api.request.network/v2/request/none)"
+  [[ "$code" != (401|403) ]]
+}
+
+wrong=""
+while true; do
+  ask "${wrong}1 of 2. Paste your Client ID. Make it with no allowed domains." hidden '^[A-Za-z0-9_-]{8,200}$' "That doesn't look like a Client ID."
+  client="$ANSWER"
+  known "$client" && break
+  wrong="Request Network doesn't know that Client ID. Copy it again."$'\n\n'
+done
+ask "2 of 2. Paste your Destination ID. It starts with 0x and has your wallet, the network and the coin in it." shown '^0x[0-9a-fA-F]{40}@eip155:11155111#[0-9A-Fa-f]{8}:0x(1[cC]7[dD]4[bB]196[cC][bB]0[cC]7[bB]01[dD]743[fF][bB][cC]6116[aA]902379[cC]7238|[fF]046[bB]3[cC][aA]5[aA][eE]2879[cC]6[bB][aA][cC][cC]4[dD]42[fF][aA][fF]363[eE][eE]8379[fF]78|370[dD][eE]27[fF][dD][bB]7[dD]1[fF][fF]1[eE]1[bB][aA][aA]7[dD]11[cC]5820[aA]324[cC][fF]623[cC])$' "That isn't a Destination ID for USDC or USDT on the Sepolia practice network. Copy all of it, and check the network is Sepolia."
 destination="$ANSWER"
+
+if [[ "$WHERE" == review ]]; then
+  cd "${0:A:h}/../server/cloudflare" || exit 1
+  # Both at once, because the server won't start with only one of them.
+  if printf '{"RN_CLIENT_ID":"%s","RN_DESTINATION":"%s"}' "$client" "$destination" | "$WRANGLER" secret bulk -c wrangler.review.jsonc >/dev/null 2>&1; then
+    tell "Connected. Go back to Claude."; print "Saved to the review copy."; exit 0
+  fi
+  tell "That didn't save. Ask Claude to try again."; print "It didn't save."; exit 1
+fi
 
 [[ -f "$FILE" ]] || cp "${FILE:h}/.dev.vars.example" "$FILE" || exit 1
 kept="$(grep -vE '^RN_(CLIENT_ID|DESTINATION)=' "$FILE")"

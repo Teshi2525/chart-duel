@@ -131,7 +131,7 @@ From `server/cloudflare`:
 
 1. `wrangler deploy -c wrangler.review.jsonc`
 2. `zsh tools/review-codes.sh`, from the main folder. It asks for the owner's code and the one to give out, in pop-up boxes. Until they're set, nobody gets in. Running it again changes them, but browsers already let in stay in
-3. The same for `RN_CLIENT_ID`, `RN_DESTINATION` and `RN_WEBHOOK_SECRET`, from the Sepolia setup above. Without them the wallet opens, but nothing can be paid in
+3. `zsh tools/connect-request.sh review`, for the Client ID and Destination ID from the Sepolia setup above. Without them the wallet opens, but nothing can be paid in. `RN_WEBHOOK_SECRET` is optional: without it, the server asks about payments itself
 
 `COPY=review` in `build.mjs` turns evaluations on in this copy only. In the pages, `soon-only` wording is for before they open and `open-only` for after, so the review copy shows the terms, rules and policy planned for launch. To take it down: `wrangler delete -c wrangler.review.jsonc`.
 
