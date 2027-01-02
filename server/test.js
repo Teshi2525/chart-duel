@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
+import { Access, BLOCKED, cookieFrom, shut } from "./access.js";
 import { Accounts } from "./accounts.js";
 import { Arena } from "./arena.js";
 import { CASH, Cash } from "./cash.js";
@@ -757,6 +758,38 @@ describe("the private section", () => {
     assert.deepEqual([tries.slice(0, 9).every((n) => n === 403), tries.at(-1)], [true, 429]);
     for (const secret of [CODES.code, CODES.ownerCode]) assert.ok(!JSON.stringify(s.store.all("SELECT * FROM users")).includes(secret));
     assert.equal(CASH.DAILY, 100_00);
+  });
+});
+
+describe("countries it isn't open in", () => {
+  test("Malaysia is shut, apart from the pages that explain things", () => {
+    assert.deepEqual(BLOCKED, ["MY"]);
+    for (const path of ["/", "/index.html", "/play.html", "/api/account", "/api/stream", "/api/cash/unlock"]) assert.equal(shut("MY", path), true, path);
+    for (const path of ["/terms.html", "/privacy.html", "/cookies.html", "/blocked.html", "/api/access"]) assert.equal(shut("MY", path), false, path);
+    for (const country of ["US", "SG", null, undefined, "T1"]) assert.equal(shut(country, "/play.html"), false, String(country));
+  });
+  test("a tester's code gives a cookie that works, and guessing is limited", async (t) => {
+    const s = await online({ cash: { mode: "test", code: "come on in", ownerCode: "the owner's own" } });
+    t.after(s.stop);
+    const access = new Access(s.store), ask = (code) => s.ask("POST", "/api/access", { body: { code } });
+    const good = await ask("come on in"), cookie = good.headers.get("set-cookie");
+    assert.equal(good.status, 200);
+    assert.match(cookie, /^dualtrading-access=[\w-]{43}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/);
+    assert.equal(good.headers.get("cache-control"), "no-store");
+    const token = cookieFrom(new Request("http://x/", { headers: { cookie: `other=1; ${cookie.split(";")[0]}; more=2` } }));
+    assert.ok(access.has(token));
+    for (const wrong of [null, "", "x".repeat(43), token.toLowerCase()]) assert.equal(access.has(wrong), false);
+    assert.ok(!JSON.stringify(s.store.all("SELECT * FROM access")).includes(token), "only a scrambled copy is kept");
+    s.store.run("UPDATE access SET expires = ?", Date.now() - 1);
+    assert.equal(access.has(token), false);
+    for (const wrong of ["guess", "", null]) { const no = await ask(wrong); assert.ok(no.status >= 400); assert.equal(no.headers.get("set-cookie"), null); }
+    let last; for (let i = 0; i < 8; i++) last = (await ask("guess")).status;
+    assert.equal(last, 429);
+  });
+  test("with no codes set, nobody gets in that way", async (t) => {
+    const s = await online();
+    t.after(s.stop);
+    for (const code of ["", "undefined", "anything"]) assert.equal((await s.ask("POST", "/api/access", { body: { code } })).status, 403);
   });
 });
 

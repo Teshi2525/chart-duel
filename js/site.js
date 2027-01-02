@@ -159,6 +159,8 @@ if (footerSpot) {
       Practice version. Demo credits only, no real money. Charts by
       <a href="https://www.tradingview.com/">TradingView Lightweight Charts™</a>.
       <a href="terms.html">Terms and Conditions</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="cookies.html">Cookie Policy</a>
     </footer>`;
 }
 Wallet.show();

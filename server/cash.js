@@ -45,12 +45,17 @@ export class Cash {
 
   // ---------- Getting in ----------
 
-  unlock(user, { code }) {
-    if (this.mode === "off") throw new Problem("This section is switched off.", 403);
+  // Whose code it is: "owner" or "visitor". Anything else is refused.
+  check(code) {
     if (typeof code !== "string") throw new Problem("Enter the code.");
     const is = (secret) => !!secret && timingSafeEqual(digest(code.trim()), digest(secret));
-    const owner = is(this.ownerCode);
-    if (!owner && !is(this.code)) throw new Problem("That code isn't right.", 403);
+    if (is(this.ownerCode)) return "owner";
+    if (is(this.code)) return "visitor";
+    throw new Problem("That code isn't right.", 403);
+  }
+  unlock(user, { code }) {
+    if (this.mode === "off") throw new Problem("This section is switched off.", 403);
+    const owner = this.check(code) === "owner";
     this.store.run("UPDATE users SET cash_in = 1, cash_owner = max(cash_owner, ?) WHERE id = ?", Number(owner), user);
     return this.show(user);
   }

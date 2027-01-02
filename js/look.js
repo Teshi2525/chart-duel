@@ -66,7 +66,7 @@ Look.load();
 const Terms = {
   KEY: "dualtrading-terms",
   // The server version has its own wording, so everyone is asked when it goes on.
-  VERSION: Online.on ? "2027-01-02-server" : "2027-01-02-live",
+  VERSION: Online.on ? "2027-01-02-server-2" : "2027-01-02-live-2",
   agreed() {
     try { return localStorage.getItem(this.KEY) === this.VERSION; } catch { return true; } // can't be remembered, so don't trap anyone
   },
@@ -74,10 +74,23 @@ const Terms = {
     try { localStorage.setItem(this.KEY, this.VERSION); } catch { /* storage is blocked */ }
   },
 };
+// DualTrading isn't open in Malaysia for now. Our server checks where a visit comes
+// from (server/access.js). The copy on GitHub has no server, so it goes by the
+// device's time zone, which is rougher. A copy on your own computer is let through.
+const Closed = {
+  ZONES: ["Asia/Kuala_Lumpur", "Asia/Kuching"],
+  OPEN: /\/(terms|privacy|cookies|rules|blocked)\.html$/, // these can be read anywhere
+  get here() {
+    if (Online.on || window.goingToTickDuel || ["", "localhost", "127.0.0.1"].includes(location.hostname) || this.OPEN.test(location.pathname)) return false;
+    return this.ZONES.includes(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  },
+};
+if (Closed.here) location.replace("blocked.html");
+
 // Anyone who arrives on an inner page first goes to the entrance. Pages that
 // explain the site can be read before agreeing.
 // A friend's invite is kept for after they have agreed.
-if (!document.currentScript.hasAttribute("data-open") && !Terms.agreed()) {
+else if (!document.currentScript.hasAttribute("data-open") && !Terms.agreed()) {
   try { if (location.hash.startsWith("#friend=")) sessionStorage.setItem("dualtrading-invite", location.hash); } catch { /* storage is blocked */ }
   location.replace("index.html");
 }

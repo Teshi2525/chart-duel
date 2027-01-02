@@ -78,6 +78,11 @@ const SCHEMA = `
     tx TEXT PRIMARY KEY,
     payment_id INTEGER NOT NULL REFERENCES payments (id)
   ) STRICT;
+  -- Testers let in from a country the site is closed in (see access.js).
+  CREATE TABLE IF NOT EXISTS access (
+    token TEXT PRIMARY KEY,
+    expires INTEGER NOT NULL
+  ) STRICT;
   CREATE TABLE IF NOT EXISTS transfers (
     id INTEGER PRIMARY KEY,
     from_user INTEGER NOT NULL REFERENCES users (id),

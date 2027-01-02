@@ -29,6 +29,17 @@ const TICKDUEL = "https://teshi2525.github.io/chart-duel/tickduel/";
 change("js/site.js", 'href: "tickduel/"', `href: "${TICKDUEL}"`);
 change("index.html", 'href="tickduel/"', `href="${TICKDUEL}"`);
 change("index.html", /^.*js\/version\.js.*\n/m, "");
+// The pages have wording for the copy without a server too, hidden on the screen.
+// Here it goes completely, so that nobody reads two answers to one question.
+// wallet.html keeps its own, because its script needs the button.
+for (const name of readdirSync(site)) {
+  if (!name.endsWith(".html") || name === "wallet.html") continue;
+  const path = join(site, name), text = readFileSync(path, "utf8")
+    .replace(/^[ \t]*<(li|p|tr) class="(?:[\w-]+ )*offline-only">.*?<\/\1>\n/gm, "")
+    .replace(/<span class="offline-only">.*?<\/span>/g, "");
+  if (text.includes("offline-only")) throw new Error(`build.mjs left some offline-only wording in ${name}`);
+  writeFileSync(path, text);
+}
 // Files with a ?v= code can be kept, because the code changes when they do.
 writeFileSync(join(site, "_headers"), `/*
   X-Content-Type-Options: nosniff
