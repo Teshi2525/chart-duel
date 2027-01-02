@@ -66,7 +66,7 @@ Look.load();
 const Terms = {
   KEY: "dualtrading-terms",
   // The server version has its own wording, so everyone is asked when it goes on.
-  VERSION: (Online.on ? "2027-01-03-server-5" : "2027-01-03-live-5") + (OPEN ? "-open" : ""), // they're different terms once evaluations open
+  VERSION: (Online.on ? "2027-01-03-server-6" : "2027-01-03-live-5") + (OPEN ? "-open" : ""), // they're different terms once evaluations open
   agreed() {
     try { return localStorage.getItem(this.KEY) === this.VERSION; } catch { return true; } // can't be remembered, so don't trap anyone
   },
