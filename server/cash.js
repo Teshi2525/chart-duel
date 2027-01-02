@@ -20,7 +20,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { FIRM } from "./store.js";
 import { RequestNetwork } from "./request.js";
-import { Problem } from "./rules.js";
+import { FEES, Problem, evaluationFor } from "./rules.js";
 
 const DAY = 24 * 3600 * 1000;
 const PAGE_LASTS = 8 * DAY; // how long to watch a payment page. Theirs close after 7 days
@@ -32,15 +32,17 @@ export const CASH = {
   MOST_FEE: 100, // the largest evaluation, in dollars
   RULES: { off: "", test: "2027-01-02-request", review: "2027-01-02-live", own: "2027-01-02-live", live: "2027-01-02-live" }, // change it to ask everyone to agree again
 };
+// Who customers are paying. The wallet page shows this, so it has to be true. It's public. Until all four are filled in, the wallet page leaves it out.
+export const SELLER = { name: "", address: "", email: "", phone: "" };
 const digest = (text) => createHash("sha256").update(text).digest();
 
 export class Cash {
-  constructor(store, { mode = "off", code = "", ownerCode = "", request, door = false } = {}) {
+  constructor(store, { mode = "off", code = "", ownerCode = "", request, door = false, seller = SELLER } = {}) {
     if (!["off", "test", "review", "own", "live"].includes(mode)) throw new Error(`There is no "${mode}" money.`);
     if (mode === "own" && (code || !door)) throw new Error("The owners' own money only works in a private copy, with REVIEW on and no CASH_CODE.");
     for (const secret of [code, ownerCode]) if (secret && secret.length < 8) throw new Error("Use at least 8 characters for CASH_CODE and OWNER_CODE.");
     if (code && code === ownerCode) throw new Error("CASH_CODE and OWNER_CODE have to be different.");
-    Object.assign(this, { store, mode, code, ownerCode, request: new RequestNetwork(mode === "off" ? {} : { ...request, real: mode === "live", own: mode === "own" }), asked: new Map(), opening: new Set() });
+    Object.assign(this, { store, mode, code, ownerCode, seller: Object.values(seller).every((part) => part.trim()) ? seller : null, request: new RequestNetwork(mode === "off" ? {} : { ...request, real: mode === "live", own: mode === "own" }), asked: new Map(), opening: new Set() });
     if (mode === "live" && !this.request.ready) throw new Error("Real money needs RN_CLIENT_ID and RN_DESTINATION.");
     if (mode !== "off") store.cashIs(this.live || mode === "own" ? "live" : "test");
   }
@@ -95,11 +97,18 @@ export class Cash {
     const payments = this.store.all("SELECT p.id, p.way, p.amount, p.coin, p.made, g.url, g.wallet FROM payments p LEFT JOIN pages g ON g.payment_id = p.id WHERE p.user_id = ? AND p.state = 'waiting' ORDER BY p.id DESC", user);
     const log = this.store.all("SELECT * FROM transfers WHERE money = 'cash' AND (from_user = ?1 OR to_user = ?1) ORDER BY id DESC LIMIT 50", user);
     return {
-      ...brief, owner: !!this.person(user).cash_owner, held: held / 100, ready: this.request.ready, coin: this.request.coin, network: this.request.network?.label, seller: null, wallet: this.wallet(user), least: CASH.LEAST / 100, daily: CASH.DAILY / 100, left: Math.max(0, CASH.DAILY - this.added(user)) / 100, mostFee: CASH.MOST_FEE,
+      ...brief, owner: !!this.person(user).cash_owner, held: held / 100, ready: this.request.ready, coin: this.request.coin, network: this.request.network?.label, seller: this.seller, upTo: this.upTo(), wallet: this.wallet(user), least: CASH.LEAST / 100, daily: CASH.DAILY / 100, left: Math.max(0, CASH.DAILY - this.added(user)) / 100, mostFee: CASH.MOST_FEE,
       // A withdrawal's page is only for the owner.
       payments: payments.map((p) => ({ ...p, amount: p.amount / 100, url: p.way === "in" ? p.url : null })),
       log: log.map((m) => ({ kind: m.kind, amount: (m.to_user === user ? 1 : -1) * m.amount / 100, made: m.made })),
     };
+  }
+
+  // The largest one on one fee whose reward the fund can set aside now, or 0. People
+  // see it before they pay, so nobody adds money they can't use without knowing.
+  upTo() {
+    const fund = this.store.fund();
+    return Math.max(0, ...FEES.filter((fee) => fee <= CASH.MOST_FEE && Math.round(evaluationFor(fee, 2).shared * 100) <= fund));
   }
 
   // ---------- Paying in ----------

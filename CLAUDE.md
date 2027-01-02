@@ -8,7 +8,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 
 **This is not gambling, and must not look or work like it.** The owner wants a skill evaluation, not a casino. See Evaluations below.
 
-**Today:** evaluations are closed, and there is no money on the site, real or pretend. The owner asked for that on January 2, 2027. Visitors get the free practice chart, accounts, themes, settings, the leaderboard and the rules. It's in two places: Cloudflare (https://dualtrading.dualtrading.workers.dev), which uses our server for accounts, and GitHub Pages, which keeps everything in the browser. See Opening evaluations below.
+**Today:** the Cloudflare site (https://dualtrading.dualtrading.workers.dev) takes real money from customers, in USDC on Base, since January 3, 2027. The owners switched it on. **Treat every change to it as a change to people's money.** GitHub Pages still has the older version from `main`, with evaluations open on demo credits only. See Opening evaluations below.
 
 **Planned:** real opponents for everyone, accounts on a server, and a wallet with deposits and withdrawals.
 
@@ -36,7 +36,7 @@ A prop-firm style evaluation. Two traders, or a group of 4, 6 or 10, each buy th
 | Play | `play.html` | The Trade page. While evaluations are closed it says so, and offers the made-up practice chart, with `play.html#log-in` to log in. Once open: pick an evaluation and preset, or invite a friend, trade live prices until the time runs out, then the result. `play.html#larger` is for evaluations over $100, and `play.html#friend=<code>` opens an invite |
 | DuelPass | `duelpass.html` | The track of themes and badges, with a live preview of each, and how to earn DualPoints |
 | Settings | `settings.html` | Themes, chart background, presets, indicators, drawing tools, match and sound, with a live preview |
-| Wallet | `wallet.html` | Says it isn't open yet, and nothing links to it. Once real money is switched on, customers add and take out money here. It uses `js/checkout.js`, like the test page |
+| Wallet | `wallet.html` | Customers add and take out real money here, and the owner sees the books at `wallet.html#owner`. It warns people before they pay if the reward fund can't cover an evaluation. It uses `js/checkout.js`, like the test page |
 | Test checkout | `checkout.html` | Private, and switched off (`CASH_MODE` in `server/cloudflare/wrangler.jsonc`), so the Cloudflare build leaves it out. Adding, using and taking out test money, and the owner's books |
 | Leaderboard | `leaderboard.html` | Your records, name, badges and standing among the practice bots |
 | Rules | `rules.html` | How to pass, fees and rewards, scoring and rating |
@@ -73,11 +73,13 @@ The pictures are drawn by the Python files in `art/source`, which need numpy, sc
 
 `OPEN` in `js/pass.js` is the one switch, for the pages and the server. While it's `false`, the server refuses everything that leads to an evaluation (`EVALUATING` in `server/app.js`), new accounts get no credits, and the pages hide fees, balances, the wallet and the piggy bank. The code for evaluations is all still here, and the tests still cover it.
 
-**Don't just switch it on.** Underneath, fees and rewards still move as `demo` credits, which the owner doesn't want back. Before opening:
+It's `true` since January 3, 2027, and the live site uses real money. With `OPEN` on and `CASH_MODE` off, new accounts get `demo` credits, which the owner doesn't want back, so never put that pair online.
 
-- Do the steps under "Real deposits and withdrawals" in the server's README, and build the wallet
-- Decide what fees are paid with, and take out what's left of `demo` credits
-- Check the `open-only` wording in `rules.html`, `terms.html`, `privacy.html` and `index.html`, which takes over from `soon-only` when `OPEN` is on. The lawyer reads it first, in the private review copy (see the server's README), and hasn't approved it yet. Update `cookies.html` too
+Not done yet:
+
+- The seller's details, in `SELLER` in `server/cash.js`. Only fill in what the owners give. The owner had the notice about them being missing taken off the site on January 3, 2027
+- The lawyer's written answer on this exact format, which countries, which licences, and checks on age and identity
+- The rest of "Real deposits and withdrawals" in the server's README
 
 ## Matches
 
@@ -119,10 +121,10 @@ How long one lasts goes by the day in New York when it starts (`timingFor` in `j
 - The server decides everything. A page only says what it wants to do, and trades at the server's own price
 - Its rules come from `js/market.js`, and its prices from `js/live.js`, which can't touch the page for that reason. Stops and targets are in both `js/brackets.js` and `server/match.js`, and `RIVALS` in both `js/site.js` and `server/rules.js`. Tiers and points come from `js/pass.js`. Change both, and the tests check they match
 - Money only moves through `Store.move()`, in whole cents, and the record of it can't be edited
-- Real money is `CASH_MODE` `live`, and it's locked: `server/launch.js` has to be filled in with what the owners have confirmed, and `REAL` in `server/request.js` needs a real network. Never fill either in with guesses, and only add the network after every other step in the server's README
-- There are two kinds of money, `demo` and `cash`, and they never mix. `cash` is the private checkout's test money (`server/cash.js`). It's only used between people, never against bots
-- `server/request.js` takes payments and prepares withdrawals through Request Network, on its Sepolia practice network only, where coins are worth nothing. It refuses any other network, except in `own` mode: a private copy that only the owner's code opens, for the owners' own real USDC on Base. The owner asked for it on January 2, 2027. Never give anyone else a way into it. Don't change that before the steps in the server's README are done. Money is only added after asking Request Network directly (`Cash.settle()`), never because a message or a page said so. Withdrawals only go back to the wallet that paid, and the owner signs them by hand
-- Nothing real for customers. Don't add real deposits or withdrawals before the steps in its README are done. Never put a private key or recovery phrase in this project
+- Real money is `CASH_MODE` `live`, which the live site uses, with a database of its own (`DO_NAME`). `server/launch.js`, which used to lock it until the lawyer's answer, the countries and the seller were filled in, was taken out on January 3, 2027
+- There are two kinds of money, `demo` and `cash`, and they never mix. `cash` is real money on the live site, and test money in the private checkout (`server/cash.js`). It's only used between people, never against bots
+- `server/request.js` takes payments and prepares withdrawals through Request Network, on Base with real USDC for customers, and on its Sepolia practice network for testing. `own` mode is a private copy that only the owner's code opens, for the owners' own real USDC on Base. The owner asked for it on January 2, 2027. Never give anyone else a way into it. Money is only added after asking Request Network directly (`Cash.settle()`), never because a message or a page said so. Withdrawals only go back to the wallet that paid, and the owner signs them by hand
+- Never put a private key or recovery phrase in this project
 - `tools/connect-request.sh` saves the two things Request Network gives the owner, for trying it on a Mac. Never ask for them in chat
 - After changing it, `js/market.js`, `js/live.js`, `js/pass.js` or `js/brackets.js`, run `node --test server/test.js`
 - Never commit `server/data/`. It holds people's accounts

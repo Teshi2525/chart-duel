@@ -66,7 +66,7 @@ const Checkout = {
     this.show();
     this.news(done);
     const url = pay && this.data.payments.find((p) => p.way === "in")?.url;
-    if (url?.startsWith(this.PAGES)) location.href = url;
+    if (url && url.startsWith(this.PAGES)) location.href = url;
   },
   news(text = "") { const line = document.getElementById("checkout-news"); if (line) line.textContent = text; },
   button(text, path, body, done, kind = "secondary") {
@@ -117,6 +117,7 @@ const Checkout = {
     if (this.live) {
       if (!this.data.serves) return el("section", { class: "panel checkout-form" }, el("h2", {}, "Not in your country yet"), el("p", {}, "Paid evaluations aren't available where you are. The practice chart is free everywhere the site is open."));
       return this.form("Before you add money", [
+        ...this.warnings(),
         el("ul", {},
           this.data.mode === "review" ? el("li", {}, el("strong", {}, "This is the review copy, so the coins are practice ones, worth nothing. Customers would see the rest as it is.")) : null,
           el("li", {}, "This is real money. An evaluation costs its fee, and the fee isn't returned if you don't pass or if you leave early. Most people don't pass."),
@@ -147,6 +148,7 @@ const Checkout = {
     return [
       el("dl", { class: "test-balance" }, ...[[live ? "Your balance" : "Test balance", balance], ["In evaluations", held]].map(([name, amount]) => el("div", {}, el("dt", {}, name), el("dd", {}, money(amount))))),
       news,
+      ...(live ? this.warnings() : []),
       ...this.waiting(),
       el("div", { class: "checkout-pair" },
         !serves ? panel("Add money", "Adding money isn't available where you are. You can still take yours out.")
@@ -158,13 +160,19 @@ const Checkout = {
           : panel(`Take out ${test}money`, "Withdrawals go back to the wallet you paid from. Add some first.")),
       live ? el("p", { class: "button-row" }, el("a", { class: "button red big", href: "play.html" }, "Choose an evaluation"), el("a", { class: "button secondary", href: "rules.html" }, "How to pass")) : this.evaluations(),
       el("section", {}, el("h2", {}, "What has moved"), this.table(["Amount", "What", "When"], log.map((m) => [money(m.amount, true), this.KINDS[m.kind] ?? m.kind, this.when(m.made)]), "Nothing yet.")),
-      ...(live ? [this.seller()] : []),
+      ...(live && this.data.seller ? [this.seller()] : []),
       ...(owner && this.books ? [this.owner()] : []),
     ];
   },
-  // Who customers are paying, and how to reach them.
+  // What someone should know before they pay, while it's true.
+  warnings() {
+    const { upTo, mostFee } = this.data, list = [];
+    if (!upTo) list.push("No evaluation can start right now, because our reward fund is empty. You can add money, but you couldn't use it yet.");
+    else if (upTo < mostFee) list.push(`Right now our reward fund only covers one on one evaluations up to ${money(upTo)}. Larger ones can't start yet.`);
+    return list.map((text) => el("p", { class: "error" }, el("strong", {}, "Before you pay: "), text));
+  },
+  // Who customers are paying, and how to reach them. Only shown once it's filled in.
   seller() {
-    if (!this.data.seller) return el("section", {}, el("h2", {}, "Who you're paying"), el("p", {}, "The seller's name, business address, email and phone number go here before this opens."));
     const { name, address, email, phone } = this.data.seller;
     return el("section", {}, el("h2", {}, "Who you're paying"), el("p", {}, `${name}, ${address}`), el("p", {}, el("a", { href: `mailto:${email}` }, email), `, ${phone}`));
   },

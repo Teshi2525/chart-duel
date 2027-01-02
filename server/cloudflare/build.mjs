@@ -23,7 +23,7 @@ if (process.env.CHECKOUT !== "yes" && !/"CASH_MODE": "test"/.test(readFileSync(j
 // COPY=own is the same, for the owners' own real money (wrangler.own.jsonc).
 const own = process.env.COPY === "own", review = own || process.env.COPY === "review", CLOSED = "const OPEN = false;";
 const rules = asModule();
-if (review && !rules.includes(CLOSED)) throw new Error("build.mjs can't find OPEN in js/pass.js");
+if (!/^const OPEN = (true|false);$/m.test(rules)) throw new Error("build.mjs can't find OPEN in js/pass.js");
 writeFileSync(join(here, "website.js"), review ? rules.replace(CLOSED, "const OPEN = true;") : rules);
 const opened = review || !rules.includes(CLOSED);
 
@@ -40,7 +40,7 @@ change("js/site.js", 'href: "tickduel/"', `href: "${TICKDUEL}"`);
 change("index.html", 'href="tickduel/"', `href="${TICKDUEL}"`);
 change("index.html", /^.*js\/version\.js.*\n/m, "");
 if (review) {
-  change("js/pass.js", CLOSED, "const OPEN = true;");
+  change("js/pass.js", /^const OPEN = (true|false);$/m, "const OPEN = true;");
   change("blocked.html", "<title>Not available here", own ? "<title>Developer page" : "<title>Private review copy");
   change("blocked.html", "DualTrading isn't available in Malaysia", own ? "Developer page" : "This is a private review copy");
   change("blocked.html", "We've paused the site there while we work through the local rules.", own ? "This copy takes real money, so only the owner's account can open it." : "It isn't open to customers. Enter the code you were given.");
