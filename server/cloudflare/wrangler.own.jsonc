@@ -1,0 +1,16 @@
+// The owners' private copy: the same site, taking REAL USDC on Base, for their own
+// money only. Nobody else gets in. See "Your own real money" in ../README.md.
+{
+  "name": "dualtrading-own",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "COPY=own node build.mjs" },
+  "assets": { "directory": "site", "binding": "ASSETS", "html_handling": "none", "run_worker_first": ["/", "/*.html", "/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "SERVER", "class_name": "Server" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Server"] }],
+  // REVIEW asks everyone for a code before anything opens. Never set CASH_CODE here:
+  // only the owner's code may work, and the server refuses to start with another.
+  "vars": { "ORIGINS": "", "CASH_MODE": "own", "REVIEW": "yes" },
+  "observability": { "enabled": true }
+}

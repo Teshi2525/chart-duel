@@ -1,8 +1,9 @@
 // Request Network: makes payment pages, asks whether one was paid, and checks that
 // a message really came from them. Their guide: https://docs.request.network
 //
-// PRACTICE NETWORK ONLY. It refuses any network but Sepolia, where coins are free
-// and worth nothing. README.md lists what has to be done before that can change.
+// Customers can only use the practice network, Sepolia, where coins are free and
+// worth nothing. The one real network is for the owners' own money (see cash.js).
+// README.md lists what has to be done before that can change.
 //
 // Money never passes through here. Customers pay straight into the owner's wallet,
 // and the owner pays withdrawals from that wallet by hand, so there is no private
@@ -23,20 +24,25 @@ const PRACTICE = {
     "0x370de27fdb7d1ff1e1baa7d11c5820a324cf623c": { coin: "FAU", id: "FAU-sepolia" },
   } },
 };
-// Real ones go here last, once everything in README.md is done. Empty means that
-// real money can't work, whatever the settings say.
-const REAL = {};
+// Real networks customers can pay with. Base USDC is the launch network.
+const REAL = {
+  8453: { name: "base", label: "the Base network", coins: { "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": { coin: "USDC", id: "USDC-base" } } },
+};
+// For the owners' own money, in their private copy.
+const OWN = {
+  8453: { name: "base", label: "the Base network", coins: { "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": { coin: "USDC", id: "USDC-base" } } },
+};
 const WALLET = /^0x[0-9a-f]{40}$/i, ID = /^[\w-]{1,200}$/;
 const AWAY = "Request Network isn't answering right now. Try again in a minute.";
 
 export class RequestNetwork {
-  constructor({ clientId = "", destination = "", secret = "", ask = fetch, real = false, networks = real ? REAL : PRACTICE } = {}) {
+  constructor({ clientId = "", destination = "", secret = "", ask = fetch, real = false, own = false, networks = own ? OWN : real ? REAL : PRACTICE } = {}) {
     Object.assign(this, { clientId, destination, secret, ask, ready: false });
     if (!clientId && !destination) return; // not set up yet
     const [, wallet, chain, token] = /^(0x[0-9a-f]{40})@eip155:(\d+)#[0-9a-f]{8}:(0x[0-9a-f]{40})$/i.exec(destination) ?? [];
     if (!clientId || !wallet) throw new Error("RN_CLIENT_ID and RN_DESTINATION both have to be set, copied whole from dashboard.request.network.");
     const network = Object.hasOwn(networks, chain) ? networks[chain] : null;
-    if (!network) throw new Error(real ? "RN_DESTINATION isn't on a real network in server/request.js." : "RN_DESTINATION isn't on the Sepolia test network. Real money isn't allowed yet. See server/README.md.");
+    if (!network) throw new Error(own ? "RN_DESTINATION isn't on the Base network." : real ? "RN_DESTINATION isn't on a real network in server/request.js." : "RN_DESTINATION isn't on the Sepolia test network. Real money isn't allowed yet. See server/README.md.");
     const known = network.coins[token.toLowerCase()];
     if (!known) throw new Error("RN_DESTINATION isn't for a coin in server/request.js.");
     Object.assign(this, { wallet, network, coin: known.coin, currency: known.id, ready: true });

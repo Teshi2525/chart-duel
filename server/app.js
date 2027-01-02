@@ -12,7 +12,7 @@ import { OPEN, Problem } from "./rules.js";
 
 const MINUTE = 60000;
 const HEARS = "POST /api/request-network"; // where Request Network sends its messages
-// Paying, and agreeing to. Only from the countries in launch.js, with real money.
+// Paying, and agreeing to. Country blocks are applied at the door (access.js).
 const PAYING = new Set(["POST /api/cash/agree", "POST /api/cash/deposit"]);
 // Everything that leads to an evaluation. Refused while they're closed (OPEN in js/pass.js).
 const EVALUATING = new Set(["practice", "wait", "agree", "rooms", "rooms/join", "rooms/again", "rooms/start"].map((name) => `POST /api/${name}`));
@@ -82,9 +82,12 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
     "POST /api/login": async ({ body, address }) => { const fine = guess(address, body.name); const result = await accounts.logIn(body); fine(); return result; },
     "POST /api/recover": async ({ body, address }) => { const fine = guess(address, body.name); const result = await accounts.recover(body); fine(); return result; },
     // A tester's way into a country the site is closed in. It's one of the checkout's codes.
-    "POST /api/access": ({ body, address }) => {
+    "POST /api/access": async ({ body, address }) => {
       limits.check(`code ${address}`, 10, 15 * MINUTE);
-      return Response.json({ ok: true }, { headers: { "Set-Cookie": access.let(cash.check(body.code)) } });
+      const who = cash.check(body.code);
+      // In the owners' real-money copy, the code opens their account as well.
+      const answer = cash.mode === "own" ? await accounts.developer(body.code) : { ok: true };
+      return Response.json(answer, { headers: { "Set-Cookie": access.let(who) } });
     },
   };
   // These need someone logged in. Each gets { user, token, body, address, url }.
@@ -99,8 +102,9 @@ export function makeApp({ store, markets, now, origins = [], timing = {}, cash: 
   const closed = {
     "GET /api/account": ({ user }) => accounts.show(user),
     "POST /api/logout": ({ token }) => { accounts.logOut(token); return { ok: true }; },
-    "POST /api/password": withPassword((user, body) => accounts.setPassword(user, body.next)),
+    "POST /api/password": withPassword((user, body) => { accounts.permanent(user); return accounts.setPassword(user, body.next); }),
     "POST /api/account/delete": withPassword((user) => {
+      accounts.permanent(user);
       if (arena.places.has(user)) throw new Problem("Finish or leave your evaluation first.", 409);
       cash.canClose(user);
       return accounts.remove(user);

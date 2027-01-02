@@ -1,9 +1,11 @@
 // The private money section: paying in, taking out, and the owner's books.
 //
-// It has four modes. "test" uses free coins on Sepolia, a practice network, through
+// It has five modes. "test" uses free coins on Sepolia, a practice network, through
 // Request Network (request.js), for people with a code. "review" uses the same coins,
 // but works the way it will for customers, for the private review copy. "live" is for customers and
-// real money, and refuses to start until launch.js and README.md are done.
+// real money. "own" is
+// the same with the owners' own real money: a private copy that only their code
+// opens, so that payments can be tried for real before there are any customers.
 //
 // Customers pay into the owner's own wallet. Nothing is added to a balance until
 // Request Network, asked directly, says the payment is complete. Withdrawals go back
@@ -16,7 +18,6 @@
 // and never go into it. An evaluation can't start until the most it could pay has
 // been set aside, so a reward never waits for, or depends on, anyone's fee.
 import { createHash, timingSafeEqual } from "node:crypto";
-import { LAUNCH, missing } from "./launch.js";
 import { FIRM } from "./store.js";
 import { RequestNetwork } from "./request.js";
 import { Problem } from "./rules.js";
@@ -29,27 +30,26 @@ export const CASH = {
   DAILY: 100_00, // the most someone can add in a day
   MOST_FUND: 10_000_00, // the most the owner can put into the reward fund at once
   MOST_FEE: 100, // the largest evaluation, in dollars
-  RULES: { off: "", test: "2027-01-02-request", review: "2027-01-02-live", live: "2027-01-02-live" }, // change it to ask everyone to agree again
+  RULES: { off: "", test: "2027-01-02-request", review: "2027-01-02-live", own: "2027-01-02-live", live: "2027-01-02-live" }, // change it to ask everyone to agree again
 };
 const digest = (text) => createHash("sha256").update(text).digest();
 
 export class Cash {
-  constructor(store, { mode = "off", code = "", ownerCode = "", request, launch = LAUNCH } = {}) {
-    if (!["off", "test", "review", "live"].includes(mode)) throw new Error(`There is no "${mode}" money. It can be off or test, and live once server/README.md is done.`);
-    const not = mode === "live" ? missing(launch) : [];
-    if (not.length) throw new Error(`Real money can't be switched on yet. Missing in server/launch.js: ${not.join(", ")}.`);
+  constructor(store, { mode = "off", code = "", ownerCode = "", request, door = false } = {}) {
+    if (!["off", "test", "review", "own", "live"].includes(mode)) throw new Error(`There is no "${mode}" money.`);
+    if (mode === "own" && (code || !door)) throw new Error("The owners' own money only works in a private copy, with REVIEW on and no CASH_CODE.");
     for (const secret of [code, ownerCode]) if (secret && secret.length < 8) throw new Error("Use at least 8 characters for CASH_CODE and OWNER_CODE.");
     if (code && code === ownerCode) throw new Error("CASH_CODE and OWNER_CODE have to be different.");
-    Object.assign(this, { store, mode, code, ownerCode, launch, request: new RequestNetwork(mode === "off" ? {} : { ...request, real: mode === "live" }), asked: new Map(), opening: new Set() });
-    if (mode === "live" && !(this.request.ready && this.request.secret)) throw new Error("Real money needs RN_CLIENT_ID, RN_DESTINATION and RN_WEBHOOK_SECRET.");
-    if (mode !== "off") store.cashIs(this.live ? "live" : "test");
+    Object.assign(this, { store, mode, code, ownerCode, request: new RequestNetwork(mode === "off" ? {} : { ...request, real: mode === "live", own: mode === "own" }), asked: new Map(), opening: new Set() });
+    if (mode === "live" && !this.request.ready) throw new Error("Real money needs RN_CLIENT_ID and RN_DESTINATION.");
+    if (mode !== "off") store.cashIs(this.live || mode === "own" ? "live" : "test");
   }
   get live() { return this.mode === "live"; }
   // Whether it works the way it will for customers: no code, and no free credits.
-  get customers() { return this.live || this.mode === "review"; }
+  get customers() { return ["live", "review", "own"].includes(this.mode); }
   // Whether someone there may pay or take a paid evaluation. Taking money out is
-  // never stopped by this. country comes from Cloudflare, and a VPN can hide it.
-  serves(country) { return !this.live || this.launch.countries.includes(country); }
+  // never stopped by this. Country blocks are applied at the door (access.js).
+  serves() { return true; }
   person(user) { return this.store.get("SELECT cash, cash_in, cash_owner, cash_agreed FROM users WHERE id = ?", user); }
 
   // What a page needs to know before showing anything about it.
@@ -95,7 +95,7 @@ export class Cash {
     const payments = this.store.all("SELECT p.id, p.way, p.amount, p.coin, p.made, g.url, g.wallet FROM payments p LEFT JOIN pages g ON g.payment_id = p.id WHERE p.user_id = ? AND p.state = 'waiting' ORDER BY p.id DESC", user);
     const log = this.store.all("SELECT * FROM transfers WHERE money = 'cash' AND (from_user = ?1 OR to_user = ?1) ORDER BY id DESC LIMIT 50", user);
     return {
-      ...brief, owner: !!this.person(user).cash_owner, held: held / 100, ready: this.request.ready, coin: this.request.coin, network: this.request.network?.label, seller: this.launch.seller.name ? this.launch.seller : null, wallet: this.wallet(user), least: CASH.LEAST / 100, daily: CASH.DAILY / 100, left: Math.max(0, CASH.DAILY - this.added(user)) / 100, mostFee: CASH.MOST_FEE,
+      ...brief, owner: !!this.person(user).cash_owner, held: held / 100, ready: this.request.ready, coin: this.request.coin, network: this.request.network?.label, seller: null, wallet: this.wallet(user), least: CASH.LEAST / 100, daily: CASH.DAILY / 100, left: Math.max(0, CASH.DAILY - this.added(user)) / 100, mostFee: CASH.MOST_FEE,
       // A withdrawal's page is only for the owner.
       payments: payments.map((p) => ({ ...p, amount: p.amount / 100, url: p.way === "in" ? p.url : null })),
       log: log.map((m) => ({ kind: m.kind, amount: (m.to_user === user ? 1 : -1) * m.amount / 100, made: m.made })),

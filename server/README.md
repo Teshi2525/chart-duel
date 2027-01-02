@@ -125,19 +125,29 @@ Their messages can't reach your own computer, so `RN_WEBHOOK_SECRET` isn't neede
 
 ### The review copy
 
-Online since January 2, 2027, at https://dualtrading-review.dualtrading.workers.dev. It's a private copy of the whole site as customers would see it once evaluations open, for the owners and their lawyer. It has its own address (`dualtrading-review`), database and codes, and uses practice coins on Sepolia. Nothing opens without a code, and every page says it's a review copy. The live site isn't touched.
+Online since January 2, 2027, at https://dualtrading-review.dualtrading.workers.dev. It's a copy of the whole site as customers would see it once evaluations open, so the owners' lawyer can try it like any customer. Anyone with the address can use it, from any country, without a code. The owner asked for that on January 2, 2027. It's hidden from search engines. It has its own address (`dualtrading-review`), database and codes, and uses practice coins on Sepolia. Every page says so. The owner's books at `wallet.html#owner` still need the owner's code. The live site isn't touched.
 
 From `server/cloudflare`:
 
 1. `wrangler deploy -c wrangler.review.jsonc`
-2. `zsh tools/review-codes.sh`, from the main folder. It asks for the owner's code and the one to give out, in pop-up boxes. Until they're set, nobody gets in. Running it again changes them, but browsers already let in stay in
+2. `zsh tools/review-codes.sh`, from the main folder. It asks for the owner's code and the one to give out, in pop-up boxes. The owner's opens the books. The other only matters if `REVIEW` goes back to `"yes"`, which asks everyone for a code
 3. `zsh tools/connect-request.sh review`, for the Client ID and Destination ID from the Sepolia setup above. Without them the wallet opens, but nothing can be paid in. `RN_WEBHOOK_SECRET` is optional: without it, the server asks about payments itself
 
 `COPY=review` in `build.mjs` turns evaluations on in this copy only. In the pages, `soon-only` wording is for before they open and `open-only` for after, so the review copy shows the terms, rules and policy planned for launch. To take it down: `wrangler delete -c wrangler.review.jsonc`.
 
+### Your own real money
+
+`wrangler.own.jsonc` puts up one more private copy, `dualtrading-own`. It's the same site and the same wallet, but takes **real USDC on Base**, so the owners can try paying in and out with their own money before there are customers. There's no separate code for the door: `/developer.html` opens the owner's account, **Soup**, with one code, which is also its password. Soup is made the first time and can't be renamed or deleted. It's in the copy's database, so deploying again leaves it and its balance alone. Forgotten codes are changed with step 2. Only that code opens this copy. The server refuses to start there with a code for anyone else, or without the door. It has its own database, because one with test money in it can't be used.
+
+1. `wrangler deploy -c wrangler.own.jsonc`, from `server/cloudflare`
+2. `zsh tools/review-codes.sh own`, for Soup's code
+3. `zsh tools/connect-request.sh own`, for a Client ID and a Destination ID for USDC on Base
+
+Never run `wrangler delete` on it or rename it: that loses Soup and the record of its balance. Never give its code to a customer. This isn't the launch: customers need everything in the next section first.
+
 ## Real deposits and withdrawals
 
-They aren't here, on purpose. Request Network covers the technical part, and only asks its users to follow the law, so nobody else will check the rest for us. Before adding a real network to `REAL` in `request.js`, which comes last:
+Customers can't use any, on purpose. Request Network covers the technical part, and only asks its users to follow the law, so nobody else will check the rest for us. Before adding a real network to `REAL` in `request.js`, which comes last:
 
 1. Fill in `launch.js`. That needs legal advice that says this exact format is allowed where the owners and the customers live, and which licences it needs: charging fees, paying rewards and holding people's money. Checks on age and identity will probably be needed too
 2. The seller's name, business address, email and phone number, also in `launch.js`. The wallet page shows them

@@ -13,6 +13,8 @@ const NAME_CHANGES = 3;
 const STAY = 30 * 24 * 3600 * 1000; // how long someone stays logged in
 const START = 1000_00; // demo credits for a new account, while evaluations are open
 
+const DEVELOPER = "Soup"; // the owner's permanent account in their private real-money copy
+
 const quickHash = (text) => createHash("sha256").update(text).digest("hex"); // only for long random codes, never for passwords
 const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const code = (length) => [...randomBytes(length)].map((n) => "abcdefghjkmnpqrstuvwxyz234567890"[n % 32]).join("");
@@ -49,6 +51,7 @@ export class Accounts {
 
   async create(body) {
     const name = cleanName(body.name), password = await hashPassword(cleanPassword(body.password)), recovery = code(20);
+    this.reserved(name);
     const id = this.unlessTaken(() => this.store.together(() => {
       const made = Number(this.store.run("INSERT INTO users (name, name_key, password, recovery, created) VALUES (?, ?, ?, ?, ?)", name, nameKey(name), password, quickHash(recovery), Date.now()).lastInsertRowid);
       if (this.opened && !this.cash.customers) this.store.move(FIRM, made, START, "demo");
@@ -61,6 +64,26 @@ export class Accounts {
       if (/UNIQUE.*name_key/.test(error.message)) throw new Problem("That name is taken.", 409);
       throw error;
     }
+  }
+
+  // The owner's own account, for the developer page (cash.js, "own"). Their code makes
+  // it the first time, opens it after that, and is its password. It's kept in the
+  // database, so updating the site doesn't touch it.
+  async developer(typed) {
+    const key = nameKey(DEVELOPER), find = () => this.store.get("SELECT id, password FROM users WHERE name_key = ?", key), password = typed.trim();
+    if (!find()) {
+      const hashed = await hashPassword(password);
+      this.store.run("INSERT OR IGNORE INTO users (name, name_key, password, recovery, created) VALUES (?, ?, ?, '', ?)", DEVELOPER, key, hashed, Date.now());
+    }
+    const { id, password: saved } = find();
+    if (!await checkPassword(password, saved)) this.store.run("UPDATE users SET password = ? WHERE id = ?", await hashPassword(password), id); // the code was changed
+    this.store.run("UPDATE users SET cash_in = 1, cash_owner = 1 WHERE id = ?", id);
+    return { token: this.open(id), account: this.show(id) };
+  }
+  reserved(name) { if (this.cash.mode === "own" && nameKey(name) === nameKey(DEVELOPER)) throw new Problem("That name isn't available."); }
+  // So it can't be lost by accident.
+  permanent(user) {
+    if (this.cash.mode === "own" && this.store.get("SELECT name_key FROM users WHERE id = ?", user).name_key === nameKey(DEVELOPER)) throw new Problem("This account is permanent, so that can't be changed here.", 409);
   }
 
   async logIn(body) {
@@ -123,6 +146,8 @@ export class Accounts {
 
   rename(user, body) {
     const name = cleanName(body.name);
+    this.permanent(user);
+    this.reserved(name);
     this.unlessTaken(() => {
       const now = this.store.get("SELECT name, name_changes FROM users WHERE id = ?", user);
       if (name === now.name) throw new Problem("That's already your name.");

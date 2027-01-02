@@ -36,7 +36,7 @@ export class Server extends DurableObject {
     this.app = makeApp({
       store: new Store(database(ctx.storage)), markets: Live.markets, now: () => Live.now(),
       origins: ORIGINS.split(",").map((o) => o.trim()).filter(Boolean),
-      cash: { mode: CASH_MODE, code: CASH_CODE, ownerCode: OWNER_CODE, request: { clientId: RN_CLIENT_ID, destination: RN_DESTINATION, secret: RN_WEBHOOK_SECRET } },
+      cash: { mode: CASH_MODE, door: env.REVIEW === "yes", code: CASH_CODE, ownerCode: OWNER_CODE, request: { clientId: RN_CLIENT_ID, destination: RN_DESTINATION, secret: RN_WEBHOOK_SECRET } },
     });
   }
   // Starts the prices and the clock, and keeps them going while they're needed.
@@ -75,9 +75,11 @@ async function tester(request, server) {
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url), server = env.SERVER.get(env.SERVER.idFromName("main"));
-    const review = env.REVIEW === "yes";
-    if ((review ? PRIVATE(url.pathname) : shut(request.cf?.country, url.pathname)) && !await tester(request, server)) {
+    const url = new URL(request.url), server = env.SERVER.get(env.SERVER.idFromName(env.DO_NAME ?? "main"));
+    // "yes" asks everyone for a code. "open" lets everyone in, from anywhere, and is
+    // only for the copy with practice coins.
+    const review = env.REVIEW === "yes", free = env.REVIEW === "open" && env.CASH_MODE === "review";
+    if (!free && (review ? PRIVATE(url.pathname) : shut(request.cf?.country, url.pathname)) && !await tester(request, server)) {
       const headers = { "Cache-Control": "no-store" };
       if (url.pathname.startsWith("/api/")) return Response.json({ error: review ? "This copy is private." : "DualTrading isn't available in Malaysia for now." }, { status: review ? 403 : 451, headers });
       const page = await env.ASSETS.fetch(new Request(new URL("/blocked.html", url)));
